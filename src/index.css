@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/*
+ * Colours come from a circuit board: green-black laminate, solder-mask green
+ * for the Hub's board, ENIG gold for actions, silkscreen white for text.
+ * System fonts only, so the first offline start looks the same as the last.
+ * `static` keeps colours that only SVG attributes use, which Tailwind would drop.
+ */
+@theme static {
+  --color-ground: #0f1412;
+  --color-panel: #18201d;
+  --color-raised: #26312c;
+  --color-line: #3a4943;
+  --color-mask: #0a4335;
+  --color-trace: #2a8a6c;
+  --color-chip: #121614;
+  --color-ink: #eef3ef;
+  --color-muted: #a9b8b0;
+  --color-gold: #e2b966;
+  --color-gold-bright: #f0cd85;
+  --color-danger: #ff9384;
+  --color-warn: #ffc24d;
+  --color-note: #9ccdea;
+  --color-learn: #b9c6ff;
+  --color-learn-ground: #262c47;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--color-ground);
+    color: var(--color-ink);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button,
+  select,
+  summary {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* A black IC package with gold leads down both sides. */
+@utility chip {
+  position: relative;
+  background: var(--color-chip);
+  border-radius: 4px;
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    width: 6px;
+    background: repeating-linear-gradient(var(--color-gold) 0 6px, transparent 6px 14px);
+  }
+  &::before {
+    right: 100%;
+  }
+  &::after {
+    left: 100%;
+  }
+}

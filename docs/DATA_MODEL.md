@@ -1,0 +1,78 @@
+# Data model
+
+Models are declared once as runtime schemas in each `shared/*/model.ts`. TypeScript types are inferred from them, and the same schemas check stored and imported files.
+
+```mermaid
+erDiagram
+  PROJECT ||--o{ COMPONENT_DEFINITION : embeds
+  PROJECT ||--o{ COMPONENT_INSTANCE : contains
+  COMPONENT_DEFINITION ||--|{ PIN : has
+  COMPONENT_INSTANCE }o--|| COMPONENT_DEFINITION : uses
+  PROJECT ||--o{ NET : contains
+  NET }o--|| NET_CLASS : follows
+  NET }o--o| ELECTRICAL_DOMAIN : "belongs to"
+  DIFFERENTIAL_PAIR }o--|{ NET : pairs
+  NET ||--o{ PIN_REF : connects
+  PIN_REF }o--|| COMPONENT_INSTANCE : "points at"
+  SCHEMATIC_SYMBOL }o--|| COMPONENT_INSTANCE : draws
+  PCB_FOOTPRINT }o--|| COMPONENT_INSTANCE : places
+  WIRE }o--|| NET : draws
+  TRACK }o--|| NET : realises
+  PROBE }o--|| NET : measures
+  FIRMWARE_PIN_MAP }o--|| PIN_REF : names
+  PROJECT ||--o{ CHECKPOINT : "is copied to"
+```
+
+| Slice | Holds | Edited by |
+|---|---|---|
+| `definitions` | Parts used by this project, with their pins | Schematic, Library |
+| `components` | Placed parts: R1, U3 | Schematic |
+| `connectivity` | Nets, net classes, electrical domains, differential pairs | Schematic |
+| `schematic` | Sheets, symbols, wires, labels | Schematic |
+| `pcb` | Layers, outline, rules, footprints, tracks, vias, zones | 3D Studio, Hub project settings |
+| `simulation` | Saved analysis setups and probes, not results | Test Bench |
+| `firmware` | Targets, source files, pin map | Firmware |
+| `mechanical` | Enclosure, mounting holes | Mechanical |
+
+## Rules worth knowing
+
+- A pin is on at most one net. Use the functions in `connectivity/operations.ts`; validation reports any breach.
+- A net's `kind`, voltage, limits and domain may be unstated. Unstated never means zero, safe or compatible.
+- Lengths are whole nanometres. Voltages are volts. Times are Unix milliseconds.
+- `revision` and `id` belong to the repository; edits to them are ignored.
+
+## Who owns a component definition
+
+- **The library owns published versions.** A published version never changes; any change of content takes a new number. The built-in catalogue is frozen.
+- **A project owns copies** of the versions it uses, one per component id. It opens the same whatever happens to the library.
+- **Placing a part already in the project keeps the project's version**, even if the library has a newer one. `embedDefinition` reports which version was kept.
+- **Updates happen only on request.** `planDefinitionUpdate` lists the affected parts, changed pins and lost connections. `updateProjectDefinition` then applies it as one transaction, moving nets and firmware mappings through a pin map. It refuses to drop a connected pin.
+- **Silent edits are refused.** A transaction that changes a copy without a new version number is rolled back.
+
+Component ids and pin ids are permanent. Pin numbers and names may change between versions, and the plan points that out.
+
+Each entry in `specifications` states its `basis`: `manufacturer`, `user` or `estimated`. Manufacturer figures should name a source, and a check warns when one does not. The app cannot confirm that a figure matches its datasheet. A placed part's `value` and `parameters` are always what the designer typed.
+
+**Planned:** a versioned library store, showing that an update exists, a screen for reviewing one, two versions of the same part in one project, and marking withdrawn versions.
+
+## Changing the format
+
+The current format is 2.
+
+| Version | Change |
+|---|---|
+| 1 | Phase 1 |
+| 2 | Net kind, voltage limits, domains, differential pairs; definition versions and specifications. Old nets become `unspecified`; nothing is guessed. |
+
+Raise `PROJECT_FORMAT_VERSION`, then add a step to `project/migrations.ts` that turns the old version into the new one, with a test. A new optional field needs the bump too, because older apps refuse fields they do not know.
+
+## Storage
+
+IndexedDB database `circuitforge`, version 1:
+
+| Store | Key | Value |
+|---|---|---|
+| `projects` | project id | Whole document |
+| `summaries` | project id | What lists show |
+| `checkpoints` | checkpoint id | Label, time and a full document |
+| `settings` | `app` | App settings |

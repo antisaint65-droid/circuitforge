@@ -1,0 +1,331 @@
+{
+  "kind": "circuitforge-project",
+  "exportedAt": "2025-12-24T18:13:20.000Z",
+  "project": {
+    "formatVersion": 1,
+    "id": "prjphase1fixture0000",
+    "revision": 7,
+    "name": "Phase 1 lamp",
+    "description": "Made by CircuitForge 0.1.0",
+    "createdAt": 1766600000000,
+    "updatedAt": 1766600000000,
+    "settings": {},
+    "definitions": [
+      {
+        "id": "cf-resistor",
+        "name": "Resistor",
+        "description": "Two-terminal resistor",
+        "category": "passive",
+        "referencePrefix": "R",
+        "pins": [
+          {
+            "id": "p1",
+            "number": "1",
+            "name": "1",
+            "type": "passive",
+            "required": true
+          },
+          {
+            "id": "p2",
+            "number": "2",
+            "name": "2",
+            "type": "passive",
+            "required": true
+          }
+        ],
+        "source": "builtin",
+        "footprintRef": "Resistor_SMD:R_0805_2012Metric",
+        "simulationModel": {
+          "kind": "primitive",
+          "ref": "R"
+        }
+      },
+      {
+        "id": "cf-led",
+        "name": "LED",
+        "description": "Light-emitting diode",
+        "category": "semiconductor",
+        "referencePrefix": "D",
+        "pins": [
+          {
+            "id": "p1",
+            "number": "1",
+            "name": "K",
+            "type": "passive",
+            "required": true
+          },
+          {
+            "id": "p2",
+            "number": "2",
+            "name": "A",
+            "type": "passive",
+            "required": true
+          }
+        ],
+        "source": "builtin",
+        "footprintRef": "LED_SMD:LED_0805_2012Metric",
+        "simulationModel": {
+          "kind": "primitive",
+          "ref": "D"
+        }
+      },
+      {
+        "id": "cf-power-input-2",
+        "name": "Power input, 2-pin",
+        "description": "Two-pin header that brings supply power onto the board",
+        "category": "connector",
+        "referencePrefix": "J",
+        "pins": [
+          {
+            "id": "p1",
+            "number": "1",
+            "name": "V+",
+            "type": "power_out",
+            "required": true
+          },
+          {
+            "id": "p2",
+            "number": "2",
+            "name": "GND",
+            "type": "power_out",
+            "required": true
+          }
+        ],
+        "source": "builtin",
+        "footprintRef": "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
+      }
+    ],
+    "components": [
+      {
+        "id": "j1",
+        "definitionId": "cf-power-input-2",
+        "reference": "J1",
+        "value": "5 V DC",
+        "parameters": {},
+        "doNotPopulate": false
+      },
+      {
+        "id": "r1",
+        "definitionId": "cf-resistor",
+        "reference": "R1",
+        "value": "330 Ω",
+        "parameters": {},
+        "doNotPopulate": false
+      },
+      {
+        "id": "d1",
+        "definitionId": "cf-led",
+        "reference": "D1",
+        "value": "Red",
+        "parameters": {},
+        "doNotPopulate": false
+      }
+    ],
+    "connectivity": {
+      "nets": [
+        {
+          "id": "n-5v",
+          "name": "+5V",
+          "netClassId": "default",
+          "nominalVoltage": 5,
+          "pins": [
+            {
+              "componentId": "j1",
+              "pinId": "p1"
+            },
+            {
+              "componentId": "r1",
+              "pinId": "p1"
+            }
+          ]
+        },
+        {
+          "id": "n-led",
+          "name": "LED_A",
+          "netClassId": "default",
+          "pins": [
+            {
+              "componentId": "r1",
+              "pinId": "p2"
+            },
+            {
+              "componentId": "d1",
+              "pinId": "p2"
+            }
+          ]
+        },
+        {
+          "id": "n-gnd",
+          "name": "GND",
+          "netClassId": "default",
+          "nominalVoltage": 0,
+          "pins": [
+            {
+              "componentId": "d1",
+              "pinId": "p1"
+            },
+            {
+              "componentId": "j1",
+              "pinId": "p2"
+            }
+          ]
+        }
+      ],
+      "netClasses": [
+        {
+          "id": "default",
+          "name": "Default",
+          "trackWidth": 250000,
+          "clearance": 200000,
+          "viaDiameter": 600000,
+          "viaDrill": 300000
+        }
+      ]
+    },
+    "schematic": {
+      "sheets": [
+        {
+          "id": "root",
+          "name": "Main",
+          "symbols": [],
+          "wires": [
+            {
+              "id": "w1",
+              "netId": "n-led",
+              "points": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 5000000,
+                  "y": 0
+                }
+              ]
+            }
+          ],
+          "labels": []
+        }
+      ]
+    },
+    "pcb": {
+      "layers": [
+        {
+          "id": "f-silk",
+          "name": "Front silkscreen",
+          "kind": "silkscreen"
+        },
+        {
+          "id": "f-mask",
+          "name": "Front solder mask",
+          "kind": "mask"
+        },
+        {
+          "id": "f-cu",
+          "name": "Front copper",
+          "kind": "copper"
+        },
+        {
+          "id": "in1-cu",
+          "name": "Inner copper 1",
+          "kind": "copper"
+        },
+        {
+          "id": "in2-cu",
+          "name": "Inner copper 2",
+          "kind": "copper"
+        },
+        {
+          "id": "b-cu",
+          "name": "Back copper",
+          "kind": "copper"
+        },
+        {
+          "id": "b-mask",
+          "name": "Back solder mask",
+          "kind": "mask"
+        },
+        {
+          "id": "b-silk",
+          "name": "Back silkscreen",
+          "kind": "silkscreen"
+        },
+        {
+          "id": "edge",
+          "name": "Board outline",
+          "kind": "outline"
+        }
+      ],
+      "thickness": 1600000,
+      "outline": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 30000000,
+          "y": 0
+        },
+        {
+          "x": 30000000,
+          "y": 20000000
+        },
+        {
+          "x": 0,
+          "y": 20000000
+        }
+      ],
+      "designRules": {
+        "minTrackWidth": 150000,
+        "minClearance": 150000,
+        "minViaDrill": 300000,
+        "minEdgeClearance": 300000
+      },
+      "footprints": [],
+      "tracks": [
+        {
+          "id": "t1",
+          "netId": "n-led",
+          "layerId": "f-cu",
+          "width": 250000,
+          "start": {
+            "x": 0,
+            "y": 0
+          },
+          "end": {
+            "x": 5000000,
+            "y": 0
+          }
+        }
+      ],
+      "vias": [],
+      "zones": []
+    },
+    "simulation": {
+      "setups": [
+        {
+          "id": "s1",
+          "name": "DC",
+          "analysis": "operating_point",
+          "parameters": {},
+          "probes": [
+            {
+              "id": "pr1",
+              "netId": "n-led",
+              "quantity": "voltage"
+            }
+          ]
+        }
+      ]
+    },
+    "firmware": {
+      "targets": [],
+      "files": [],
+      "pinMappings": []
+    },
+    "mechanical": {
+      "enclosure": null,
+      "mountingHoles": []
+    }
+  }
+}

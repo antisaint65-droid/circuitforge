@@ -1,0 +1,42 @@
+// Checks a finished build before it is tested or deployed.
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, sep } from 'node:path';
+
+const dist = process.argv[2] ?? 'dist';
+const problems = [];
+const need = (ok, message) => ok || problems.push(message);
+const read = (file) => (existsSync(join(dist, file)) ? readFileSync(join(dist, file), 'utf8') : '');
+
+for (const file of ['index.html', 'sw.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png']) {
+  need(existsSync(join(dist, file)), `${file} is missing`);
+}
+
+// Pages serves the app from a sub-folder, so an address starting with "/" would break it.
+const html = read('index.html');
+const links = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1]);
+need(links.some((link) => link.endsWith('.js')), 'index.html loads no script');
+need(links.some((link) => link.endsWith('.css')), 'index.html loads no stylesheet');
+for (const link of links) {
+  need(!/^(\/|https?:)/.test(link), `index.html uses an address that is not relative: ${link}`);
+  need(existsSync(join(dist, link)), `index.html points at a missing file: ${link}`);
+}
+need(!html.includes('/src/main.tsx'), 'index.html still points at the source code');
+
+const manifest = JSON.parse(read('manifest.webmanifest') || '{}');
+need(manifest.start_url === './' && manifest.scope === './', 'manifest start_url and scope must be "./"');
+for (const icon of manifest.icons ?? []) need(existsSync(join(dist, icon.src)), `manifest icon is missing: ${icon.src}`);
+
+// Offline start needs every file in the worker's list.
+const files = readdirSync(dist, { recursive: true })
+  .map((file) => file.split(sep).join('/'))
+  .filter((file) => statSync(join(dist, file)).isFile() && file !== 'sw.js' && !file.endsWith('.map'));
+const cached = new Set(JSON.parse(/const FILES = (\[.*?\]);/.exec(read('sw.js'))?.[1] ?? '[]'));
+for (const file of files) need(cached.has(`./${file}`), `sw.js does not cache ${file}`);
+need(files.some((file) => /validation\.worker/.test(file)), 'the checks worker was not built as its own file');
+
+if (problems.length) {
+  console.error(`The build is not fit to deploy:\n- ${problems.join('\n- ')}`);
+  process.exit(1);
+}
+const kb = (pattern) => Math.round(files.filter((f) => pattern.test(f)).reduce((n, f) => n + statSync(join(dist, f)).size, 0) / 1024);
+console.log(`Build verified: ${files.length} files, ${kb(/\.js$/)} KB script, ${kb(/\.css$/)} KB styles, all addresses relative.`);

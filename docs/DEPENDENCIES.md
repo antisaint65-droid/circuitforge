@@ -1,0 +1,38 @@
+# Dependencies
+
+No package was added, removed or upgraded in the hardening pass.
+
+## Runtime
+
+| Package | Why |
+|---|---|
+| `react`, `react-dom` | The UI. Held to 19.2.x: React Three Fiber supports React only up to a stated version, so upgrade the two together. |
+| `zustand` | Small stores that can be created per service or studio and tested without React. |
+| `three`, `@react-three/fiber` | 3D rendering for the 3D Studio. Declared now to settle versions, not imported yet, so they add nothing to the download. |
+
+## Build and test
+
+| Package | Why |
+|---|---|
+| `vite`, `@vitejs/plugin-react` | Development server and production build |
+| `tailwindcss`, `@tailwindcss/vite` | Styling from one set of design tokens |
+| `typescript`, `@types/*` | Strict type-checking |
+| `vitest` | Unit and architecture tests |
+| `@playwright/test` | Tests in a real browser: storage, workers, offline |
+
+## Written here instead
+
+| Instead of | Reason |
+|---|---|
+| A router | Five routes; about 40 lines with tests |
+| An IndexedDB wrapper | The storage port needs four methods |
+| A schema library such as Zod | About 100 lines cover what the models use. Switch if they need unions, transforms or richer errors; only `core/schema.ts` and the `model.ts` files would change. |
+| A PWA plugin | One script lists the built files |
+| Web fonts, icon set | Nothing extra to download or to be missing offline |
+
+## Deferred
+
+| Package | When |
+|---|---|
+| `@capacitor/core`, `@capacitor/cli`, `@capacitor/android` | First native build |
+| A WebAssembly circuit solver | Test Bench phase; check its licence first |
