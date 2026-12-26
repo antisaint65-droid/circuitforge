@@ -69,7 +69,7 @@ export function Inspector(props: {
           </div>
         </div>
       ) : (
-        <p className="text-muted">This part is not on the board yet. Place it from Parts.</p>
+        <p className="text-muted">{component.offBoard ? 'This part is marked as not for the board. The Schematic Studio can change that.' : 'This part is not on the board yet. Place it from Parts.'}</p>
       )}
 
       <Section title="3D view">

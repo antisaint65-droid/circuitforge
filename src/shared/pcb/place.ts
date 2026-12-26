@@ -22,11 +22,11 @@ const footprintOf = (doc: ProjectDocument, component: Component) => {
   return definition && footprint ? { definition, footprint } : null;
 };
 
-/** Parts in the project that are not on the board, and whether they could be. */
+/** Parts that belong on the board and are not there, and whether they could be. */
 export function waitingParts(doc: ProjectDocument): { component: Component; definition: ComponentDefinition | undefined; footprint: Footprint | null }[] {
   const placed = new Set(doc.pcb.footprints.map((f) => f.componentId));
   return doc.components
-    .filter((c) => !placed.has(c.id))
+    .filter((c) => !placed.has(c.id) && !c.offBoard)
     .map((component) => ({ component, definition: doc.definitions.find((d) => d.id === component.definitionId), footprint: footprintOf(doc, component)?.footprint ?? null }));
 }
 

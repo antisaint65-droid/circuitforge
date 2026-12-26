@@ -110,6 +110,7 @@ function PartDetails({ project, sheet, symbolId, run, onErase, onNet, onWireFrom
         </p>
       )}
       <Toggle label="Do not fit this part" checked={component.doNotPopulate} onChange={(doNotPopulate) => run({ type: 'component.update', componentId: component.id, doNotPopulate })} />
+      <Toggle label="Not for the board" checked={component.offBoard === true} onChange={(offBoard) => run({ type: 'component.update', componentId: component.id, offBoard })} />
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => run({ type: 'symbol.remove', sheetId: sheet.id, symbolId })}>Take off drawing</Button>
         <Button onClick={() => onErase([symbolId])}>Delete part</Button>

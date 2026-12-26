@@ -12,6 +12,7 @@ if (!WORK) throw new Error('Run this through scripts/kicad-check.sh.');
 export interface Case {
   /** The .kicad_sch file, from the work folder. */
   schematic: string;
+  /** KiCad's own board, when it is checked too. */
   board: string | null;
   /** Why this app does not read it, when it does not. */
   refused: string | null;

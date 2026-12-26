@@ -268,7 +268,7 @@ function writeSchematic(project: ProjectDocument, projectName: string, names: Na
           node('unit', a(placed.unit)),
           node('exclude_from_sim', a('no')),
           node('in_bom', a('yes')),
-          node('on_board', a('yes')),
+          node('on_board', a(component.offBoard ? 'no' : 'yes')),
           node('dnp', a(component.doNotPopulate ? 'yes' : 'no')),
           uuid(id),
           field('Reference', reference, pinBox.minY - mm(2.54), false),

@@ -48,6 +48,8 @@ The board reads the project's own parts and nets, so nets are never out of step.
 
 `board.sync` applies it as one undo step. Each conflict must be accepted by its own id, so one that appeared after the person looked is not waved through. Accepting is not solving: stray copper stays on the board, and on the list, until it is removed.
 
+A part marked **Not for the board**, such as a screw or a cable, is in the circuit and never asked about.
+
 A board that was never updated this way has no earlier state to compare with, and the studio says so.
 
 **Board to schematic is not built.** `BackAnnotation` and `ReverseAnnotation` in the same file fix its shape. The implementation refuses instead of answering "nothing to do".

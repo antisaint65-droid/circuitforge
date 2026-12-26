@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Bench, builtin, openBench } from '../../../tests/fixtures/studio';
+import type { EngineeringCommand } from '../engineering/commands';
 import { exportProject, importProject } from '../project/exchange';
 import { createFromTemplate } from '../project/templates';
 import { compareBoard, reverseAnnotation } from './annotation';
@@ -108,6 +109,22 @@ describe('updating the board from the schematic', () => {
     const [left] = compareBoard(bare).conflicts.filter((c) => c.copper);
     expect(left!.message).toContain('is left on a net with nothing connected to it');
     expect(left!.copper!.tracks).toEqual(bare.pcb.tracks.map((t) => t.id));
+  });
+  it('never asks about a part that is not for the board', () => {
+    const { id } = bench.run({ type: 'component.add', ...builtin('cf-vishay-crcw0805'), reference: 'R9' });
+    expect(found().ready).toEqual([id]);
+    bench.run({ type: 'component.update', componentId: id, offBoard: true });
+    expect(found()).toMatchObject({ settled: true, ready: [], conflicts: [] });
+    expect(bench.refusal({ type: 'board.sync', place: [id], accept: [] })).toContain('not for it');
+    const board = (command: EngineeringCommand) => {
+      const result = bench.app.execute(command);
+      return result.ok ? 'accepted' : result.error.message;
+    };
+    expect(board({ type: 'placement.add', componentId: id, position: { x: 0, y: 0 } })).toBe('R9 is marked as not for the board.');
+    expect(bench.refusal({ type: 'component.update', componentId: part('R1').id, offBoard: true })).toBe('R1 is on the board. Take it off there first.');
+    bench.run({ type: 'component.update', componentId: id, offBoard: false });
+    expect(part('R9')).not.toHaveProperty('offBoard');
+    expect(found().ready).toEqual([id]);
   });
   it('may not be used to edit the board in any other way', () => {
     const placement = bench.project().pcb.footprints[0]!;

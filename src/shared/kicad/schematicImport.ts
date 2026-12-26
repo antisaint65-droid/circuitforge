@@ -568,6 +568,7 @@ function readParts(uses: readonly SheetUse[], { newId, now, say, variables }: Sc
   const waiting: { component: ComponentInstance; prefix: string }[] = [];
   const doubled: string[] = [];
   const alternates: string[] = [];
+  const unlisted: string[] = [];
 
   for (const use of uses) {
     const placed: Placed[] = [];
@@ -644,6 +645,7 @@ function readParts(uses: readonly SheetUse[], { newId, now, say, variables }: Sc
         parts.definitionOf.set(component.id, definition);
         if (footprint && footprint !== '~') parts.footprintOf.set(component.id, footprint);
         if (value(node, 'on_board') === 'no') parts.offBoard.add(component.id);
+        if (value(node, 'in_bom') === 'no') unlisted.push(reference);
         if (numbered && !known.has(reference)) known.set(reference, part);
         else waiting.push({ component, prefix: reference.replace(/[^A-Za-z]+$/, '') || definition.referencePrefix });
       }
@@ -675,6 +677,7 @@ function readParts(uses: readonly SheetUse[], { newId, now, say, variables }: Sc
   const unnumbered = waiting.length - doubled.length;
   if (unnumbered > 0) say('changed', 'References', `${plural(unnumbered, 'part')} had no number yet and ${unnumbered === 1 ? 'was' : 'were'} given one.`);
   if (doubled.length) say('changed', 'References', `These references were used by more than one part, so the later ones were given new numbers: ${[...new Set(doubled)].slice(0, 10).join(', ')}.`);
+  if (unlisted.length) say('left_out', 'Parts list', `KiCad leaves ${plural(unlisted.length, 'part')} out of its parts list, such as ${unlisted.slice(0, 5).join(', ')}. This app does not keep that mark.`);
   if (alternates.length) say('left_out', 'Pins', `Alternate pin functions chosen on ${[...new Set(alternates)].slice(0, 10).join(', ')} were not kept. The pins have their usual names.`);
   parts.definitions = [...new Set(parts.components.map((c) => parts.definitionOf.get(c.id)!))];
   const refs = new Set(parts.definitions.map((d) => d.symbolRef));

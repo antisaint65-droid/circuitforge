@@ -27,7 +27,7 @@ import { validateProject } from '../validation/engine';
 export interface CommandPayloads extends SchematicPayloads {
   /** Copies the definition into the project if needed. Without `reference`, the next free one is used. `place` also puts it on the board, and `draw` on a sheet. */
   'component.add': PartBundle & { reference?: string; value?: string; parameters?: Record<string, string>; packageId?: string; place?: Spot; draw?: SymbolSpot };
-  'component.update': { componentId: string } & Partial<Pick<ComponentInstance, 'reference' | 'value' | 'parameters' | 'doNotPopulate' | 'packageId'>>;
+  'component.update': { componentId: string } & Partial<Pick<ComponentInstance, 'reference' | 'value' | 'parameters' | 'doNotPopulate' | 'offBoard' | 'packageId'>>;
   /** Also removes its symbols, footprint, connections and firmware pin mappings. */
   'component.remove': { componentId: string };
   /** Moves the project to another published version of a part. */
@@ -167,6 +167,7 @@ function putOnBoard(tx: Transaction, componentId: string, { position, rotation =
   const component = findComponent(tx, componentId);
   const { definitions, shapes, pcb } = tx.project;
   if (pcb.footprints.some((f) => f.componentId === componentId)) return tx.abort(`${component.reference} is already on the board.`);
+  if (component.offBoard) return tx.abort(`${component.reference} is marked as not for the board.`);
   const definition = definitions.find((d) => d.id === component.definitionId);
   const ref = definition && footprintRefOf(definition, component);
   if (!shapes.footprints.some((f) => f.id === ref)) return tx.abort(`${component.reference} has no footprint, so it cannot go on the board yet.`);
@@ -232,8 +233,9 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
   'component.update': {
     label: 'Edit part',
     authority: 'components',
-    run(tx, { componentId, reference, value, parameters, doNotPopulate, packageId }, report) {
+    run(tx, { componentId, reference, value, parameters, doNotPopulate, offBoard, packageId }, report) {
       const current = findComponent(tx, componentId);
+      if (offBoard && tx.project.pcb.footprints.some((f) => f.componentId === componentId)) return tx.abort(`${current.reference} is on the board. Take it off there first.`);
       const others = tx.project.components.filter((c) => c.id !== componentId).map((c) => c.reference);
       const next: ComponentInstance = {
         ...current,
@@ -243,6 +245,8 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
         ...(doNotPopulate !== undefined && { doNotPopulate }),
         ...(packageId !== undefined && { packageId }),
       };
+      if (offBoard) next.offBoard = true;
+      else if (offBoard === false) delete next.offBoard;
       const definition = tx.project.definitions.find((d) => d.id === current.definitionId);
       if (packageId !== undefined && definition && !packageOf(definition, packageId)) return tx.abort(`${definition.name} has no such package.`);
       tx.update('components', (list) => list.map((c) => (c.id === componentId ? next : c)));
@@ -253,6 +257,7 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
         parameters !== undefined && 'parameters changed',
         packageId !== undefined && definition && `package ${packageOf(definition, packageId)?.name}`,
         next.doNotPopulate !== current.doNotPopulate && (next.doNotPopulate ? 'marked do not fit' : 'marked to fit'),
+        next.offBoard !== current.offBoard && (next.offBoard ? 'marked as not for the board' : 'marked as for the board'),
       ]
         .filter(Boolean)
         .join(', ');
@@ -547,7 +552,7 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
         const keep = <T extends { id: string }>(items: T[]) => items.filter((i) => !gone.has(i.id));
         tx.update('pcb', (p) => ({ ...p, tracks: keep(p.tracks), vias: keep(p.vias), zones: keep(p.zones) }));
       }
-      const parts = place.map((id) => waitingParts(tx.project).find((w) => w.component.id === id) ?? tx.abort('One of those parts is already on the board.'));
+      const parts = place.map((id) => waitingParts(tx.project).find((w) => w.component.id === id) ?? tx.abort('One of those parts is already on the board, or is not for it. Look at the list again.'));
       const spots = findRoom(tx.project, parts.map((w) => (w.footprint && w.definition ? roomOf(w.definition, w.footprint, w.component.packageId) : tx.abort(`${w.component.reference} has no footprint, so it cannot go on the board yet.`))));
       parts.forEach((w, i) => putOnBoard(tx, w.component.id, { position: spots[i]! }, newId));
       const synced = boardSync(tx.project, now());

@@ -503,7 +503,7 @@ test('Hub settings steer the renderer', async ({ page }) => {
   expect(frames).toBe(0);
 });
 
-test('graphics memory is returned after edits and after leaving', async ({ page }) => {
+test('graphics memory is returned after edits', async ({ page }) => {
   const id = await newProject(page, 'Memory');
   await openBoard(page, id);
   await tab(page, 'Parts');
@@ -519,15 +519,26 @@ test('graphics memory is returned after edits and after leaving', async ({ page 
   const start = await Promise.all(await counts());
   await turn(12);
   expect(await Promise.all(await counts())).toEqual(start);
+});
+
+test('graphics memory is returned after leaving', async ({ page }) => {
+  // Eighteen boards drawn from nothing, in software. Each still has only the time any first picture has.
+  test.setTimeout(240_000);
+  const id = await newProject(page, 'Memory');
+  const took: number[] = [];
   // Browsers allow about 16 live contexts and then drop the oldest, so leaks would show here.
   const seen: string[] = [];
   page.on('console', (m) => seen.push(m.text()));
   for (let i = 0; i < 18; i++) {
+    const start = Date.now();
     await go(page, `#p-${id}`);
     await expect(board(page)).toHaveCount(0);
     await go(page, `#p-${id}-board3d`);
     await drawn(page);
+    took.push(Date.now() - start);
   }
+  // In the log, so that a slow machine can be told from something that hangs.
+  console.log(`Opened the board ${took.length} times, in ms: ${took.join(' ')}`);
   expect(seen.filter((text) => /too many active webgl/i.test(text))).toEqual([]);
   await expect(page.getByRole('alert')).toHaveCount(0);
 });

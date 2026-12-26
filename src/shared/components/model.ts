@@ -165,6 +165,8 @@ export const componentInstanceSchema = object({
   value: str,
   parameters: record(str),
   doNotPopulate: bool,
+  /** In the circuit but never on the board, such as a screw or a cable. Absent means it belongs there. */
+  offBoard: optional(bool),
   /** Which of the definition's packages is fitted. Absent means the first. */
   packageId: optional(str),
 });

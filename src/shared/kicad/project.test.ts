@@ -5,6 +5,7 @@ import type { ProjectDocument } from '../project/model';
 import { createFromTemplate, PROJECT_TEMPLATES } from '../project/templates';
 import { findAirwires } from '../pcb/ratsnest';
 import { findCopperConflicts } from '../pcb/copper';
+import { compareBoard } from '../pcb/annotation';
 import { drawingFaults, markedOpen } from '../schematic/graph';
 import { busMembers } from './buses';
 import { exportKicadProject, uuidFor } from './projectExport';
@@ -333,6 +334,14 @@ describe('going out to KiCad', () => {
     expect(groups(again.project)).toEqual(groups(doc));
     expect(files.every((f) => !/["\\:*?<>|]|\.\./.test(f.path))).toBe(true);
     if (doc.components.length) expect(notes.some((n) => n.message.includes('not drawn here'))).toBe(true);
+  });
+  it('keeps the marks for parts that are not fitted or not for the board, both ways', async () => {
+    const { project, notes } = await read(sheets(sheetFile(`${part('R1', 10, 20, '(in_bom no) (on_board no) (dnp yes)')} ${part('R2', 60, 20, '(in_bom yes) (on_board yes) (dnp no)')}`)));
+    const marks = (doc: ProjectDocument) => doc.components.map((c) => [c.reference, c.offBoard, c.doNotPopulate]).sort();
+    expect(marks(project)).toEqual([['R1', true, true], ['R2', undefined, false]]);
+    expect(compareBoard(project).conflicts.map((c) => c.message)).toEqual(['R2 has no footprint, so it cannot go on the board yet.']);
+    expect(notes.some((n) => n.message.startsWith('KiCad leaves 1 part out of its parts list, such as R1.'))).toBe(true);
+    expect(marks((await back(project)).read.project)).toEqual(marks(project));
   });
   it('drops the wires and names every pin where KiCad would join what is only drawn close together', async () => {
     const { project } = await read(sheets(sheetFile(`${part('R1', 10, 20)} ${part('R2', 60, 20)} ${wire(15.08, 20, 54.92, 20)} ${part('R3', 10, 60)} ${part('R4', 60, 60)} ${wire(15.08, 60, 54.92, 60)}`)));

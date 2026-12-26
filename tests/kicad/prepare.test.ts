@@ -41,7 +41,11 @@ it('reads every demo project, and writes each one again', async () => {
     if (read.value.kind !== 'done') throw new Error(`${path} asked which design`);
     // This app writes KiCad 8 files, so older versions cannot open them.
     const written = VERSION >= 8 ? await write(file.replace(/\.kicad_pro$/, '').replace(/[^\w.-]+/g, '_'), read.value.result.project) : null;
-    cases.push({ schematic, board: null, refused: null, exported: written?.schematic ?? null, exportedBoard: written?.board ?? null });
+    // What KiCad says about its own board is what the one written here is held against.
+    const own = path.replace(/pro$/, 'pcb');
+    const board = VERSION >= 8 && written?.board && existsSync(join(WORK, own)) ? own : null;
+    if (board) list.push(`pcb\t${board}`);
+    cases.push({ schematic, board, refused: null, exported: written?.schematic ?? null, exportedBoard: written?.board ?? null });
   }
   if (VERSION >= 8) for (const t of PROJECT_TEMPLATES) await write(`own_${t.id}`, createFromTemplate(t.id, { name: t.name }));
   expect(cases.length).toBeGreaterThan(5);

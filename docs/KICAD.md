@@ -25,6 +25,7 @@ Choose a `.zip` of the project folder, or its `.kicad_pro`, `.kicad_sch` and `.k
 | Sheets, sheets inside sheets, one file used several times | A sheet for each use |
 | Symbols with sections, turns and mirrors | Parts, with their own copy of the symbol |
 | Wires, junctions, labels, power symbols, no-connect marks | The same, with explicit ends |
+| "Do not populate" and "Exclude from board" | The same marks |
 | Buses, bus groups and aliases | Every net in them, worked out. The lines are only shown |
 | Footprints, front and back | Exact pads, placed, turned and locked as they were |
 | Straight tracks, through vias, copper areas | The same. Areas keep outline, net and layer |
@@ -39,7 +40,7 @@ Each of these is listed for the person when it happens.
 - Text, pictures and drawn notes on sheets; text and drawings on the board
 - Copper drawn as a graphic, custom pad shapes (drawn as plain pads), cut-outs inside the board
 - Fill, gaps, priority and heat relief of copper areas; keep-outs; teardrops
-- Custom rules (`.kicad_dru`), net class markers on wires, alternate pin functions, simulation settings
+- Custom rules (`.kicad_dru`), net class markers on wires, alternate pin functions, simulation settings, "Exclude from bill of materials"
 - 3D models, which are only named in the files
 
 ### Refused

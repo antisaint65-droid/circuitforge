@@ -46,7 +46,9 @@ describe(`nets as KiCad ${version} reads them`, () => {
 });
 
 describe.skipIf(VERSION < 8)('files written by this app, which are for KiCad 8 and later', () => {
-  const boards = (JSON.parse(readFileSync(join(WORK, 'cases.json'), 'utf8')) as Case[]).flatMap((c) => c.exportedBoard ?? []);
+  const cases = JSON.parse(readFileSync(join(WORK, 'cases.json'), 'utf8')) as Case[];
+  const boards = cases.flatMap((c) => c.exportedBoard ?? []);
+  const original = new Map(cases.flatMap((c) => (c.exportedBoard && c.board ? [[c.exportedBoard, c.board] as const] : [])));
   const own = existsSync(join(WORK, 'exports')) ? readdirSync(join(WORK, 'exports')).filter((f) => f.startsWith('own_')) : [];
   for (const name of own) {
     const file = readdirSync(join(WORK, 'exports', name)).find((f) => f.endsWith('.kicad_pcb'));
@@ -63,13 +65,20 @@ describe.skipIf(VERSION < 8)('files written by this app, which are for KiCad 8 a
     it(`KiCad opens and checks ${board}`, () => {
       const report = join(WORK, `${board}.check.json`);
       if (!existsSync(report)) throw new Error(readFileSync(join(WORK, `${board}.check.log`), 'utf8').slice(0, 800));
-      const { schematic_parity: parity = [], violations = [], unconnected_items: open = [] } = JSON.parse(readFileSync(report, 'utf8')) as Record<string, { type: string; description: string; items: { description: string }[] }[]>;
+      type Finding = { type: string; description: string; items: { description: string }[] };
+      const { schematic_parity: parity = [], violations = [], unconnected_items: open = [] } = JSON.parse(readFileSync(report, 'utf8')) as Record<string, Finding[]>;
+      const say = (p: Finding) => [p.type, p.description, ...p.items.map((i) => i.description)].join(' · ');
+      // Some of KiCad's demos have a board that is behind its own schematic. What KiCad says of the original, word for
+      // word, is not this app's doing. Anything it says only of the copy is.
+      const before = join(WORK, `${original.get(board)}.check.json`);
+      const inherited = new Set(existsSync(before) ? ((JSON.parse(readFileSync(before, 'utf8')) as Record<string, Finding[]>).schematic_parity ?? []).map(say) : []);
       const count = (list: { type: string }[]) => JSON.stringify(Object.fromEntries(Object.entries(Object.groupBy(list, (v) => v.type)).map(([k, v]) => [k, v!.length])));
-      console.log(`  ${board}: violations ${count(violations)}, open ${open.length}, parity ${count(parity)}`);
+      console.log(`  ${board}: violations ${count(violations)}, open ${open.length}, parity ${count(parity)}, of which on KiCad's own board too ${parity.filter((p) => inherited.has(say(p))).length}`);
       // The board and the schematic must agree in KiCad's eyes on parts and nets. KiCad names a net that nobody
       // named after one of its pins, by rules of its own, so there only a steady pairing of names is asked for.
       const pairs = new Map<string, string>();
       const wrong = parity.filter((p) => {
+        if (inherited.has(say(p))) return false;
         if (p.type !== 'net_conflict') return ['missing_footprint', 'duplicate_footprints', 'extra_footprint'].includes(p.type);
         if (/^Pad missing net given by schematic \(unconnected-/.test(p.description)) return false;
         const [, mine, theirs] = /^Pad net \((.*)\) doesn't match net given by schematic \((.*)\)\.?$/.exec(p.description) ?? [];
@@ -78,7 +87,7 @@ describe.skipIf(VERSION < 8)('files written by this app, which are for KiCad 8 a
         pairs.set(theirs, known);
         return known !== mine;
       });
-      expect(wrong.map((p) => [p.type, p.description, ...p.items.map((i) => i.description)].join(' · ')).slice(0, 8)).toEqual([]);
+      expect(wrong.map(say).slice(0, 8)).toEqual([]);
     });
   }
 });

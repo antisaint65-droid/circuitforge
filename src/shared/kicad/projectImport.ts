@@ -169,6 +169,14 @@ function build(files: readonly SourceFile[], now: number, design: string | undef
     if (design_.footprintOf.size && !board) say('left_out', 'Footprints', 'Without the .kicad_pcb file, the footprints’ shapes are not known. Each part keeps the name of its footprint. Add the shapes in the Component Library before placing parts.');
   }
 
+  // A part that is on the board belongs there, whatever its mark says.
+  const placed = new Set(pcb.footprints.map((f) => f.componentId));
+  for (const c of design_.components) {
+    if (!design_.offBoard.has(c.id)) continue;
+    if (placed.has(c.id)) say('changed', c.reference, 'It is marked as not for the board, but it is on the board. The mark was left out.');
+    else c.offBoard = true;
+  }
+
   // ── Net classes ──
   const { classes, classOf } = settings;
   const full = new Map([...design_.netByName].map(([fullName, id]) => [id, fullName]));

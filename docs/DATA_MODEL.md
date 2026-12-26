@@ -94,7 +94,7 @@ The current format is 6.
 | 3 | Shapes, extra design rules, faults, manufacturing jobs. All start empty. |
 | 4 | Library parts: packages, ratings, sources, drawings, 3D models. Every new field is optional, so nothing in the project changes. |
 | 5 | Boards: corners, thicknesses, colours. All optional. |
-| 6 | Schematics: wire ends, junctions, power signs, no-connect marks, bus lines, sheets inside sheets, connections on a sheet's block. Nets: whether the app made up the name. Boards: what the last update from the schematic saw. All optional. |
+| 6 | Schematics: wire ends, junctions, power signs, no-connect marks, bus lines, sheets inside sheets, connections on a sheet's block. Nets: whether the app made up the name. Boards: what the last update from the schematic saw. Parts: not for the board. All optional. |
 
 Raise `PROJECT_FORMAT_VERSION`, then add a step to `project/migrations.ts` that turns the old version into the new one, with a test. A new optional field needs the bump too, because older apps refuse fields they do not know.
 
