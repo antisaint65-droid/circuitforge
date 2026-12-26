@@ -271,15 +271,16 @@ export const BOARD_RULES: readonly ProjectRule[] = [
     remedy: 'Move them apart, or put one on the other side.',
     check: (doc) => {
       const hits: Hit[] = [];
-      // One pad and no known size is a test point or a mark, with nothing standing on it.
-      const bodies = bodiesOf(doc).filter((b) => !b.component.doNotPopulate && !(b.basis === 'estimated' && b.footprint.pads.length < 2));
-      const shapeOf = (b: Body) => [...b.body, ...(b.courtyard?.outline ?? [])];
+      const bodies = bodiesOf(doc).filter((b) => !b.component.doNotPopulate );
+      // One pad and no known size is a test point or a mark, with nothing standing on it. It may still ask for room.
+      const hasBody = (b: Body) => !(b.basis === 'estimated' && b.footprint.pads.length < 2);
+      const shapeOf = (b: Body) => [...b.body, ...(b.courtyard?.hull ?? [])];
       pairs(bodies, (b) => boxOf(shapeOf(b))!, 0, (a, b) => {
         if (a.placed.side !== b.placed.side) return;
         const names = `${a.component.reference} and ${b.component.reference}`;
         const subjects = [ofBody(a), ofBody(b)];
         const at = { point: { x: Math.round((middleOf(a.body).x + middleOf(b.body).x) / 2), y: Math.round((middleOf(a.body).y + middleOf(b.body).y) / 2) } };
-        const depth = overlapDepth(a.body, b.body);
+        const depth = hasBody(a) && hasBody(b) ? overlapDepth(a.body, b.body) : 0;
         const guessed = a.basis === 'estimated' || b.basis === 'estimated';
         if (depth > 10_000 && !guessed) {
           const stated = a.basis === 'stated' && b.basis === 'stated';
@@ -287,9 +288,16 @@ export const BOARD_RULES: readonly ProjectRule[] = [
           hits.push({ message: `${names} overlap by ${mmOf(depth)}${stated ? '' : ', going by the bodies their footprints draw'}.`, subjects, at, ...(!stated && { severity: 'warning' as const, assessment: 'heuristic' as const }) });
           return;
         }
-        const yards = a.courtyard && b.courtyard ? overlapDepth(a.courtyard.outline, b.courtyard.outline) : 0;
-        if (yards > 10_000) hits.push({ message: `The courtyards of ${names} overlap by ${mmOf(yards)}.`, subjects, at, severity: 'warning', ...(!(a.courtyard!.exact && b.courtyard!.exact) && { assessment: 'heuristic' as const }) });
-        else if (depth > 10_000 && !(a.courtyard && b.courtyard)) hits.push({ message: `${names} seem to overlap. The size of ${[a, b].filter((x) => x.basis === 'estimated').map((x) => x.component.reference).join(' and ')} is estimated from its pads.`, subjects, at, severity: 'warning', assessment: 'heuristic' });
+        const [p, q] = [a.courtyard, b.courtyard];
+        const yards = p && q ? overlapDepth(p.hull, q.hull) : 0;
+        // The hulls say how far at most. Whether the shapes themselves meet is another question when they have inward corners.
+        const meet = p && q && yards > 0 && areasOverlap(p.outline, q.outline);
+        if (p && q && meet && yards > 1000) {
+          const plain = p.outline.length === p.hull.length && q.outline.length === q.hull.length;
+          if (p.exact && q.exact) hits.push({ message: `The courtyards of ${names} overlap${plain ? ` by ${mmOf(yards)}` : ''}.`, subjects, at, severity: 'warning' });
+          else hits.push({ message: `The room that ${names} ask for may overlap. Not every courtyard here is drawn as one closed shape.`, subjects, at, severity: 'warning', assessment: 'heuristic' });
+        }
+        else if (depth > 10_000 && !(p && q)) hits.push({ message: `${names} seem to overlap. The size of ${[a, b].filter((x) => x.basis === 'estimated').map((x) => x.component.reference).join(' and ')} is estimated from its pads.`, subjects, at, severity: 'warning', assessment: 'heuristic' });
       });
       return hits;
     },

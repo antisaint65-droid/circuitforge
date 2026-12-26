@@ -162,7 +162,7 @@ The manual CI run has KiCad 8, 9 and 10 check the same boards, with the same lim
 | Courtyards of parts that are not fitted | Not reported |
 | Clearance to plated holes | Not reported |
 
-This app also finds overlapping bodies, and bare holes that run into each other, which KiCad does not report.
+This app also finds overlapping bodies, courtyards that are not drawn as one closed shape, and bare holes that run into each other, which KiCad does not report.
 
 ## Adding a check
 

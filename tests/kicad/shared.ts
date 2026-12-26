@@ -53,7 +53,8 @@ export const KICAD_SAYS: Record<string, readonly string[]> = {
   'track-too-narrow': ['track_width'],
   'via-too-small': ['via_diameter'],
   'annular-ring': ['annular_width', 'padstack', 'padstack_invalid', 'drill_out_of_range', 'via_diameter'],
-  'holes-too-close': ['hole_to_hole', 'holes_co_located', 'drilled_holes_colocated', 'drilled_holes_too_close'],
+  // KiCad 8 has another name for it.
+  'holes-too-close': [VERSION < 9 ? 'hole_near_hole' : 'hole_to_hole', 'holes_co_located'],
   'copper-near-edge': ['copper_edge_clearance'],
   'copper-near-hole': ['hole_clearance'],
   'copper-short': ['shorting_items', 'tracks_crossing', 'clearance'],

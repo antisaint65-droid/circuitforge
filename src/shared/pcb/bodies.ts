@@ -18,8 +18,11 @@ export interface Body {
   body: Point[];
   /** `stated`: from the part's own dimensions. `drawn`: from its footprint's drawing. `estimated`: worked out from its pads. */
   basis: 'stated' | 'drawn' | 'estimated';
-  /** The room its footprint asks for, when it draws one. `exact` is false for a shape with inward corners, which is filled out here. */
-  courtyard: { outline: Point[]; exact: boolean } | null;
+  /**
+   * The room its footprint asks for, when it draws one. `hull` has no inward corners. `exact` is false when
+   * the drawing does not close into one shape, and the hull stands in for it.
+   */
+  courtyard: { outline: Point[]; hull: Point[]; exact: boolean } | null;
 }
 
 /** The smallest shape without inward corners that holds every point. */
@@ -90,19 +93,40 @@ function middlesOf(points: readonly Point[]): Point[] {
   });
 }
 
-const CLOSED = 16;
+const CLOSED = 32;
+/** Strokes that meet end to end, as one closed shape. Null when they do not close, or make more than one. */
+function closedShape(strokes: readonly Point[][]): Point[] | null {
+  const [first, ...rest] = strokes;
+  if (!first) return null;
+  const meets = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y) < 1000;
+  if (!rest.length) return first.length > 3 && meets(first[0]!, first.at(-1)!) ? first.slice(0, -1) : null;
+  const path = [...first];
+  const left = [...rest];
+  while (left.length) {
+    const end = path.at(-1)!;
+    const i = left.findIndex((s) => meets(s[0]!, end) || meets(s.at(-1)!, end));
+    if (i < 0) return null;
+    const [next] = left.splice(i, 1);
+    path.push(...(meets(next![0]!, end) ? next! : [...next!].reverse()).slice(1));
+  }
+  return meets(path[0]!, path.at(-1)!) ? path.slice(0, -1) : null;
+}
+
 function courtyardOf(footprint: Footprint, placed: Placement): Body['courtyard'] {
-  const points = (footprint.graphics ?? []).flatMap((g): Point[] => {
-    if (g.layer !== 'courtyard' || g.kind === 'text') return [];
+  const drawn = (footprint.graphics ?? []).filter((g) => g.layer === 'courtyard' && g.kind !== 'text');
+  const whole = drawn.flatMap((g): Point[][] => {
     const [a, b] = g.points;
-    if (g.kind === 'rect' && a && b) return [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }];
-    if (g.kind === 'circle' && a && g.radius) return Array.from({ length: CLOSED }, (_, i) => ({ x: a.x + g.radius! * Math.cos((i * 2 * Math.PI) / CLOSED), y: a.y + g.radius! * Math.sin((i * 2 * Math.PI) / CLOSED) }));
-    return g.points;
+    if (g.kind === 'rect' && a && b) return [[a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }]];
+    if (g.kind === 'circle' && a && g.radius) return [Array.from({ length: CLOSED }, (_, i) => ({ x: a.x + g.radius! * Math.cos((i * 2 * Math.PI) / CLOSED), y: a.y + g.radius! * Math.sin((i * 2 * Math.PI) / CLOSED) }))];
+    return [];
   });
-  const hull = hullOf(points);
+  const strokes = drawn.filter((g) => g.kind !== 'rect' && g.kind !== 'circle').map((g) => g.points);
+  const shape = whole.length === 1 && !strokes.length ? whole[0]! : !whole.length ? closedShape(strokes) : null;
+  const place = (points: readonly Point[]) => points.map((p) => placePoint(placed, p));
+  const hull = hullOf([...whole.flat(), ...strokes.flat()]);
   if (hull.length < 3) return null;
-  const exact = points.every((p) => hull.some((a, i) => pointToSegment(p, a, hull[(i + 1) % hull.length]!) < 1000));
-  return { outline: hull.map((p) => placePoint(placed, p)), exact };
+  if (!shape) return { outline: place(hull), hull: place(hull), exact: false };
+  return { outline: place(shape), hull: place(hull), exact: true };
 }
 
 export function collectBodies(doc: ProjectDocument): Body[] {

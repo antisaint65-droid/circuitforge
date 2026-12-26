@@ -152,6 +152,18 @@ describe('what is certain and what is not', () => {
     // Overlapping ones are how some footprints draw a slot.
     expect(found(close(-0.1), 'holes-too-close')).toEqual([]);
   });
+  it('follows a courtyard’s real shape, inward corners and all', () => {
+    // An L, with a small part in its corner: apart, though a box around the L would cover it.
+    const at = (x: number, y: number) => ({ x: mm(x), y: mm(y) });
+    const L = [at(-5, -5), at(-3, -5), at(-3, 3), at(5, 3), at(5, 5), at(-5, 5)];
+    const scene = (x: number, y: number, open = false) => board({ X1: { x: 15, y: 15 }, X2: { x, y, courtyard: [2, 1.5] } }, (d) => {
+      const edges = L.map((p, i) => ({ kind: 'line' as const, layer: 'courtyard' as const, points: [p, L[(i + 1) % L.length]!] }));
+      d.shapes.footprints.find((f) => f.id === 'fp-X1')!.graphics = open ? edges.slice(1) : [edges[3]!, edges[0]!, edges[5]!, edges[1]!, edges[4]!, edges[2]!];
+    });
+    expect(found(scene(16, 14.5), 'parts-overlap')).toEqual([]);
+    expect(found(scene(17, 17.5), 'parts-overlap')[0]).toMatchObject({ assessment: 'definite', message: 'The courtyards of X1 and X2 overlap.' });
+    expect(found(scene(16, 14.5, true), 'parts-overlap')[0]).toMatchObject({ assessment: 'heuristic' });
+  });
   it('takes a gap within half a thousandth of a millimetre of its limit as met', () => {
     const apart = (gap: number) => board({}, (d) => [10e6, 10e6 + 250_000 + gap].forEach((y, i) => d.pcb.tracks.push({ id: `t${i}`, netId: 'AB'[i]!, layerId: 'f-cu', width: 250_000, start: { x: mm(5), y }, end: { x: mm(9), y } })));
     expect(found(apart(199_600), 'copper-clearance')).toEqual([]);
