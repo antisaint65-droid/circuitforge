@@ -324,9 +324,11 @@ test('every page fits and every control can be tapped, upright and sideways @lay
         const small = [...document.querySelectorAll<HTMLElement>('button, select, input:not([type=radio]):not([type=file]), nav a, summary')]
           .filter((e) => e.offsetParent !== null && e.getBoundingClientRect().height < 43.5)
           .map((e) => e.outerHTML.slice(0, 80));
-        return { overflow: Math.max(document.documentElement.scrollWidth - innerWidth, main.scrollWidth - main.clientWidth), small };
+        // Only the page area scrolls. If the document can, a swipe slides the whole app out of view.
+        const behind = document.documentElement.scrollHeight - innerHeight;
+        return { behind: Math.max(0, behind), overflow: Math.max(document.documentElement.scrollWidth - innerWidth, main.scrollWidth - main.clientWidth), small };
       });
-      expect(found, `${hash} at ${width} by ${height}`).toEqual({ overflow: expect.any(Number), small: [] });
+      expect(found, `${hash} at ${width} by ${height}`).toEqual({ behind: 0, overflow: expect.any(Number), small: [] });
       expect(found.overflow, `${hash} at ${width} by ${height}`).toBeLessThanOrEqual(0);
     }
   }

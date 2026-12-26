@@ -55,7 +55,8 @@ export function App() {
         {inWorkspace && (
           <WorkspaceBar place={route.page === 'studio' ? route.studio : route.page === 'revisions' ? 'revisions' : 'overview'} />
         )}
-        <main ref={main} className="min-h-0 flex-1 overflow-y-auto rail:pb-[env(safe-area-inset-bottom)]">
+        {/* `relative` keeps visually hidden inputs inside this scroller; otherwise they stretch the document. */}
+        <main ref={main} className="relative min-h-0 flex-1 overflow-y-auto rail:pb-[env(safe-area-inset-bottom)]">
           <Screen route={route} />
         </main>
       </div>
