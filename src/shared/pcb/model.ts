@@ -1,6 +1,6 @@
 import { pointSchema, rotationSchema } from '../core/geometry';
 import { err, ok, type Result } from '../core/result';
-import { bool, type Infer, list, object, oneOf, positiveInt, str } from '../core/schema';
+import { bool, type Infer, list, object, oneOf, optional, positiveInt, str } from '../core/schema';
 
 export const layerSchema = object({ id: str, name: str, kind: oneOf('copper', 'mask', 'silkscreen', 'paste', 'outline') });
 export type Layer = Infer<typeof layerSchema>;
@@ -40,6 +40,28 @@ export type Trace = Infer<typeof traceSchema>;
 export const viaSchema = object({ id: str, netId: str, position: pointSchema, diameter: positiveInt, drill: positiveInt });
 export type Via = Infer<typeof viaSchema>;
 
+/** How the outline's corners are cut. The outline itself keeps its sharp points, so nothing is lost by changing this. */
+export const cornersSchema = object({ style: oneOf('rounded', 'chamfered'), size: positiveInt });
+export type Corners = Infer<typeof cornersSchema>;
+
+export const MASK_COLORS = ['green', 'black', 'blue', 'red', 'white'] as const;
+export const appearanceSchema = object({
+  mask: oneOf(...MASK_COLORS),
+  gloss: oneOf('matte', 'glossy'),
+  /** The metal on bare pads. A manufacturing job states its own, because that is what gets ordered. */
+  finish: oneOf('hasl', 'lead_free_hasl', 'enig'),
+});
+export type Appearance = Infer<typeof appearanceSchema>;
+/** What a board looks like when nobody has chosen. */
+export const DEFAULT_APPEARANCE: Appearance = { mask: 'green', gloss: 'glossy', finish: 'enig' };
+
+/** Thicknesses from front to back: one for each copper layer, and one for each insulator between them. */
+export const stackupSchema = object({
+  copper: list(positiveInt),
+  dielectrics: list(object({ kind: oneOf('core', 'prepreg'), thickness: positiveInt })),
+});
+export type Stackup = Infer<typeof stackupSchema>;
+
 export const pcbSchema = object({
   /** Ordered from front to back. */
   layers: list(layerSchema),
@@ -51,10 +73,15 @@ export const pcbSchema = object({
   tracks: list(traceSchema),
   vias: list(viaSchema),
   zones: list(object({ id: str, netId: str, layerId: str, outline: list(pointSchema) })),
+  corners: optional(cornersSchema),
+  appearance: optional(appearanceSchema),
+  /** Absent means not stated. Read it through `stackupOf`, which says when figures are assumed. */
+  stackup: optional(stackupSchema),
 });
 export type Pcb = Infer<typeof pcbSchema>;
 
-export type CopperLayerCount = 2 | 4;
+export const COPPER_LAYER_COUNTS = [2, 4, 6, 8, 10, 12] as const;
+export type CopperLayerCount = (typeof COPPER_LAYER_COUNTS)[number];
 
 export function createLayers(copperLayers: CopperLayerCount): Layer[] {
   const inner: Layer[] = Array.from({ length: copperLayers - 2 }, (_, i) => ({
@@ -83,5 +110,7 @@ export function setCopperLayerCount(pcb: Pcb, count: CopperLayerCount): Result<P
   if ([...pcb.tracks, ...pcb.zones].some((item) => !kept.has(item.layerId))) {
     return err('Move or delete the copper on the inner layers first.');
   }
-  return ok({ ...pcb, layers });
+  // Thicknesses stated for another number of layers mean nothing here.
+  const { stackup, ...rest } = pcb;
+  return ok({ ...rest, layers, ...(stackup && countCopperLayers(pcb) === count && { stackup }) });
 }

@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import type { EngineeringApi } from '../engineering/api';
+import type { CommandType } from '../engineering/commands';
 import type { ProjectCommand } from '../project/commands';
 import { SLICES } from '../project/describe';
 import { DESIGN_SLICES, type DesignSlice, type ProjectDocument } from '../project/model';
@@ -23,6 +24,11 @@ export interface StudioManifest {
   reads: readonly DesignSlice[];
   /** Writes to any other slice are rejected by the gateway. */
   writes: readonly DesignSlice[];
+  /**
+   * Single commands this studio may run although it may not write their slice. Placing a part needs
+   * the part to exist, but does not need a free hand over every part.
+   */
+  commands?: readonly CommandType[];
   /** True for the one studio that may change the component library. */
   editsLibrary?: boolean;
   /** False when the studio is useful without an open project. */

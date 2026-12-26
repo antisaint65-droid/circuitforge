@@ -3,6 +3,7 @@ import type { Point } from '../core/geometry';
 import type { ProjectDocument } from '../project/model';
 import type { Pad } from '../shapes/model';
 import { minimumFor } from './designRules';
+import type { Placement } from './model';
 
 /**
  * Finds copper that touches, or nearly touches, copper of another net.
@@ -12,7 +13,7 @@ import { minimumFor } from './designRules';
  */
 
 /** Every shape is a convex outline grown by a radius: a track is two points and half its width. */
-interface Copper {
+export interface Copper {
   id: string;
   kind: 'track' | 'via' | 'pad';
   label: string;
@@ -89,7 +90,14 @@ export function padOutline(pad: Pad): { points: Point[]; radius: number } {
   };
 }
 
-function collectCopper(doc: ProjectDocument): Copper[] {
+/** From a footprint's own coordinates to the board. A part on the back is seen mirrored from the front. */
+export function placePoint(placed: Pick<Placement, 'position' | 'rotation' | 'side'>, point: Point): Point {
+  const turned = rotate({ x: placed.side === 'back' ? -point.x : point.x, y: point.y }, placed.rotation);
+  return { x: turned.x + placed.position.x, y: turned.y + placed.position.y };
+}
+
+/** Every track, via and pad on the board. Zones are not included. */
+export function collectCopper(doc: ProjectDocument): Copper[] {
   const items: Copper[] = [];
   const add = (item: Omit<Copper, 'box'>) => {
     const xs = item.outline.map((p) => p.x);
@@ -125,8 +133,6 @@ function collectCopper(doc: ProjectDocument): Copper[] {
     const footprint = definition && footprints.get(footprintRefOf(definition, component) ?? '');
     if (!component || !definition || !footprint) continue;
     const pins = pinsByPad(definition, packageOf(definition, component.packageId));
-    // A part on the back is seen mirrored from the front.
-    const flip = placed.side === 'back' ? -1 : 1;
     const [front, back] = [copperLayers[0], copperLayers.at(-1)];
     for (const pad of footprint.pads) {
       // Bare holes and paste openings carry no copper.
@@ -142,10 +148,7 @@ function collectCopper(doc: ProjectDocument): Copper[] {
         group: netId ?? `unconnected:${component.id}/${pad.number}`,
         netId,
         layerIds: pad.mount === 'through_hole' ? copperLayers : outer ? [outer] : [],
-        outline: points.map((point) => {
-          const turned = rotate({ x: flip * point.x, y: point.y }, placed.rotation);
-          return { x: turned.x + placed.position.x, y: turned.y + placed.position.y };
-        }),
+        outline: points.map((point) => placePoint(placed, point)),
         radius,
       });
     }

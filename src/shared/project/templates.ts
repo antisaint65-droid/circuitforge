@@ -1,9 +1,10 @@
 import { BUILTIN_COMPONENTS } from '../components/catalog';
 import type { ComponentInstance } from '../components/model';
+import { routedExample } from './exampleBoard';
 import { createLayers } from '../pcb/model';
 import { createProjectDocument, type ProjectDocument } from './model';
 
-export type TemplateId = 'blank' | 'four-layer' | 'led-indicator' | 'power-input';
+export type TemplateId = 'blank' | 'four-layer' | 'led-indicator' | 'power-input' | 'routed-board';
 
 export const PROJECT_TEMPLATES: readonly { id: TemplateId; name: string; description: string }[] = [
   { id: 'blank', name: 'Blank project', description: 'Empty design with a 2-layer, 1.6 mm board setup.' },
@@ -18,6 +19,11 @@ export const PROJECT_TEMPLATES: readonly { id: TemplateId; name: string; descrip
     name: 'Power input example',
     description: '5 V input with a 100 nF capacitor across it.',
   },
+  {
+    id: 'routed-board',
+    name: 'Routed 4-layer example',
+    description: 'An NE555 LED blinker, placed and routed, with ground and power planes. See it in the 3D Studio.',
+  },
 ];
 
 export function createFromTemplate(
@@ -27,6 +33,7 @@ export function createFromTemplate(
 ): ProjectDocument {
   const doc = createProjectDocument(input, now);
   if (template === 'blank') return doc;
+  if (template === 'routed-board') return routedExample(doc);
   if (template === 'four-layer') return { ...doc, pcb: { ...doc.pcb, layers: createLayers(4) } };
 
   const part = (id: string, definitionId: string, reference: string, value: string): ComponentInstance => ({

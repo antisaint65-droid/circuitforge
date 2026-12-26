@@ -8,6 +8,7 @@ export const manifest: StudioManifest = {
   status: 'planned',
   reads: ['definitions', 'components', 'connectivity', 'pcb', 'mechanical', 'shapes', 'designRules', 'manufacturing'],
   writes: ['pcb', 'designRules', 'manufacturing'],
+  commands: ['component.add', 'definition.update', 'mounting_hole.add', 'mounting_hole.update', 'mounting_hole.remove'],
   needsProject: true,
   planned: [
     'Footprint placement on a real 3D board',

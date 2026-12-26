@@ -136,6 +136,29 @@ const powerSymbol = symbol('cf-sym-power-input-2', 'Power input, 2-pin', {
   graphics: [{ kind: 'rect', points: [p(-3.81, -2.54), p(3.81, 5.08)], stroke: pen, fill: 'body' }],
 });
 
+const WE_LED = datasheet('Würth Elektronik', 'WL-SMCW 150080RS75000 datasheet, revision 003.000', 'https://www.we-online.com/components/products/datasheet/150080RS75000.pdf');
+const WE_PIN = datasheet('Würth Elektronik', 'WR-PHD 61300211121 datasheet, revision 003.000', 'https://www.we-online.com/components/products/datasheet/61300211121.pdf');
+const KEMET_PADS = datasheet('KEMET', 'C0G ceramic chip capacitors, C1003_C0G, 21 July 2016', 'https://www.datasheetq.com/ja/pdf-html/880724/ETC/10page/C0603C101F1GACTU.html');
+const KEMET_SIZE = datasheet('KEMET', 'X7R ceramic chip capacitors, C1002_X7R_SMD, 22 June 2015', 'https://docs.rs-online.com/9d72/0900766b8144b59e.pdf');
+/** A generic part borrows one maker's drawing. Another maker's part may want other pads. */
+const EXAMPLE_ONLY = 'One maker\'s drawing, used for the generic part. Check the pads for the part you buy.';
+
+const capacitorFootprint: Footprint = {
+  id: shapeRef('cf-fp-c0805', 1), version: 1, name: 'KEMET 0805 pads, density B', source: 'builtin',
+  provenance: { ...KEMET_PADS('Page 10, table 3, 0805, density level B: C 0.90, Y 1.15, X 1.45 mm'), note: EXAMPLE_ONLY },
+  ...makeFootprint({ layout: 'two_pad', mount: 'smd', count: 2, pitch: 0, span: mm(1.8), padLength: mm(1.15), padWidth: mm(1.45), body: { length: mm(2), width: mm(1.25) } }),
+};
+const ledFootprint: Footprint = {
+  id: shapeRef('cf-fp-led0805', 1), version: 1, name: 'Würth 0805 LED pads', source: 'builtin',
+  provenance: { ...WE_LED('Page 1, recommended land pattern: 3.2 overall, 1.0 gap, 1.3 mm wide'), note: `${EXAMPLE_ONLY} Pad 1 is the cathode.` },
+  ...makeFootprint({ layout: 'two_pad', mount: 'smd', count: 2, pitch: 0, span: mm(2.1), padLength: mm(1.1), padWidth: mm(1.3), body: { length: mm(2), width: mm(1.25) } }),
+};
+const headerFootprint: Footprint = {
+  id: shapeRef('cf-fp-header-1x02', 1), version: 1, name: 'Pin header 1×2, 2.54 mm', source: 'builtin',
+  provenance: { ...WE_PIN('Page 1, recommended hole pattern: 1.10 mm holes, 2.54 mm apart'), note: `${EXAMPLE_ONLY} The drawing gives no copper size, so CircuitForge chose 1.7 mm pads.` },
+  ...makeFootprint({ layout: 'single_row', mount: 'through_hole', count: 2, pitch: mm(2.54), span: 0, padLength: mm(1.7), padWidth: mm(1.7), drill: mm(1.1), body: { length: mm(5.08), width: mm(2.54) } }),
+};
+
 const PARTS: { definition: ComponentDefinition; symbols: SymbolShape[]; footprints: Footprint[]; note: string }[] = [
   { definition: generic('cf-resistor', () => ({ categoryId: 'resistors', tags: ['generic'], provenance: { pins: pinNote }, ...drawn(SYMBOLS.resistor) })), symbols: [SYMBOLS.resistor], footprints: [], note: 'Category and symbol' },
   { definition: generic('cf-capacitor', () => ({ categoryId: 'capacitors', tags: ['generic'], provenance: { pins: pinNote }, ...drawn(SYMBOLS.capacitor) })), symbols: [SYMBOLS.capacitor], footprints: [], note: 'Category and symbol' },
@@ -217,6 +240,25 @@ const PARTS: { definition: ComponentDefinition; symbols: SymbolShape[]; footprin
     },
   },
 ];
+
+type Body = NonNullable<NonNullable<ComponentDefinition['packages']>[number]['body']>;
+/** The next version of a generic part: the same part, now with a footprint and so a place on the board. */
+const withFootprint = (id: string, footprint: Footprint, packageName: string, body: Body): (typeof PARTS)[number] => {
+  const last = PARTS.findLast((p) => p.definition.id === id)!;
+  return {
+    note: 'Footprint and body size',
+    symbols: last.symbols,
+    footprints: [footprint],
+    definition: { ...last.definition, version: last.definition.version + 1, footprintRef: footprint.id, packages: [{ id: 'standard', name: packageName, footprintRef: footprint.id, body }] },
+  };
+};
+PARTS.push(
+  withFootprint('cf-resistor', chipFootprint, '0805', { length: mm(2), width: mm(1.25), height: mm(0.5), provenance: { ...CRCW('Page 11, dimensions, nominal'), note: EXAMPLE_ONLY } }),
+  // No height: it depends on the capacitance and voltage, so any figure would be a guess.
+  withFootprint('cf-capacitor', capacitorFootprint, '0805', { length: mm(2), width: mm(1.25), provenance: { ...KEMET_SIZE('Page 3, dimensions, 0805'), note: EXAMPLE_ONLY } }),
+  withFootprint('cf-led', ledFootprint, '0805', { length: mm(2), width: mm(1.25), height: mm(0.7), provenance: { ...WE_LED('Page 1, dimensions'), note: EXAMPLE_ONLY } }),
+  withFootprint('cf-power-input-2', headerFootprint, '1×2 pin header', { length: mm(5.08), width: mm(2.54), height: mm(8.54), provenance: { ...WE_PIN('Page 1, dimensions: 11.54 mm overall, less 3.0 mm below the board'), note: EXAMPLE_ONLY } }),
+);
 
 export interface BuiltinPart extends LibraryBundle {
   note: string;

@@ -186,7 +186,7 @@ describe('older projects', () => {
     const raw = JSON.parse(FILE).project;
     expect(raw.formatVersion).toBe(3);
     const doc = must(importProject(FILE));
-    expect(doc).toEqual({ ...raw, formatVersion: 4 });
+    expect(doc).toEqual({ ...raw, formatVersion: 5 });
     const report = validateProject(doc);
     expect([report.counts.error, report.failedRules]).toEqual([0, []]);
   });
@@ -199,7 +199,7 @@ describe('older projects', () => {
     const doc = must(importProject(FILE));
     await store.getState().open((await store.getState().add(doc)).id);
     must(api.execute({ type: 'definition.update', ...(await parts('cf-resistor')) }));
-    expect(project().definitions.find((d) => d.id === 'cf-resistor')).toMatchObject({ version: 2, categoryId: 'resistors' });
+    expect(project().definitions.find((d) => d.id === 'cf-resistor')).toMatchObject({ version: 3, categoryId: 'resistors' });
     expect(project().connectivity.nets).toEqual(doc.connectivity.nets);
   });
 });

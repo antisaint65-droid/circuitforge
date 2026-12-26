@@ -45,7 +45,7 @@ describe('search', () => {
     expect(find('gnd')).toEqual(['Nets in this project: GND']);
     expect(find('schematic')).toContain('Studios: CircuitForge Schematic Studio');
     expect(find('theme')).toEqual(['Settings: Theme']);
-    expect(find('4-layer')).toEqual(['Templates: Blank 4-layer project']);
+    expect(find('4-layer')).toEqual(['Templates: Blank 4-layer project', 'Templates: Routed 4-layer example']);
     expect(find('capacitor')).toContain('Library parts: Capacitor');
   });
   it('needs every word, and says nothing for nothing', () => {

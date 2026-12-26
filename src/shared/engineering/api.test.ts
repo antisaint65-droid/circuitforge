@@ -343,9 +343,14 @@ describe('studios', () => {
       });
     };
     expect(allowed('testbench')).toEqual(['fault.create', 'fault.remove']);
-    expect(allowed('board3d')).toEqual(['design_rule.create', 'design_rule.remove', 'manufacturing_job.create']);
+    expect(allowed('board3d')).toEqual([
+      // Named one by one: it may place a part, but not edit or delete parts.
+      'component.add', 'definition.update',
+      'placement.add', 'placement.update', 'placement.remove', 'board.update', 'mounting_hole.add', 'mounting_hole.update', 'mounting_hole.remove',
+      'design_rule.create', 'design_rule.remove', 'manufacturing_job.create',
+    ]);
     expect(allowed('library')).toEqual(['definition.update', 'definition.add', 'definition.remove', 'footprint.add', 'symbol.add']);
-    expect(allowed('mechanical')).toEqual([]);
+    expect(allowed('mechanical')).toEqual(['mounting_hole.add', 'mounting_hole.update', 'mounting_hole.remove']);
     expect(allowed('schematic')).toContain('pin.connect');
   });
   it('cannot smuggle a command in a batch', () => {

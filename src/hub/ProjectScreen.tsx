@@ -166,6 +166,7 @@ function ProjectSettings({ project }: { project: ProjectDocument }) {
   const [problem, setProblem] = useState<string | null>(null);
   const units: LengthUnit = project.settings.units ?? appUnits;
 
+  const copperLayers = countCopperLayers(project.pcb);
   const ruleField = (key: keyof DesignRules, label: string) => (
     <TextField
       label={label}
@@ -215,17 +216,15 @@ function ProjectSettings({ project }: { project: ProjectDocument }) {
             )
           }
         />
+        {/* The 3D Studio offers up to 12. Another count is listed here only while the board has it. */}
         <Choice
           label="Copper layers"
-          value={String(countCopperLayers(project.pcb))}
-          options={[
-            { value: '2', label: '2 layers' },
-            { value: '4', label: '4 layers' },
-          ]}
+          value={String(copperLayers)}
+          options={[...new Set([2, 4, copperLayers])].map((count) => ({ value: String(count), label: `${count} layers` }))}
           onChange={(value) => {
             const pcb = setCopperLayerCount(project.pcb, Number(value) as CopperLayerCount);
             setProblem(pcb.ok ? null : pcb.error);
-            if (pcb.ok) edit((doc) => ({ ...doc, pcb: pcb.value }), 'Change copper layers', `${countCopperLayers(project.pcb)} to ${value}`);
+            if (pcb.ok) edit((doc) => ({ ...doc, pcb: pcb.value }), 'Change copper layers', `${copperLayers} to ${value}`);
           }}
         />
         {problem && (

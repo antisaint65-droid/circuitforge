@@ -101,8 +101,8 @@ export interface PartView {
 export interface EngineeringCore {
   /** For the app itself, which may run any command. */
   readonly api: EngineeringApi;
-  /** Limited to commands whose `authority` slice the studio may write. */
-  forStudio(studio: { id: string; writes: readonly DesignSlice[]; editsLibrary?: boolean }): EngineeringApi;
+  /** Limited to commands whose `authority` slice the studio may write, and any it names one by one. */
+  forStudio(studio: { id: string; writes: readonly DesignSlice[]; commands?: readonly CommandType[]; editsLibrary?: boolean }): EngineeringApi;
 }
 
 export interface EngineeringDependencies {
@@ -184,7 +184,7 @@ export function createEngineeringCore({ projects, repository, records, validatio
   // Only the asking half, so a studio cannot reach the rest through it.
   const reader: LibraryReader = { start: library.start, search: library.search, bundle: library.bundle, versions: library.versions, model: library.model };
 
-  const createApi = (source: string, writes: readonly DesignSlice[] | null, libraryEditor: ComponentLibrary | null): EngineeringApi => {
+  const createApi = (source: string, writes: readonly DesignSlice[] | null, libraryEditor: ComponentLibrary | null, named: readonly CommandType[] = []): EngineeringApi => {
     const executeAll = (label: string, commands: readonly EngineeringCommand[], options: ExecuteOptions = {}): Result<BatchReceipt, CommandFailure> => {
       const reports: CommandReport[] = [];
       const fail = (failure: TransactionFailure): Result<BatchReceipt, CommandFailure> => {
@@ -196,7 +196,7 @@ export function createEngineeringCore({ projects, repository, records, validatio
         const handler = Object.hasOwn(COMMANDS, command.type) ? COMMANDS[command.type] : undefined;
         const refused = !handler
           ? `There is no command "${command.type}".`
-          : writes && !writes.includes(handler.authority)
+          : writes && !writes.includes(handler.authority) && !named.includes(command.type)
             ? `Studio "${source}" may not run "${command.type}". It has not declared write access to "${handler.authority}".`
             : null;
         if (refused) return err({ code: 'not_permitted', message: refused, details: [], index, diagnostics: [] });
@@ -237,5 +237,5 @@ export function createEngineeringCore({ projects, repository, records, validatio
     };
   };
 
-  return { api: createApi('app', null, library), forStudio: ({ id, writes, editsLibrary }) => createApi(id, writes, editsLibrary ? library : null) };
+  return { api: createApi('app', null, library), forStudio: ({ id, writes, commands, editsLibrary }) => createApi(id, writes, editsLibrary ? library : null, commands) };
 }

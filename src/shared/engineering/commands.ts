@@ -1,12 +1,17 @@
 import type { ComponentDefinition, ComponentInstance } from '../components/model';
 import { embedDefinition, embedVersioned, isLibraryRef, type PinMap } from '../components/ownership';
-import { packageOf } from '../components/packages';
+import { footprintRefOf, packageOf } from '../components/packages';
 import { assessConnection, findPin, type ConnectionDecision, type ConnectionDiagnostic } from '../connectivity/connection';
 import type { Net, PinRef } from '../connectivity/model';
 import type { MergeDiagnostic, MergeResolution } from '../connectivity/netMerge';
 import { connectPin, disconnectPin, findNetOfPin, removeComponentPins } from '../connectivity/operations';
+import type { Point } from '../core/geometry';
+import { formatLength, mm } from '../core/units';
 import type { ManufacturingJob } from '../manufacturing/model';
+import type { MountingHole } from '../mechanical/model';
+import { outlineProblem, stackupThickness } from '../pcb/board';
 import type { DesignRule } from '../pcb/designRules';
+import { type Appearance, type CopperLayerCount, type Corners, COPPER_LAYER_COUNTS, countCopperLayers, DEFAULT_APPEARANCE, type Placement, setCopperLayerCount, type Stackup } from '../pcb/model';
 import { mergeProjectNets, updateProjectDefinition } from '../project/commands';
 import type { DesignSlice, ProjectDocument } from '../project/model';
 import type { Transaction } from '../project/transaction';
@@ -16,8 +21,8 @@ import { validateProject } from '../validation/engine';
 
 /** What each command needs. A command's `type` picks its payload, so a mismatch does not compile. */
 export interface CommandPayloads {
-  /** Copies the definition into the project if needed. Without `reference`, the next free one is used. */
-  'component.add': PartBundle & { reference?: string; value?: string; parameters?: Record<string, string>; packageId?: string };
+  /** Copies the definition into the project if needed. Without `reference`, the next free one is used. `place` also puts it on the board. */
+  'component.add': PartBundle & { reference?: string; value?: string; parameters?: Record<string, string>; packageId?: string; place?: Spot };
   'component.update': { componentId: string } & Partial<Pick<ComponentInstance, 'reference' | 'value' | 'parameters' | 'doNotPopulate' | 'packageId'>>;
   /** Also removes its symbols, footprint, connections and firmware pin mappings. */
   'component.remove': { componentId: string };
@@ -38,6 +43,17 @@ export interface CommandPayloads {
   'domain.create': { name: string; isolated: boolean };
   'footprint.add': { footprint: Footprint };
   'symbol.add': { symbol: SymbolShape };
+  /** Puts a part that is already in the project on the board. */
+  'placement.add': { componentId: string } & Spot;
+  /** A locked part only moves in the same command that unlocks it. */
+  'placement.update': { placementId: string } & Partial<Pick<Placement, 'position' | 'rotation' | 'side' | 'locked'>>;
+  /** Takes the part off the board. The part and its connections stay in the project. */
+  'placement.remove': { placementId: string };
+  /** `null` clears a setting back to "not stated". A stated stackup sets the board's thickness. */
+  'board.update': { outline?: Point[]; corners?: Corners | null; thickness?: number; copperLayers?: CopperLayerCount; stackup?: Stackup | null; appearance?: Partial<Appearance> };
+  'mounting_hole.add': Pick<MountingHole, 'position' | 'diameter'>;
+  'mounting_hole.update': { holeId: string } & Partial<Pick<MountingHole, 'position' | 'diameter'>>;
+  'mounting_hole.remove': { holeId: string };
   'design_rule.create': Pick<DesignRule, 'name' | 'kind' | 'minimum' | 'scope' | 'targetId'>;
   'design_rule.remove': { ruleId: string };
   'fault.create': Pick<Fault, 'name' | 'kind'> & Partial<Pick<Fault, 'pin' | 'netIds' | 'componentId' | 'parameters'>>;
@@ -45,6 +61,8 @@ export interface CommandPayloads {
   /** Records an intended run. Its status is `blocked` if checks find errors. */
   'manufacturing_job.create': Pick<ManufacturingJob, 'name' | 'outputs' | 'boardQuantity' | 'finish'> & { notes?: string };
 }
+/** Where a part goes on the board. Without a rotation or side: not turned, on the front. */
+export type Spot = Pick<Placement, 'position'> & Partial<Pick<Placement, 'rotation' | 'side'>>;
 /** A part with the symbols and footprints it names. The library's `bundle` returns exactly this. */
 export interface PartBundle {
   definition: ComponentDefinition;
@@ -131,6 +149,32 @@ function embedShapes(tx: Transaction, definition: ComponentDefinition, symbols: 
   if (shapes.symbols !== tx.project.shapes.symbols || shapes.footprints !== tx.project.shapes.footprints) tx.update('shapes', () => shapes);
 }
 
+const length = (nm: number) => formatLength(nm, 'mm');
+const spotName = ({ x, y }: Point) => `${length(x).replace(' mm', '')}, ${length(y)}`;
+/** Any turn, as a figure from 0 up to 360. */
+const wholeTurn = (degrees: number) => ((degrees % 360) + 360) % 360;
+
+function putOnBoard(tx: Transaction, componentId: string, { position, rotation = 0, side = 'front' }: Spot, newId: CommandContext['newId']): string {
+  const component = findComponent(tx, componentId);
+  const { definitions, shapes, pcb } = tx.project;
+  if (pcb.footprints.some((f) => f.componentId === componentId)) return tx.abort(`${component.reference} is already on the board.`);
+  const definition = definitions.find((d) => d.id === component.definitionId);
+  const ref = definition && footprintRefOf(definition, component);
+  if (!shapes.footprints.some((f) => f.id === ref)) return tx.abort(`${component.reference} has no footprint, so it cannot go on the board yet.`);
+  const id = newId('plc');
+  tx.update('pcb', (p) => ({ ...p, footprints: [...p.footprints, { id, componentId, position, rotation: wholeTurn(rotation), side, locked: false }] }));
+  return id;
+}
+
+const findPlacement = (tx: Transaction, id: string) => {
+  const placement = tx.project.pcb.footprints.find((f) => f.id === id) ?? tx.abort('That part is not on the board.');
+  return { placement, reference: tx.project.components.find((c) => c.id === placement.componentId)?.reference ?? 'Part' };
+};
+const findHole = (tx: Transaction, id: string) => tx.project.mechanical.mountingHoles.find((h) => h.id === id) ?? tx.abort('That mounting hole does not exist.');
+function checkHole(tx: Transaction, diameter: number): void {
+  if (!(diameter >= mm(0.5) && diameter <= mm(20))) return tx.abort('A mounting hole can be 0.5 to 20 mm across.');
+}
+
 /** Where a net is still used, in plain words. */
 function usesOfNet(doc: ProjectDocument, netId: string): string[] {
   const uses = (items: readonly { netId: string }[]) => items.filter((item) => item.netId === netId).length;
@@ -152,7 +196,7 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
   'component.add': {
     label: 'Add part',
     authority: 'components',
-    run(tx, { reference, value = '', parameters = {}, packageId, ...bundle }, report, { newId }) {
+    run(tx, { reference, value = '', parameters = {}, packageId, place, ...bundle }, report, { newId }) {
       const { definition } = bundle;
       embedPart(tx, bundle, report);
       const owned = tx.project.definitions.find((d) => d.id === definition.id)!;
@@ -168,7 +212,8 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
         { id, definitionId: definition.id, reference: name, value, parameters, doNotPopulate: false, ...(packageId !== undefined && { packageId }) },
       ]);
       report.createdId = id;
-      report.detail = [name, value, definition.name].filter(Boolean).join(', ');
+      if (place) putOnBoard(tx, id, place, newId);
+      report.detail = [name, value, definition.name, place && `at ${spotName(place.position)}`].filter(Boolean).join(', ');
     },
   },
   'component.update': {
@@ -372,6 +417,131 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
       tx.update('shapes', (s) => ({ ...s, symbols: embedded.value.items }));
       report.createdId = symbol.id;
       report.detail = symbol.name;
+    },
+  },
+  'placement.add': {
+    label: 'Place part on board',
+    authority: 'pcb',
+    run(tx, { componentId, ...spot }, report, { newId }) {
+      report.createdId = putOnBoard(tx, componentId, spot, newId);
+      report.detail = `${findComponent(tx, componentId).reference} at ${spotName(spot.position)}`;
+    },
+  },
+  'placement.update': {
+    label: 'Move part on board',
+    authority: 'pcb',
+    run(tx, { placementId, position, rotation, side, locked }, report) {
+      const { placement, reference } = findPlacement(tx, placementId);
+      const moves = position !== undefined || rotation !== undefined || side !== undefined;
+      if (moves && placement.locked && locked !== false) return tx.abort(`${reference} is locked. Unlock it first.`);
+      const next: Placement = {
+        ...placement,
+        ...(position !== undefined && { position }),
+        ...(rotation !== undefined && { rotation: wholeTurn(rotation) }),
+        ...(side !== undefined && { side }),
+        ...(locked !== undefined && { locked }),
+      };
+      const same = next.position.x === placement.position.x && next.position.y === placement.position.y && next.rotation === placement.rotation && next.side === placement.side && next.locked === placement.locked;
+      if (same) return;
+      tx.update('pcb', (p) => ({ ...p, footprints: p.footprints.map((f) => (f.id === placementId ? next : f)) }));
+      report.detail = [
+        reference,
+        (next.position.x !== placement.position.x || next.position.y !== placement.position.y) && `to ${spotName(next.position)}`,
+        next.rotation !== placement.rotation && `turned to ${Number(next.rotation.toFixed(2))}°`,
+        next.side !== placement.side && `moved to the ${next.side}`,
+        next.locked !== placement.locked && (next.locked ? 'locked' : 'unlocked'),
+      ]
+        .filter(Boolean)
+        .join(', ');
+    },
+  },
+  'placement.remove': {
+    label: 'Take part off board',
+    authority: 'pcb',
+    run(tx, { placementId }, report) {
+      const { placement, reference } = findPlacement(tx, placementId);
+      if (placement.locked) return tx.abort(`${reference} is locked. Unlock it first.`);
+      tx.update('pcb', (p) => ({ ...p, footprints: p.footprints.filter((f) => f.id !== placementId) }));
+      report.detail = reference;
+    },
+  },
+  'board.update': {
+    label: 'Edit board',
+    authority: 'pcb',
+    run(tx, { outline, corners, thickness, copperLayers, stackup, appearance }, report) {
+      const said: string[] = [];
+      if (outline !== undefined) {
+        const problem = outlineProblem(outline);
+        if (problem) return tx.abort(problem);
+        tx.update('pcb', (p) => ({ ...p, outline }));
+        said.push('outline changed');
+      }
+      if (corners !== undefined) {
+        tx.update('pcb', ({ corners: _old, ...p }) => ({ ...p, ...(corners && { corners }) }));
+        said.push(corners ? `${corners.style} corners, ${length(corners.size)}` : 'square corners');
+      }
+      if (copperLayers !== undefined && copperLayers !== countCopperLayers(tx.project.pcb)) {
+        if (!COPPER_LAYER_COUNTS.includes(copperLayers)) return tx.abort('A board can have 2, 4, 6, 8, 10 or 12 copper layers.');
+        if (tx.project.pcb.stackup && !stackup) report.notices.push('The layer thicknesses you entered were for another number of layers, so they were cleared.');
+        const next = setCopperLayerCount(tx.project.pcb, copperLayers);
+        if (!next.ok) return tx.abort(next.error);
+        tx.update('pcb', () => next.value);
+        said.push(`${copperLayers} copper layers`);
+      }
+      if (thickness !== undefined && thickness !== tx.project.pcb.thickness) {
+        if (!(thickness >= mm(0.2) && thickness <= mm(10))) return tx.abort('A board can be 0.2 to 10 mm thick.');
+        if (stackup) return tx.abort('The layer thicknesses already set how thick the board is.');
+        if (tx.project.pcb.stackup) report.notices.push('The layer thicknesses you entered no longer add up, so they were cleared.');
+        tx.update('pcb', ({ stackup: _old, ...p }) => ({ ...p, thickness }));
+        said.push(`${length(thickness)} thick`);
+      }
+      if (stackup === null) {
+        tx.update('pcb', ({ stackup: _old, ...p }) => p);
+        said.push('layer thicknesses cleared');
+      } else if (stackup) {
+        const copper = countCopperLayers(tx.project.pcb);
+        if (stackup.copper.length !== copper || stackup.dielectrics.length !== copper - 1) return tx.abort(`This board needs ${copper} copper thicknesses and ${copper - 1} between them.`);
+        const total = stackupThickness(stackup);
+        if (!(total >= mm(0.2) && total <= mm(10))) return tx.abort('The layers must add up to between 0.2 and 10 mm.');
+        tx.update('pcb', (p) => ({ ...p, stackup, thickness: total }));
+        said.push(`layer thicknesses, ${length(total)} in all`);
+      }
+      if (appearance !== undefined) {
+        tx.update('pcb', (p) => ({ ...p, appearance: { ...(p.appearance ?? DEFAULT_APPEARANCE), ...appearance } }));
+        said.push(Object.values(appearance).join(', ').replaceAll('_', ' '));
+      }
+      report.detail = said.join('; ') || null;
+    },
+  },
+  'mounting_hole.add': {
+    label: 'Add mounting hole',
+    authority: 'mechanical',
+    run(tx, { position, diameter }, report, { newId }) {
+      checkHole(tx, diameter);
+      const id = newId('hol');
+      tx.update('mechanical', (m) => ({ ...m, mountingHoles: [...m.mountingHoles, { id, position, diameter }] }));
+      report.createdId = id;
+      report.detail = `${length(diameter)} at ${spotName(position)}`;
+    },
+  },
+  'mounting_hole.update': {
+    label: 'Edit mounting hole',
+    authority: 'mechanical',
+    run(tx, { holeId, position, diameter }, report) {
+      const hole = findHole(tx, holeId);
+      const next = { ...hole, ...(position && { position }), ...(diameter !== undefined && { diameter }) };
+      checkHole(tx, next.diameter);
+      tx.update('mechanical', (m) => ({ ...m, mountingHoles: m.mountingHoles.map((h) => (h.id === holeId ? next : h)) }));
+      report.detail = `${length(next.diameter)} at ${spotName(next.position)}`;
+    },
+  },
+  'mounting_hole.remove': {
+    label: 'Delete mounting hole',
+    authority: 'mechanical',
+    run(tx, { holeId }, report) {
+      const hole = findHole(tx, holeId);
+      tx.update('mechanical', (m) => ({ ...m, mountingHoles: m.mountingHoles.filter((h) => h.id !== holeId) }));
+      report.detail = `${length(hole.diameter)} at ${spotName(hole.position)}`;
     },
   },
   'design_rule.create': {
