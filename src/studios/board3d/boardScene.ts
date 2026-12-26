@@ -423,7 +423,7 @@ export class BoardScene {
       clipTo(pen, outline);
       for (const zone of zones) {
         const net = doc.connectivity.nets.find((n) => n.id === zone.netId);
-        const gap = minimumFor('clearance', { netId: zone.netId, netClass: net && classes.get(net.netClassId), layerIds: [layerId] }, designRules, doc.designRules);
+        const gap = minimumFor('clearance', { netId: zone.netId, netClass: net && classes.get(net.netClassId), layerIds: [layerId] }, doc);
         fillShape(pen, zone.outline);
         erase(pen, () => {
           for (const c of copper) if (c.netId !== zone.netId && c.layerIds.includes(layerId)) dab(pen, c.outline, c.radius + gap);

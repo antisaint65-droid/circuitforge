@@ -235,7 +235,7 @@ describe('parts on the drawing', () => {
   it('can have pins marked open, which quiets the check and blocks wiring', () => {
     const { id } = bench.run({ type: 'component.add', ...builtin('cf-ti-ne555'), draw: { sheetId: main, position: at(0, 0) } });
     const symbol = sheet().symbols[0]!;
-    const open = () => validateProject(bench.project()).findings.filter((f) => f.ruleId === 'unconnected-pin').length;
+    const open = () => validateProject(bench.project()).findings.filter((f) => ['unconnected-pin', 'supply-pin-open'].includes(f.ruleId)).length;
     const required = bench.project().definitions[0]!.pins.find((p) => p.required)!;
     const before = open();
     const mark = bench.run({ type: 'no_connect.add', sheetId: main, symbolId: symbol.id, pinId: required.id }).id;
@@ -385,7 +385,7 @@ describe('a project saved by 0.6.0', () => {
   it('opens with nothing changed but the format number', () => {
     const raw = JSON.parse(text).project;
     expect(raw.formatVersion).toBe(5);
-    expect(importProject(text)).toEqual({ ok: true, value: { ...raw, formatVersion: 6 } });
+    expect(importProject(text)).toEqual({ ok: true, value: { ...raw, formatVersion: 7, guardrails: { severities: [] } } });
   });
   it('lists everything as not drawn, and can be drawn, wired and updated', async () => {
     const opened = importProject(text);

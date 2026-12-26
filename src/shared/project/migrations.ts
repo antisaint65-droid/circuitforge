@@ -35,6 +35,8 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   4: (doc) => doc,
   // 6: what wires join, junctions, power signs, sheets inside sheets, and the last board update. All optional.
   5: (doc) => doc,
+  // 7: which limits and severities the checks use. Nothing is chosen, so the old limits still hold.
+  6: (doc) => ({ ...doc, guardrails: { severities: [] } }),
 };
 
 // Damaged input passes through unchanged, so the schema check can name the fault.

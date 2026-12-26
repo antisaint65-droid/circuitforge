@@ -72,7 +72,7 @@ describe('what is left to route', () => {
   it('is nothing on the routed example, which also passes every check', () => {
     expect(findAirwires(example)).toEqual([]);
     const { counts, failedRules, findings } = validateProject(example);
-    expect([counts.error, counts.warning, failedRules, [...new Set(findings.map((f) => f.ruleId))]]).toEqual([0, 0, [], ['copper-not-checked']]);
+    expect([counts.error, counts.warning, failedRules, [...new Set(findings.map((f) => f.ruleId))]]).toEqual([0, 0, [], ['copper-not-checked', 'rating-not-available']]);
   });
   it('is one line fewer than the pads of each net when there is no copper', () => {
     const bare = { ...example, pcb: { ...example.pcb, tracks: [], vias: [], zones: [] } };
@@ -100,7 +100,7 @@ describe('a project saved by 0.5.0', () => {
     const raw = JSON.parse(text).project;
     expect(raw.formatVersion).toBe(4);
     const opened = importProject(text);
-    expect(opened).toEqual({ ok: true, value: { ...raw, formatVersion: 6 } });
+    expect(opened).toEqual({ ok: true, value: { ...raw, formatVersion: 7, guardrails: { severities: [] } } });
     expect(opened.ok && [countCopperLayers(opened.value.pcb), stackupOf(opened.value.pcb).stated]).toEqual([4, false]);
   });
   it('is refused, not guessed at, when a field is damaged', () => {

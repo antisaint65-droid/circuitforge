@@ -1,8 +1,15 @@
-import { type Infer, int, list, object, oneOf, positiveInt, str } from '../core/schema';
+import { pointSchema } from '../core/geometry';
+import { type Infer, int, list, object, oneOf, optional, positiveInt, str } from '../core/schema';
 import type { ProjectDocument } from '../project/model';
 import type { ValidationReport } from './model';
 
-export const DIAGNOSTIC_SCHEMA_VERSION = 1;
+export const DIAGNOSTIC_SCHEMA_VERSION = 2;
+
+const subjectSchema = object({
+  kind: oneOf('component', 'net', 'net_class', 'definition', 'track', 'via', 'pad', 'differential_pair', 'item'),
+  id: str,
+  label: str,
+});
 
 /** A finding tied to the project state it came from, for studios to show, compare and highlight. */
 export const guardrailDiagnosticSchema = object({
@@ -15,15 +22,27 @@ export const guardrailDiagnosticSchema = object({
   ruleId: str,
   domain: oneOf('integrity', 'erc', 'drc', 'safety'),
   severity: oneOf('error', 'warning', 'info'),
-  assessment: oneOf('definite', 'heuristic'),
+  assessment: oneOf('definite', 'heuristic', 'unverified'),
   message: str,
   explanation: str,
-  subjects: list(
-    object({
-      kind: oneOf('component', 'net', 'net_class', 'definition', 'track', 'via', 'pad', 'differential_pair', 'item'),
-      id: str,
-      label: str,
-    }),
+  title: optional(str),
+  why: optional(str),
+  remedy: optional(str),
+  subjects: list(subjectSchema),
+  affects: optional(object({ components: list(subjectSchema), nets: list(subjectSchema) })),
+  places: optional(
+    list(
+      object({
+        view: oneOf('schematic', 'board'),
+        at: pointSchema,
+        sheetId: optional(str),
+        sheet: optional(str),
+        symbolId: optional(str),
+        layerId: optional(str),
+        layer: optional(str),
+        componentId: optional(str),
+      }),
+    ),
   ),
 });
 export type GuardrailDiagnostic = Infer<typeof guardrailDiagnosticSchema>;

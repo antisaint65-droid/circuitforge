@@ -84,7 +84,8 @@ describe('Phase 1 projects', () => {
     doc.connectivity.nets.forEach((net, i) => expect(net).toEqual({ ...old.connectivity.nets[i]!, kind: 'unspecified' }));
     expect(doc.connectivity.netClasses).toEqual(old.connectivity.netClasses);
     doc.definitions.forEach((d, i) => expect(d).toEqual({ ...old.definitions[i]!, version: 1, specifications: [] }));
-    expect(validateProject(doc).findings).toEqual([]);
+    // Its one track lies along the board's edge, which nothing checked before 0.8.0.
+    expect(validateProject(doc).findings.map((f) => f.ruleId)).toEqual(['copper-near-edge', 'copper-not-checked']);
   });
   it('do not have electrical facts guessed for them', () => {
     const nets = must(importProject(PHASE_1_FILE)).connectivity.nets;

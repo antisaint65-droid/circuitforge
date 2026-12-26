@@ -129,6 +129,10 @@ export function assessNetMerge(
     add('blocking', 'voltage-outside-range', `${nominalVoltage} V is outside the limits ${show(voltageRange)}.`);
   }
 
+  const currents = [into.maxCurrent, from.maxCurrent].filter((a) => a !== undefined);
+  const maxCurrent = currents.length ? Math.max(...currents) : undefined;
+  if (maxCurrent !== into.maxCurrent) add('notice', 'constraint-inherited', `${into.name} takes on the larger expected current, ${maxCurrent} A, from ${from.name}.`);
+
   // Domains. Joining two may be right (one star ground) or may bridge an isolation barrier.
   let domainId = into.domainId ?? from.domainId;
   if (into.domainId && from.domainId && into.domainId !== from.domainId) {
@@ -202,6 +206,7 @@ export function assessNetMerge(
       kind,
       ...(nominalVoltage !== undefined && { nominalVoltage }),
       ...(voltageRange && { voltageRange }),
+      ...(maxCurrent !== undefined && { maxCurrent }),
       ...(domainId !== undefined && { domainId }),
     },
   };

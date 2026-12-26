@@ -7,7 +7,7 @@ export const manifest: StudioManifest = {
   tagline: 'Place parts on the board and look inside it in three dimensions.',
   status: 'ready',
   reads: ['definitions', 'components', 'connectivity', 'pcb', 'mechanical', 'shapes', 'designRules', 'manufacturing'],
-  writes: ['pcb', 'designRules', 'manufacturing'],
+  writes: ['pcb', 'designRules', 'manufacturing', 'guardrails'],
   commands: ['component.add', 'definition.update', 'mounting_hole.add', 'mounting_hole.update', 'mounting_hole.remove'],
   needsProject: true,
   planned: [],

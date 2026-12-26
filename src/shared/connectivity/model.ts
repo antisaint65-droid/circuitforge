@@ -25,6 +25,10 @@ export const electricalDomainSchema = object({
   name: str,
   /** True when a safety or noise barrier separates it from the other domains. */
   isolated: bool,
+  /** The voltage its supply is meant to have, in volts. Absent means not stated. */
+  nominalVoltage: optional(num),
+  /** What every net in it must stay within. */
+  voltageRange: optional(voltageRangeSchema),
 });
 export type ElectricalDomain = Infer<typeof electricalDomainSchema>;
 
@@ -47,6 +51,8 @@ export const netSchema = object({
   nominalVoltage: optional(num),
   /** The limits this net must stay within, set by the parts on it. Not a prediction. */
   voltageRange: optional(voltageRangeSchema),
+  /** The most current it is expected to carry, in amps, as entered by a person. Never calculated. */
+  maxCurrent: optional(num),
   /** Absent means the domain has not been stated. */
   domainId: optional(str),
   /** The app made up its name. Naming it, or joining it to a named net, settles the matter. */

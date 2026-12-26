@@ -10,11 +10,12 @@ import { designRuleSchema } from '../pcb/designRules';
 import { createLayers, pcbSchema } from '../pcb/model';
 import { schematicSchema } from '../schematic/model';
 import { shapesSchema } from '../shapes/model';
+import { guardrailsSchema } from '../validation/guardrails';
 import { faultSchema } from '../simulation/fault';
 import { simulationSchema } from '../simulation/model';
 
 /** Raise this with every breaking change, and add a step to migrations.ts. */
-export const PROJECT_FORMAT_VERSION = 6;
+export const PROJECT_FORMAT_VERSION = 7;
 
 /**
  * The project document: one identity and one set of data that every studio
@@ -46,6 +47,8 @@ export const projectDocumentSchema = object({
   designRules: list(designRuleSchema),
   faults: list(faultSchema),
   manufacturing: manufacturingSchema,
+  /** Which limits and severities the checks use for this design. */
+  guardrails: guardrailsSchema,
 });
 export type ProjectDocument = Infer<typeof projectDocumentSchema>;
 
@@ -62,6 +65,7 @@ export const DESIGN_SLICES = [
   'designRules',
   'faults',
   'manufacturing',
+  'guardrails',
 ] as const;
 /** A part of the project a studio may be granted write access to. */
 export type DesignSlice = (typeof DESIGN_SLICES)[number];
@@ -150,5 +154,6 @@ export function createProjectDocument(input: { name: string; description?: strin
     designRules: [],
     faults: [],
     manufacturing: { jobs: [] },
+    guardrails: { severities: [] },
   };
 }

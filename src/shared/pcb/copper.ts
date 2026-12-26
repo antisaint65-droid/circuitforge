@@ -2,7 +2,7 @@ import { footprintRefOf, packageOf, pinsByPad } from '../components/packages';
 import type { Point } from '../core/geometry';
 import type { ProjectDocument } from '../project/model';
 import type { Pad } from '../shapes/model';
-import { minimumFor } from './designRules';
+import { limitFor } from './designRules';
 import type { Placement } from './model';
 
 /**
@@ -32,14 +32,23 @@ export interface CopperConflict {
   /** Nanometres between edges. Zero or less means the copper touches. */
   gap: number;
   required: number;
+  /** Who asks for that much, when it is more than the board's or net class's own limit. */
+  setBy: string | null;
+  /** Halfway between the two, where they are closest. */
+  at: Point;
+  layerId: string;
 }
 
-function pointToSegment(p: Point, a: Point, b: Point): number {
+export function pointToSegment(p: Point, a: Point, b: Point): number {
+  const near = nearestOn(p, a, b);
+  return Math.hypot(p.x - near.x, p.y - near.y);
+}
+function nearestOn(p: Point, a: Point, b: Point): Point {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const length = dx * dx + dy * dy;
   const t = length === 0 ? 0 : Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / length));
-  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+  return { x: a.x + t * dx, y: a.y + t * dy };
 }
 const cross = (a: Point, b: Point, c: Point) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 const crosses = (a: Point, b: Point, c: Point, d: Point) =>
@@ -64,6 +73,32 @@ export function outlineDistance(a: readonly Point[], b: readonly Point[]): numbe
     });
   });
   return nearest;
+}
+
+/** Halfway between two outlines at their closest. For touching ones, a spot they share. */
+export function closestSpot(a: readonly Point[], b: readonly Point[]): Point {
+  if (inside(a[0]!, b)) return a[0]!;
+  if (inside(b[0]!, a)) return b[0]!;
+  let best = { far: Number.POSITIVE_INFINITY, at: a[0]! };
+  const offer = (p: Point, q: Point) => {
+    const far = Math.hypot(p.x - q.x, p.y - q.y);
+    if (far < best.far) best = { far, at: { x: Math.round((p.x + q.x) / 2), y: Math.round((p.y + q.y) / 2) } };
+  };
+  a.forEach((a1, i) => {
+    const a2 = a[(i + 1) % a.length]!;
+    b.forEach((b1, j) => {
+      const b2 = b[(j + 1) % b.length]!;
+      if (crosses(a1, a2, b1, b2)) {
+        const t = cross(b1, b2, a1) / (cross(b1, b2, a1) - cross(b1, b2, a2));
+        const p = { x: a1.x + t * (a2.x - a1.x), y: a1.y + t * (a2.y - a1.y) };
+        offer(p, p);
+        return;
+      }
+      offer(a1, nearestOn(a1, b1, b2));
+      offer(b1, nearestOn(b1, a1, a2));
+    });
+  });
+  return best.at;
 }
 
 /** Degrees, counter-clockwise on screen, where Y grows down. */
@@ -166,17 +201,9 @@ export function findCopperConflicts(doc: ProjectDocument): CopperConflict[] {
   const classById = new Map(doc.connectivity.netClasses.map((c) => [c.id, c]));
   const classOfNet = new Map(doc.connectivity.nets.map((n) => [n.id, classById.get(n.netClassId)]));
   const clearance = new Map(
-    items.map((item) => [
-      item,
-      minimumFor(
-        'clearance',
-        { netId: item.netId, netClass: item.netId ? classOfNet.get(item.netId) : undefined, layerIds: item.layerIds },
-        doc.pcb.designRules,
-        doc.designRules,
-      ),
-    ]),
+    items.map((item) => [item, limitFor(doc, 'clearance', { netId: item.netId, netClass: item.netId ? classOfNet.get(item.netId) : undefined, layerIds: item.layerIds })!]),
   );
-  const reach = items.reduce((most, item) => Math.max(most, clearance.get(item)!), 0);
+  const reach = items.reduce((most, item) => Math.max(most, clearance.get(item)!.minimum), 0);
 
   const conflicts: CopperConflict[] = [];
   let near: Copper[] = [];
@@ -185,15 +212,17 @@ export function findCopperConflicts(doc: ProjectDocument): CopperConflict[] {
     near = near.filter((a) => a.box.maxX + reach >= b.box.minX);
     for (const a of near) {
       if (a.group === b.group || a.box.minY - reach > b.box.maxY || b.box.minY - reach > a.box.maxY) continue;
-      if (!a.layerIds.some((layer) => b.layerIds.includes(layer))) continue;
+      const layerId = a.layerIds.find((layer) => b.layerIds.includes(layer));
+      if (layerId === undefined) continue;
       const gap = outlineDistance(a.outline, b.outline) - a.radius - b.radius;
-      const required = Math.max(clearance.get(a)!, clearance.get(b)!);
+      const [one, two] = [clearance.get(a)!, clearance.get(b)!];
+      const { minimum: required, setBy } = one.minimum >= two.minimum ? one : two;
       // Pads of one part are spaced by its footprint, so only real contact counts there.
       const samePart = a.kind === 'pad' && b.kind === 'pad' && a.id.split('/')[0] === b.id.split('/')[0];
       // One nanometre of slack absorbs rounding from rotation.
       if (gap <= 1 || (!samePart && gap < required - 1)) {
         const pick = ({ id, kind, label, netId }: Copper) => ({ id, kind, label, netId });
-        conflicts.push({ a: pick(a), b: pick(b), gap: Math.round(gap), required });
+        conflicts.push({ a: pick(a), b: pick(b), gap: Math.round(gap), required, setBy, at: closestSpot(a.outline, b.outline), layerId });
       }
     }
     near.push(b);
