@@ -41,7 +41,7 @@ export function importSymbolLibrary(root: SExpr[], fileName: string, now: number
     };
     try {
       if (one(entry, 'power')) throw new ConversionError('it is a power label, not a part');
-      parts.push(convert(entry, byName, fileName, now, note));
+      parts.push(convertSymbol(entry, byName, fileName, now, note));
     } catch (error) {
       if (!(error instanceof ConversionError)) throw error;
       note('refused', `Not imported: ${error.message}.`);
@@ -62,7 +62,16 @@ function lineage(entry: SExpr[], byName: ReadonlyMap<string, SExpr[]>): SExpr[][
   return chain;
 }
 
-function convert(entry: SExpr[], byName: ReadonlyMap<string, SExpr[]>, fileName: string, now: number, note: Notes): ImportedPart {
+export interface SymbolOptions {
+  /** Which drawing of the symbol, where it has an alternate one. */
+  style?: number;
+  /**
+   * For a symbol inside a project, where refusing it would lose a part of the circuit. Pins that
+   * share a number share a pad, so they become one pin.
+   */
+  inProject?: boolean;
+}
+export function convertSymbol(entry: SExpr[], byName: ReadonlyMap<string, SExpr[]>, fileName: string, now: number, note: Notes, { style: wantedStyle = 1, inProject = false }: SymbolOptions = {}): ImportedPart {
   const chain = lineage(entry, byName);
   const drawn = chain.find((e) => one(e, 'symbol')) ?? chain.at(-1)!;
   const fields = new Map<string, string>();
@@ -93,8 +102,8 @@ function convert(entry: SExpr[], byName: ReadonlyMap<string, SExpr[]>, fileName:
     return { section, unit: Number(match[1]), style: Number(match[2]) };
   });
   for (const { section, unit, style } of sections) {
-    if (style > 1) {
-      note('left_out', 'Its alternate (De Morgan) drawing was not imported.');
+    if (style > 0 && style !== wantedStyle) {
+      if (style > 1) note('left_out', 'Its alternate (De Morgan) drawing was not imported.');
       continue;
     }
     const inUnit = unit > 0 ? { unit } : {};
@@ -127,7 +136,7 @@ function convert(entry: SExpr[], byName: ReadonlyMap<string, SExpr[]>, fileName:
     // "[1,3-5]" is one pin that reaches several pads.
     const stack = /^\[(.*)\]$/.exec(writtenNumber)?.[1];
     const pads = stack === undefined ? [writtenNumber] : expandStack(stack);
-    const number = pads[0] ?? '';
+    const number = pads[0] || (inProject ? `?${pins.size + 1}` : '');
     if (pads.length > 1) {
       stacked[`p${number}`] = pads;
       note('changed', `Pin ${writtenNumber} became pin ${number}, joined to pads ${pads.join(', ')}.`);
@@ -150,7 +159,11 @@ function convert(entry: SExpr[], byName: ReadonlyMap<string, SExpr[]>, fileName:
     const known = pins.get(number);
     if (!number) throw new ConversionError(`pin "${written}" has no number`);
     if (known) {
-      if (known.type !== pin.type || known.name !== pin.name) throw new ConversionError(`pin number ${number} is used for two different pins`);
+      if (known.type !== pin.type || known.name !== pin.name) {
+        if (!inProject) throw new ConversionError(`pin number ${number} is used for two different pins`);
+        if (!known.name.split(' / ').includes(pin.name)) known.name = `${known.name} / ${pin.name}`;
+        note('changed', `Pin number ${number} is drawn as two pins. They share a pad, so they are one pin here.`);
+      }
       // One physical pin drawn twice, possibly in several sections.
       if (known.unit !== pin.unit) delete known.unit;
       if (known.hidden && !pin.hidden) delete known.hidden;

@@ -39,8 +39,8 @@ export const netLabelSchema = object({
   /** `sheet` also shows as a connection on this sheet's block. One name is one net everywhere, whatever the scope. */
   scope: oneOf('local', 'global', 'sheet'),
   rotation: optional(rotationSchema),
-  /** Where a `sheet` label shows on the block: distance down from its top. */
-  port: optional(object({ side: oneOf('left', 'right'), offset: int })),
+  /** Where a `sheet` label shows on the block: distance along that side, from its top or left end. */
+  port: optional(object({ side: oneOf('left', 'right', 'top', 'bottom'), offset: int })),
 });
 export type NetLabel = Infer<typeof netLabelSchema>;
 

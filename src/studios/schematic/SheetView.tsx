@@ -360,8 +360,8 @@ function Block({ child, nets, selected }: { child: SchematicSheet; nets: Readonl
       </text>
       {portSpots(child).map((p) => (
         <g key={p.id} transform={`translate(${f(p.position.x)} ${f(p.position.y)})`}>
-          <path d={p.side === 'left' ? 'M0 -0.6L1 0L0 0.6Z' : 'M0 -0.6L-1 0L0 0.6Z'} fill="var(--color-learn)" />
-          <text x={p.side === 'left' ? 1.5 : -1.5} fontSize={1.2} fill="currentColor" textAnchor={p.side === 'left' ? 'start' : 'end'} dominantBaseline="central">
+          <path d="M0 -0.6L1 0L0 0.6Z" fill="var(--color-learn)" transform={`rotate(${{ left: 0, top: 90, right: 180, bottom: 270 }[p.side]})`} />
+          <text transform={p.out.y ? 'rotate(-90)' : undefined} x={p.side === 'left' || p.side === 'bottom' ? 1.5 : -1.5} fontSize={1.2} fill="currentColor" textAnchor={p.side === 'left' || p.side === 'bottom' ? 'start' : 'end'} dominantBaseline="central">
             {nets.get(p.netId) ?? '?'}
           </text>
         </g>

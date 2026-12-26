@@ -33,7 +33,7 @@ export function jointsOn(doc: ProjectDocument, sheet: SchematicSheet): Joint[] {
     ...(sheet.junctions ?? []).map((j) => ({ end: { kind: 'junction' as const, id: j.id }, position: j.position, netId: j.netId })),
     ...sheet.labels.map((l) => ({ end: { kind: 'label' as const, id: l.id }, position: l.position, netId: l.netId })),
     ...(sheet.powers ?? []).map((p) => ({ end: { kind: 'power' as const, id: p.id }, position: p.position, netId: p.netId })),
-    ...doc.schematic.sheets.filter((s) => s.parentId === sheet.id).flatMap((s) => portSpots(s).map((p) => ({ end: { kind: 'port' as const, id: p.id }, position: p.position, out: { x: p.side === 'right' ? 1 : -1, y: 0 }, netId: p.netId }))),
+    ...doc.schematic.sheets.filter((s) => s.parentId === sheet.id).flatMap((s) => portSpots(s).map((p) => ({ end: { kind: 'port' as const, id: p.id }, position: p.position, out: p.out, netId: p.netId }))),
   ];
 }
 

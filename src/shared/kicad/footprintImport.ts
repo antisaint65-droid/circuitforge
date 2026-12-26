@@ -22,7 +22,7 @@ export function importFootprint(root: SExpr[], fileName: string, now: number): {
   };
   try {
     if (!name) throw new ConversionError('it has no name');
-    return { footprint: convert(root, name, fileName, now, note), notes };
+    return { footprint: convertFootprint(root, name, fileName, now, note), notes };
   } catch (error) {
     if (!(error instanceof ConversionError)) throw error;
     note('refused', `Not imported: ${error.message}.`);
@@ -30,21 +30,33 @@ export function importFootprint(root: SExpr[], fileName: string, now: number): {
   }
 }
 
-function convert(root: SExpr[], name: string, fileName: string, now: number, note: Notes): Footprint {
+/**
+ * Reads one footprint. A library refuses what it cannot carry whole. On a board
+ * that is already laid out, `inProject` keeps the pads and says what is missing.
+ */
+export function convertFootprint(root: SExpr[], name: string, fileName: string, now: number, note: Notes, inProject = false): Footprint {
+  const cannot = (reason: string, instead: string) => {
+    if (!inProject) throw new ConversionError(reason);
+    note('left_out', instead);
+  };
   const graphics: Graphic[] = [];
   for (const child of childrenOf(root)) {
     const tag = tagOf(child) ?? '';
     if (tag === 'pad' || HARMLESS.has(tag)) continue;
     if (tag.startsWith('fp_')) {
+      if ((value(child, 'layer') ?? textOf(one(child, 'layers')?.[1]) ?? '').endsWith('.Cu')) {
+        cannot('it has copper drawn as a graphic, such as an antenna or a joined area', 'Copper drawn as a graphic, such as an antenna, was left out. This board is not complete without it.');
+        continue;
+      }
       const graphic = readGraphic(child, tag, note);
       if (graphic) graphics.push(graphic);
     } else if (tag === 'model') {
       note('left_out', `Its 3D model "${(textOf(child[1]) ?? '').split(/[\\/]/).at(-1)?.slice(0, 80)}" is only named in the file. Attach the model to the part yourself.`);
     } else if (tag === 'zone') {
-      if (!one(child, 'keepout')) throw new ConversionError('it contains a copper zone, which is not supported');
-      note('left_out', 'It has a keep-out area that was not imported. Add that area to your board by hand.');
+      if (!one(child, 'keepout')) cannot('it contains a copper zone, which is not supported', 'A copper area inside it was left out.');
+      else note('left_out', 'It has a keep-out area that was not imported. Add that area to your board by hand.');
     } else if (tag === 'net_tie_pad_groups') {
-      throw new ConversionError('it is a net tie, which joins nets in copper');
+      cannot('it is a net tie, which joins nets in copper', 'It joins nets in copper. Here its pads only touch, and checks will report that.');
     } else if (!['solder_mask_margin', 'solder_paste_margin'].includes(tag)) {
       note('left_out', `Setting "${tag}" is not supported.`);
     }
@@ -58,7 +70,7 @@ function convert(root: SExpr[], name: string, fileName: string, now: number, not
     version: 1,
     name,
     source: 'kicad',
-    pads: all(root, 'pad').map((pad, i) => readPad(pad, `pad${i + 1}`, note)),
+    pads: all(root, 'pad').map((pad, i) => readPad(pad, `pad${i + 1}`, note, inProject)),
     ...(graphics.length && { graphics }),
     ...(description && { description }),
     ...(maskMargin !== undefined && { maskMargin }),
@@ -67,10 +79,15 @@ function convert(root: SExpr[], name: string, fileName: string, now: number, not
   };
 }
 
-function readPad(node: SExpr[], id: string, note: Notes): Pad {
+function readPad(node: SExpr[], id: string, note: Notes, inProject: boolean): Pad {
   const number = textOf(node[1]) ?? '';
   const what = number ? `pad ${number}` : 'an unnumbered pad';
-  const [mount, shape] = [textOf(node[2]), textOf(node[3])];
+  const mount = textOf(node[2]);
+  let shape = textOf(node[3]);
+  if (inProject && (shape === 'custom' || shape === 'trapezoid')) {
+    note('changed', `The ${shape} shape of ${what} is drawn as a plain ${shape === 'custom' && value(one(node, 'options') ?? [], 'anchor') === 'circle' ? 'round' : 'rectangular'} pad. Its real copper is different.`);
+    shape = shape === 'custom' && value(one(node, 'options') ?? [], 'anchor') === 'circle' ? 'circle' : 'rect';
+  }
   if (shape === 'custom' || shape === 'trapezoid') throw new ConversionError(`${what} has a ${shape} shape, which is not supported. A simpler shape would change its copper`);
   if (shape !== 'circle' && shape !== 'rect' && shape !== 'oval' && shape !== 'roundrect') throw new ConversionError(`${what} has the unknown shape "${shape}"`);
   if (!['smd', 'thru_hole', 'np_thru_hole', 'connect'].includes(mount ?? '')) throw new ConversionError(`${what} has the unknown type "${mount}"`);
@@ -89,7 +106,10 @@ function readPad(node: SExpr[], id: string, note: Notes): Pad {
   const copper = through || has('Cu');
   const back = !through && layers.length > 0 && layers.every((l) => l.startsWith('B.'));
   const inner = layers.filter((l) => /^In\d+\.Cu$/.test(l));
-  if (inner.length && !through) throw new ConversionError(`${what} is on an inner layer`);
+  if (inner.length && !through) {
+    if (!inProject) throw new ConversionError(`${what} is on an inner layer`);
+    note('changed', `${what[0]!.toUpperCase()}${what.slice(1)} is on an inner layer. It is drawn on an outer one.`);
+  }
 
   const at = one(node, 'at');
   const rotation = at?.[3] === undefined ? 0 : numberOf(at[3], `The rotation of ${what}`);
@@ -134,7 +154,6 @@ function readPad(node: SExpr[], id: string, note: Notes): Pad {
 function readGraphic(node: SExpr[], tag: string, note: Notes): Graphic | null {
   if (tag === 'fp_text' && ['reference', 'value'].includes(textOf(node[1]) ?? '')) return null;
   const layerName = value(node, 'layer') ?? textOf(one(node, 'layers')?.[1]) ?? '';
-  if (layerName.endsWith('.Cu')) throw new ConversionError('it has copper drawn as a graphic, such as an antenna or a joined area');
   const layer = LAYERS[layerName];
   if (!layer) {
     note('left_out', layerName.endsWith('.Mask') || layerName.endsWith('.Paste') ? `Drawings on ${layerName} were not imported. They change the solder mask or paste.` : `Drawings on layer ${layerName || 'unknown'} were not imported.`);

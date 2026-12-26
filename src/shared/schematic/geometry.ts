@@ -5,7 +5,7 @@ import { makeBoxSymbol } from '../library/makers';
 import { rotate } from '../pcb/copper';
 import type { ProjectDocument } from '../project/model';
 import type { SymbolShape } from '../shapes/model';
-import type { PlacedSymbol, Schematic, SchematicSheet, Wire, WireEnd } from './model';
+import type { NetLabel, PlacedSymbol, Schematic, SchematicSheet, Wire, WireEnd } from './model';
 
 /** Where things are on a sheet. Nothing here decides what is connected. */
 
@@ -100,11 +100,25 @@ export function sheetIndex(doc: Pick<ProjectDocument, 'components' | 'definition
   return index;
 }
 
+export interface PortSpot {
+  id: string;
+  netId: string;
+  position: Point;
+  side: NonNullable<NetLabel['port']>['side'];
+  out: Point;
+}
 /** Where a sheet's connections sit on its block. */
-export const portSpots = (child: SchematicSheet): { id: string; netId: string; position: Point; side: 'left' | 'right' }[] =>
-  child.block
-    ? child.labels.flatMap((l) => (l.scope === 'sheet' && l.port ? [{ id: l.id, netId: l.netId, side: l.port.side, position: { x: child.block!.position.x + (l.port.side === 'right' ? child.block!.width : 0), y: child.block!.position.y + l.port.offset } }] : []))
-    : [];
+export function portSpots(child: SchematicSheet): PortSpot[] {
+  const { block } = child;
+  if (!block) return [];
+  const { x, y } = block.position;
+  return child.labels.flatMap((l) => {
+    if (l.scope !== 'sheet' || !l.port) return [];
+    const { side, offset } = l.port;
+    const position = side === 'left' || side === 'right' ? { x: side === 'left' ? x : x + block.width, y: y + offset } : { x: x + offset, y: side === 'top' ? y : y + block.height };
+    return [{ id: l.id, netId: l.netId, side, position, out: OUTWARD[side] }];
+  });
+}
 
 /** Where a wire's end is, and which way it should leave. Null when what it was joined to is not drawn. */
 export function endSpot(doc: ProjectDocument, sheet: SchematicSheet, end: WireEnd): { position: Point; out?: Point } | null {
@@ -115,7 +129,7 @@ export function endSpot(doc: ProjectDocument, sheet: SchematicSheet, end: WireEn
   }
   if (end.kind === 'port') {
     const spot = doc.schematic.sheets.filter((s) => s.parentId === sheet.id).flatMap(portSpots).find((p) => p.id === end.id);
-    return spot ? { position: spot.position, out: { x: spot.side === 'right' ? 1 : -1, y: 0 } } : null;
+    return spot ?? null;
   }
   const list = end.kind === 'junction' ? sheet.junctions : end.kind === 'power' ? sheet.powers : sheet.labels;
   const found = list?.find((item) => item.id === end.id);
