@@ -170,7 +170,9 @@ export function convertSymbol(entry: SExpr[], byName: ReadonlyMap<string, SExpr[
     } else {
       pins.set(number, pin);
     }
-    placed.push({ pinId: id, unit: Math.max(1, unit), position: flipped(pointOf(at, 'A pin position')), side, length: Math.max(0, lengthOf(one(node, 'length')?.[1], 'A pin length')) });
+    // A pin of every section is drawn on each of them.
+    const drawnOn = inProject && unit === 0 ? Array.from({ length: Math.max(1, ...sections.map((s) => s.unit)) }, (_, i) => i + 1) : [Math.max(1, unit)];
+    for (const on of drawnOn) placed.push({ pinId: id, unit: on, position: flipped(pointOf(at, 'A pin position')), side, length: Math.max(0, lengthOf(one(node, 'length')?.[1], 'A pin length')) });
   }
 
   const reach = [...placed.map((p) => p.position), ...graphics.flatMap((g) => g.points)];

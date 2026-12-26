@@ -8,15 +8,15 @@ import type { ConversionNote, NoteLevel } from './tree';
 const SYMBOL_VERSION = '20231120';
 const FOOTPRINT_VERSION = '20240108';
 
-const a = (text: string | number) => new Atom(String(text));
-const mmOf = (nm: number) => a(Number((nm / 1e6).toFixed(6)));
-const node = (tag: string, ...rest: SExpr[]): SExpr[] => [a(tag), ...rest];
-const xy = (tag: string, p: { x: number; y: number }, up = false) => node(tag, mmOf(p.x), mmOf(up ? -p.y || 0 : p.y));
-const font = (size = 1_270_000, hide = false) => node('effects', node('font', node('size', mmOf(size), mmOf(size))), ...(hide ? [node('hide', a('yes'))] : []));
-const stroke = (width?: number) => node('stroke', node('width', mmOf(width ?? 0)), node('type', a('default')));
+export const a = (text: string | number) => new Atom(String(text));
+export const mmOf = (nm: number) => a(Number((nm / 1e6).toFixed(6)));
+export const node = (tag: string, ...rest: SExpr[]): SExpr[] => [a(tag), ...rest];
+export const xy = (tag: string, p: { x: number; y: number }, up = false) => node(tag, mmOf(p.x), mmOf(up ? -p.y || 0 : p.y));
+export const font = (size = 1_270_000, hide = false) => node('effects', node('font', node('size', mmOf(size), mmOf(size))), ...(hide ? [node('hide', a('yes'))] : []));
+export const stroke = (width?: number) => node('stroke', node('width', mmOf(width ?? 0)), node('type', a('default')));
 
-type Note = (item: string, level: NoteLevel, message: string) => void;
-function collector(): { notes: ConversionNote[]; note: Note } {
+export type Note = (item: string, level: NoteLevel, message: string) => void;
+export function collector(): { notes: ConversionNote[]; note: Note } {
   const notes: ConversionNote[] = [];
   return { notes, note: (item, level, message) => void (notes.some((n) => n.item === item && n.message === message) || notes.push({ item, level, message })) };
 }
@@ -78,7 +78,13 @@ export function exportSymbolLibrary(parts: readonly ExportedPart[], footprintLib
   return { text: `${writeSExpr(node('kicad_symbol_lib', node('version', a(SYMBOL_VERSION)), node('generator', 'circuitforge'), ...symbols))}\n`, notes };
 }
 
-function writeSymbol(name: string, d: ComponentDefinition, symbol: SymbolShape, footprintLibrary: string): SExpr[] {
+export interface SymbolInProject {
+  /** With its library, as a schematic names it. */
+  fullName: string;
+  /** Pads of each pin. KiCad needs a pin for every pad, so a pin with several is written as several. */
+  padsOf: (pin: Pin) => readonly string[];
+}
+export function writeSymbol(name: string, d: ComponentDefinition, symbol: SymbolShape, footprintLibrary: string, inProject?: SymbolInProject): SExpr[] {
   const pins = new Map(d.pins.map((p) => [p.id, p]));
   const field = (key: string, text: string, y: number, hide: boolean) => node('property', key, text, node('at', a(0), a(y), a(0)), font(undefined, hide));
   const top = Number((symbol.height / 2e6 + 2.54).toFixed(2));
@@ -91,11 +97,18 @@ function writeSymbol(name: string, d: ComponentDefinition, symbol: SymbolShape, 
       'symbol',
       `${name}_${unit}_1`,
       ...(symbol.graphics ?? []).filter((g) => (g.unit ?? 0) === unit).map(symbolGraphic),
-      ...symbol.pins.filter((p) => (pins.get(p.pinId)?.unit === undefined && p.unit === 1 ? 0 : p.unit) === unit).map((p) => writePin(pins.get(p.pinId), p)),
+      // On a sheet every pin belongs to the one section it is drawn on, or KiCad would draw it on all of them.
+      ...symbol.pins.filter((p) => (!inProject && pins.get(p.pinId)?.unit === undefined && p.unit === 1 ? 0 : p.unit) === unit).flatMap((p) => {
+        const pin = pins.get(p.pinId);
+        if (!inProject || !pin) return [writePin(pin, p)];
+        // KiCad joins a hidden supply pin to a net by its name alone. Shown, it goes where its wire goes.
+        const { hidden, ...shown } = pin;
+        return inProject.padsOf(pin).map((number, i) => writePin({ ...(pin.type === 'power_in' ? shown : { ...shown, ...(hidden && { hidden }) }), number, ...(i > 0 && { hidden: true, type: 'passive' as const }) }, p));
+      }),
     );
   return node(
     'symbol',
-    name,
+    inProject?.fullName ?? name,
     ...(symbol.hidePinNumbers ? [node('pin_numbers', a('hide'))] : []),
     ...(symbol.hidePinNames ? [node('pin_names', a('hide'))] : []),
     node('exclude_from_sim', a('no')),
@@ -137,6 +150,27 @@ export function exportFootprint(footprint: Footprint, name = footprint.name): { 
   const { notes, note } = collector();
   const clean = kicadFootprintName(name);
   if (footprint.provenance) note(footprint.name, 'left_out', 'KiCad has no place for where the footprint came from.');
+  const { drawings, pads } = footprintBody(footprint, note);
+  const root = node(
+    'footprint',
+    clean,
+    node('version', a(FOOTPRINT_VERSION)),
+    node('generator', 'circuitforge'),
+    node('layer', 'F.Cu'),
+    ...(footprint.description ? [node('descr', footprint.description)] : []),
+    ...(footprint.maskMargin !== undefined ? [node('solder_mask_margin', mmOf(footprint.maskMargin))] : []),
+    ...(footprint.pasteMargin !== undefined ? [node('solder_paste_margin', mmOf(footprint.pasteMargin))] : []),
+    node('attr', a(footprint.pads.some((p) => p.mount === 'through_hole' && p.plated !== false) ? 'through_hole' : 'smd')),
+    node('fp_text', a('reference'), 'REF**', node('at', a(0), a(0)), node('layer', 'F.SilkS'), font(1_000_000)),
+    node('fp_text', a('value'), clean, node('at', a(0), a(0)), node('layer', 'F.Fab'), font(1_000_000)),
+    ...drawings,
+    ...pads,
+  );
+  return { fileName: `${clean}.kicad_mod`, text: `${writeSExpr(root)}\n`, notes };
+}
+
+/** The pads and drawings of a footprint, for a library file or a board. */
+export function footprintBody(footprint: Footprint, note: Note): { drawings: SExpr[][]; pads: SExpr[][] } {
   const drawings = (footprint.graphics ?? []).flatMap((g): SExpr[][] => {
     const layer = node('layer', LAYERS[g.layer ?? 'fabrication']);
     const [p1, p2, p3] = g.points;
@@ -195,20 +229,5 @@ export function exportFootprint(footprint: Footprint, name = footprint.name): { 
       ...(pad.pasteMargin !== undefined ? [node('solder_paste_margin', mmOf(pad.pasteMargin))] : []),
     );
   });
-  const root = node(
-    'footprint',
-    clean,
-    node('version', a(FOOTPRINT_VERSION)),
-    node('generator', 'circuitforge'),
-    node('layer', 'F.Cu'),
-    ...(footprint.description ? [node('descr', footprint.description)] : []),
-    ...(footprint.maskMargin !== undefined ? [node('solder_mask_margin', mmOf(footprint.maskMargin))] : []),
-    ...(footprint.pasteMargin !== undefined ? [node('solder_paste_margin', mmOf(footprint.pasteMargin))] : []),
-    node('attr', a(footprint.pads.some((p) => p.mount === 'through_hole' && p.plated !== false) ? 'through_hole' : 'smd')),
-    node('fp_text', a('reference'), 'REF**', node('at', a(0), a(0)), node('layer', 'F.SilkS'), font(1_000_000)),
-    node('fp_text', a('value'), clean, node('at', a(0), a(0)), node('layer', 'F.Fab'), font(1_000_000)),
-    ...drawings,
-    ...pads,
-  );
-  return { fileName: `${clean}.kicad_mod`, text: `${writeSExpr(root)}\n`, notes };
+  return { drawings, pads };
 }
