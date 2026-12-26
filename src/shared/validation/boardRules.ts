@@ -266,7 +266,7 @@ export const BOARD_RULES: readonly ProjectRule[] = [
     severity: 'error',
     assessment: 'definite',
     heavy: true,
-    explanation: 'Compares bodies and courtyards seen from above, on the same side of the board. Heights are not compared, so a low part under a tall one is reported too. Parts marked as not fitted are left out. It is an error only when both parts state their size. Where a size comes from a drawing or an estimate, the finding is a recommendation.',
+    explanation: 'Compares bodies and courtyards seen from above, on the same side of the board. An overlap of less than 0.01 mm is not counted. Heights are not compared, so a low part under a tall one is reported too. Parts marked as not fitted are left out. It is an error only when both parts state their size. Where a size comes from a drawing or an estimate, the finding is a recommendation.',
     why: 'Two parts cannot be in the same place. When only their courtyards overlap, there may be too little room to place or solder them.',
     remedy: 'Move them apart, or put one on the other side.',
     check: (doc) => {
@@ -292,7 +292,7 @@ export const BOARD_RULES: readonly ProjectRule[] = [
         const yards = p && q ? overlapDepth(p.hull, q.hull) : 0;
         // The hulls say how far at most. Whether the shapes themselves meet is another question when they have inward corners.
         const meet = p && q && yards > 0 && areasOverlap(p.outline, q.outline);
-        if (p && q && meet && yards > 1000) {
+        if (p && q && meet && yards > 10_000) {
           const plain = p.outline.length === p.hull.length && q.outline.length === q.hull.length;
           if (p.exact && q.exact) hits.push({ message: `The courtyards of ${names} overlap${plain ? ` by ${mmOf(yards)}` : ''}.`, subjects, at, severity: 'warning' });
           else hits.push({ message: `The room that ${names} ask for may overlap. Not every courtyard here is drawn as one closed shape.`, subjects, at, severity: 'warning', assessment: 'heuristic' });

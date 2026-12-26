@@ -4,6 +4,7 @@ import { err, ok, type Result } from '../core/result';
 import { checkStrict } from '../core/schema';
 import { mm } from '../core/units';
 import { findCopperConflicts } from '../pcb/copper';
+import { LIMIT_WORDS, type LimitKind } from '../pcb/profiles';
 import type { Pcb } from '../pcb/model';
 import { createProjectDocument, type ProjectDocument, projectDocumentSchema } from '../project/model';
 import { validateProject } from '../validation/engine';
@@ -197,6 +198,7 @@ function build(files: readonly SourceFile[], now: number, design: string | undef
     schematic: { sheets: design_.sheets },
     pcb,
     shapes: { symbols: design_.symbols, footprints },
+    designRules: settings.more.map(({ kind, minimum }) => ({ id: newId('rul'), createdAt: now, updatedAt: now, name: `${LIMIT_WORDS[kind].label} from KiCad`, kind, minimum, scope: 'board' as const, enabled: true })),
   };
   // The same two gates every saved project passes. Failing either is a fault in this importer, and nothing is kept.
   const shaped = checkStrict(projectDocumentSchema, drawn);
@@ -285,10 +287,14 @@ interface Settings {
   classes: NetClass[];
   classOf: (net: string) => string | undefined;
   rules: Partial<Pcb['designRules']>;
+  more: { kind: LimitKind; minimum: number }[];
 }
 /** The settings file is JSON written by anyone, so every value is looked at before it is used. */
+/** Limits this app keeps as rules for the whole board. KiCad writes 0 for one that is not in use. */
+const MORE_LIMITS: Partial<Record<LimitKind, string>> = { via_diameter: 'min_via_diameter', annular_ring: 'min_via_annular_width', hole_spacing: 'min_hole_to_hole', hole_clearance: 'min_hole_clearance' };
+
 function readSettings(source: string | undefined, say: (level: ConversionNote['level'], item: string, message: string) => void): Settings {
-  const none: Settings = { variables: new Map(), busAliases: new Map(), classes: [], classOf: () => undefined, rules: {} };
+  const none: Settings = { variables: new Map(), busAliases: new Map(), classes: [], classOf: () => undefined, rules: {}, more: [] };
   if (source === undefined) {
     say('changed', 'Project settings', 'There was no .kicad_pro file, so net classes and design rules are this app’s defaults.');
     return none;
@@ -330,6 +336,10 @@ function readSettings(source: string | undefined, say: (level: ConversionNote['l
     classes,
     classOf: (net) => assigned.get(net) ?? old.get(net) ?? patterns.find((p) => matches(p.pattern, net))?.id,
     rules: { ...(track && { minTrackWidth: track }), ...(clearance && { minClearance: clearance }), ...(hole && { minViaDrill: hole }), ...(edge && { minEdgeClearance: edge }) },
+    more: (Object.entries(MORE_LIMITS) as [LimitKind, string][]).flatMap(([kind, key]) => {
+      const minimum = length(at(rules, key));
+      return minimum ? [{ kind, minimum }] : [];
+    }),
   };
 }
 

@@ -32,6 +32,7 @@ Choose a `.zip` of the project folder, or its `.kicad_pro`, `.kicad_sch` and `.k
 | Curved tracks | Straight pieces within 0.005 mm of the curve |
 | Board edge, layers, thicknesses, mask colour | The same |
 | Net classes, their patterns, basic limits | The same, except that a class never asks for more than its nets already have |
+| Limits for via size, copper rings and holes | Your own rules for the whole board |
 
 ### Not carried across
 

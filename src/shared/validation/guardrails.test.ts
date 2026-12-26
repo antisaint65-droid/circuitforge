@@ -4,6 +4,8 @@ import { board, chip, circuit, led, PAIRS, rating, resistor } from '../../../tes
 import { type Bench, openBench } from '../../../tests/fixtures/studio';
 import { deepFreeze } from '../core/immutable';
 import { mm } from '../core/units';
+import { exportKicadProject } from '../kicad/projectExport';
+import { readKicadProject } from '../kicad/projectImport';
 import { importProject } from '../project/exchange';
 import type { ProjectDocument } from '../project/model';
 import { createFromTemplate, PROJECT_TEMPLATES } from '../project/templates';
@@ -164,6 +166,11 @@ describe('what is certain and what is not', () => {
     expect(found(scene(17, 17.5), 'parts-overlap')[0]).toMatchObject({ assessment: 'definite', message: 'The courtyards of X1 and X2 overlap.' });
     expect(found(scene(16, 14.5, true), 'parts-overlap')[0]).toMatchObject({ assessment: 'heuristic' });
   });
+  it('lets courtyards touch, and brush past each other by a hair', () => {
+    const near = (x: number) => found(board({ X1: { x: 10, y: 10, courtyard: [4, 2] }, X2: { x, y: 10, courtyard: [4, 2] } }), 'parts-overlap');
+    expect([near(14), near(13.995)]).toEqual([[], []]);
+    expect(near(13.98)).toHaveLength(1);
+  });
   it('takes a gap within half a thousandth of a millimetre of its limit as met', () => {
     const apart = (gap: number) => board({}, (d) => [10e6, 10e6 + 250_000 + gap].forEach((y, i) => d.pcb.tracks.push({ id: `t${i}`, netId: 'AB'[i]!, layerId: 'f-cu', width: 250_000, start: { x: mm(5), y }, end: { x: mm(9), y } })));
     expect(found(apart(199_600), 'copper-clearance')).toEqual([]);
@@ -185,6 +192,26 @@ describe('what is certain and what is not', () => {
     const hits = found(doc, 'copper-not-checked');
     expect(hits).toHaveLength(1);
     expect(hits[0]).toMatchObject({ assessment: 'unverified', message: expect.stringContaining('The fill of 3 copper areas is not worked out yet') });
+  });
+});
+
+describe('limits and KiCad', () => {
+  it('go out with a project and come back as rules for the board', async () => {
+    const doc = board({}, (d) => {
+      d.guardrails.profile = structuredClone(FAB_PROFILES[1]!);
+      d.pcb.vias.push({ id: 'v', netId: 'A', position: { x: mm(10), y: mm(10) }, diameter: mm(0.6), drill: mm(0.3) });
+    });
+    const made = await exportKicadProject(doc, 1000);
+    if (!made.ok) throw new Error(made.error);
+    const files = made.value.files.map((f) => ({ path: f.path, data: new TextEncoder().encode(f.text) }));
+    const settings = JSON.parse(made.value.files.find((f) => f.path.endsWith('.kicad_pro'))!.text).board.design_settings.rules;
+    expect(settings).toMatchObject({ min_via_annular_width: 0.1016, min_via_diameter: 0.4572, min_hole_to_hole: 0.127, min_hole_clearance: 0.127, min_copper_edge_clearance: 0.381 });
+    const read = await readKicadProject(files, 1000);
+    if (!read.ok || read.value.kind !== 'done') throw new Error('not read');
+    const { project } = read.value.result;
+    // No profile is chosen for anyone. The figures arrive as what they are: limits of this board.
+    expect(project.guardrails).toEqual({ severities: [] });
+    expect(project.designRules.map((r) => [r.name, r.kind, r.minimum, r.scope])).toEqual([['Via size from KiCad', 'via_diameter', 457_200, 'board'], ['Copper ring from KiCad', 'annular_ring', 101_600, 'board'], ['Gap between holes from KiCad', 'hole_spacing', 127_000, 'board'], ['Copper to bare hole from KiCad', 'hole_clearance', 127_000, 'board']]);
   });
 });
 

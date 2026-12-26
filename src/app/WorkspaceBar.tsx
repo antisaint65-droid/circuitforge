@@ -88,6 +88,7 @@ function describeChecks(project: ProjectDocument, report: ValidationReport | nul
     warning && `${warning} ${warning === 1 ? 'warning' : 'warnings'}`,
     info && `${info} ${info === 1 ? 'note' : 'notes'}`,
     report.failedRules.length && `${report.failedRules.length} could not run`,
+    report.muted?.length && `${report.muted.length} ${report.muted.length === 1 ? 'check' : 'checks'} muted`,
   ].filter(Boolean);
   return parts.length ? parts.join(', ') : 'No problems found by the current checks';
 }
