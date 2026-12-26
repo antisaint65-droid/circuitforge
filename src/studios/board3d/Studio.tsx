@@ -69,8 +69,8 @@ function Board({ project, api }: { project: ProjectDocument; api: StudioProps['a
 
   return (
     <div className="mx-auto max-w-6xl rail:grid rail:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] rail:items-start">
-      <div className={look.wide ? 'fixed inset-0 z-40 flex flex-col bg-ground pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]' : 'sticky top-0 z-10 bg-ground'}>
-        <div className={`board relative overflow-hidden bg-ground ${look.wide ? 'min-h-0 flex-1' : 'h-[44dvh] min-h-56 rail:h-[calc(100dvh-10.5rem)] rail:min-h-44'}`}>
+      <div className={look.wide ? 'fixed inset-0 z-40 flex flex-col bg-ground pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]' : 'top-0 z-20 bg-ground rail:sticky [@media(min-height:44rem)]:sticky'}>
+        <div className={`board relative overflow-hidden bg-ground ${look.wide ? 'min-h-0 flex-1' : 'h-[38dvh] min-h-56 rail:h-[calc(100dvh-10.5rem)] rail:min-h-44'}`}>
           <Viewer
             fallback={<NoPicture project={project} />}
             project={project}
@@ -93,7 +93,12 @@ function Board({ project, api }: { project: ProjectDocument; api: StudioProps['a
             onModels={setModels}
           />
           <p aria-live="polite" className="pointer-events-none absolute top-2 left-2 rounded bg-black/65 px-2 text-sm empty:hidden">
-            {placement && dragged ? `${nameOf(project, selected)} ${formatLength(dragged.x, units)}, ${formatLength(dragged.y, units)}` : selected ? nameOf(project, selected) : netId ? `Net ${project.connectivity.nets.find((n) => n.id === netId)?.name}` : ''}
+            {[
+              selected && nameOf(project, selected) + (dragged ? ` ${formatLength(dragged.x, units)}, ${formatLength(dragged.y, units)}` : ''),
+              netId && `Net ${project.connectivity.nets.find((n) => n.id === netId)?.name}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
           <div className="absolute top-2 right-2 flex gap-1 rounded-md bg-black/55">
             <UndoButtons api={api} />
@@ -115,7 +120,7 @@ function Board({ project, api }: { project: ProjectDocument; api: StudioProps['a
         </div>
       </div>
       <div className="min-w-0 px-4 pb-8">
-        <div role="tablist" aria-label="Board tools" className="-mx-4 flex overflow-x-auto border-b border-line px-2">
+        <div role="tablist" aria-label="Board tools" className="sticky top-0 z-10 -mx-4 flex overflow-x-auto border-b border-line bg-ground px-2 [@media(min-height:44rem)]:top-[calc(max(38dvh,14rem)+2.75rem)] rail:top-0">
           {TABS.map((tab) => (
             <button
               key={tab.id}
@@ -290,7 +295,7 @@ function Viewer({ fallback, ...props }: ViewerProps) {
       {lost && (
         <div role="alert" className="absolute inset-0 grid place-items-center bg-ground/95 p-4 text-center">
           <div className="space-y-3">
-            <p>The phone took back the memory for the 3D view. Your project is safe and nothing was lost.</p>
+            <p>The phone took back the memory for the 3D view. Nothing in your project was lost.</p>
             <Button look="primary" onClick={again}>
               Start the 3D view again
             </Button>

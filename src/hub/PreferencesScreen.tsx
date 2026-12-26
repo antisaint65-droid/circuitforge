@@ -165,8 +165,8 @@ function BudgetInUse() {
   return (
     <p data-testid="budget" className="text-muted">
       In use now: {budget.renderQuality} rendering, up to {budget.maxJobs} heavy {budget.maxJobs === 1 ? 'job' : 'jobs'} at once,
-      background work {budget.backgroundPaused ? 'paused' : 'allowed'}. Reduced rendering turns off animation today, and 3D
-      views will follow it when they exist. Engineering checks always run at once, whatever you choose.
+      background work {budget.backgroundPaused ? 'paused' : 'allowed'}. Reduced rendering turns off animation, and draws the
+      3D board with fewer dots, no shadows and at most 30 pictures a second. Engineering checks always run at once, whatever you choose.
     </p>
   );
 }

@@ -132,6 +132,8 @@ export class BoardScene {
   /** Generated shapes outlive a rebuild: moving a part must not build it again. */
   private readonly packages = new Map<string, Map<PartMaterial, BufferGeometry>>();
   private readonly partMaterials = new Map<string, MeshStandardMaterial>();
+  /** Slow shapes that most edits leave alone: the board with its holes, and each layer's tracks. */
+  private readonly lasting = new Map<string, { made: readonly unknown[]; shape: BufferGeometry }>();
   /** What moves together when the board is pulled apart, with its place from the front. */
   private levels: Level[] = [];
   private barrels: Group | null = null;
@@ -157,7 +159,7 @@ export class BoardScene {
   }
   /** Geometries, materials and textures held right now. */
   get held(): number {
-    return this.bin.size + this.selectionBin.size + this.highlightBin.size + this.partMaterials.size + [...this.packages.values()].reduce((n, p) => n + p.size, 0);
+    return this.bin.size + this.selectionBin.size + this.highlightBin.size + this.lasting.size + this.partMaterials.size + [...this.packages.values()].reduce((n, p) => n + p.size, 0);
   }
   /** Distance between neighbouring layers: enough to see between them, whatever the board's size. */
   stepFor(exploded: number): number {
@@ -239,7 +241,7 @@ export class BoardScene {
           return clear;
         });
       board.holes.push(...real.map((h) => new Path(this.holeOutline(h, h.width > 1e6 ? steps : 10).map((p) => new Vector2(...p)))));
-      const slab = this.bin.keep(new ExtrudeGeometry(board, { depth: 1, bevelEnabled: false }));
+      const slab = this.reuse('board', [pcb.outline, pcb.corners, this.center.x, this.center.y, real.map((h) => [h.center.x, h.center.y, h.width, h.height, h.rotation].join()).join(';')], () => new ExtrudeGeometry(board, { depth: 1, bevelEnabled: false }));
       let z = top;
       stack.dielectrics.forEach((d, i) => {
         z -= stack.copper[i]! / 1e6;
@@ -263,10 +265,6 @@ export class BoardScene {
       z -= height + (stack.dielectrics[i]?.thickness ?? 0) / 1e6;
       const [bare, plated] = [new Triangles(), new Triangles()];
       const half = Math.max(height / 2, 0.012);
-      for (const c of copper) {
-        if (!c.layerIds.includes(layerId) || c.kind !== 'track') continue;
-        bare.prism(this.grow(c, steps / 2), -half, half);
-      }
       for (const p of items.pads) {
         if (p.pad.copper === false || p.pad.plated === false) continue;
         if (p.pad.mount === 'smd' ? !(outer && (outer === 1) === (p.side === 'front')) : false) continue;
@@ -276,6 +274,16 @@ export class BoardScene {
       }
       const layer = new Group();
       const [color, rough] = outer ? FINISH[look.finish] : ([COPPER, 0.35] as const);
+      if (pcb.tracks.some((t) => t.layerId === layerId)) {
+        const tracks = this.reuse(`tracks ${layerId}`, [pcb.tracks, this.center.x, this.center.y, half], () => {
+          const shapes = new Triangles();
+          for (const c of copper) if (c.kind === 'track' && c.layerIds.includes(layerId)) shapes.prism(this.grow(c, steps / 2), -half, half);
+          return shapes.build();
+        });
+        const mesh = new Mesh(tracks, this.material({ color: COPPER, metal: 1, rough: 0.35, side: true }));
+        mesh.receiveShadow = quality === 'full';
+        layer.add(mesh);
+      }
       if (!bare.empty) this.solid(layer, bare, { color: COPPER, metal: 1, rough: 0.35, side: true });
       if (!plated.empty) this.solid(layer, plated, { color, metal: 1, rough, side: true });
       this.addVias(doc, layer, half, steps, outer ? FINISH[look.finish] : [COPPER, 0.35]);
@@ -756,6 +764,15 @@ export class BoardScene {
     }
     return material;
   }
+  /** Keeps a shape until something it was made from is different. */
+  private reuse(name: string, made: readonly unknown[], build: () => BufferGeometry): BufferGeometry {
+    const known = this.lasting.get(name);
+    if (known && known.made.length === made.length && known.made.every((v, i) => Object.is(v, made[i]))) return known.shape;
+    known?.shape.dispose();
+    const shape = build();
+    this.lasting.set(name, { made, shape });
+    return shape;
+  }
   private solid(into: Group, shapes: Triangles, look: Parameters<BoardScene['material']>[0]): void {
     const mesh = new Mesh(this.bin.keep(shapes.build()), this.material(look));
     mesh.receiveShadow = this.quality === 'full';
@@ -790,6 +807,8 @@ export class BoardScene {
     this.clear();
     for (const shapes of this.packages.values()) for (const g of shapes.values()) g.dispose();
     for (const m of this.partMaterials.values()) m.dispose();
+    for (const { shape } of this.lasting.values()) shape.dispose();
+    this.lasting.clear();
     this.packages.clear();
     this.partMaterials.clear();
     this.doc = null;
