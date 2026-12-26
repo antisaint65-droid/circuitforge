@@ -1,11 +1,10 @@
-import type { ComponentDefinition } from '@/shared/components/model';
 import { type Route, routeHref } from '@/shared/navigation/routes';
 import type { ProjectDocument, ProjectSummary } from '@/shared/project/model';
 import type { PROJECT_TEMPLATES } from '@/shared/project/templates';
 import type { StudioManifest } from '@/shared/studio/contract';
 import type { SettingEntry } from './settingsIndex';
 
-export type SearchGroup = 'Projects' | 'Parts in this project' | 'Nets in this project' | 'Studios' | 'Settings' | 'Templates' | 'Built-in parts';
+export type SearchGroup = 'Projects' | 'Parts in this project' | 'Nets in this project' | 'Studios' | 'Settings' | 'Templates' | 'Library parts';
 
 export interface SearchResult {
   key: string;
@@ -23,7 +22,8 @@ export interface SearchSources {
   studios: readonly StudioManifest[];
   settings: readonly SettingEntry[];
   templates: typeof PROJECT_TEMPLATES;
-  catalog: readonly ComponentDefinition[];
+  /** The component library: built-in parts and the person's own. */
+  catalog: readonly { id: string; name: string; description: string; manufacturer?: string; partNumber?: string }[];
 }
 
 const PER_GROUP = 20;
@@ -62,7 +62,7 @@ export function search(query: string, sources: SearchSources): { group: SearchGr
     ['Studios', () => sources.studios.map((s) => ({ key: s.id, group: 'Studios', title: s.name, detail: s.status === 'planned' ? `Not built yet. ${s.tagline}` : s.tagline, href: to({ page: 'studio', studio: s.id, projectId: project?.id ?? null }) }))],
     ['Settings', () => sources.settings.map((s) => ({ key: s.id, group: 'Settings', title: s.title, detail: s.detail, href: to({ page: 'preferences' }) }))],
     ['Templates', () => sources.templates.map((t) => ({ key: t.id, group: 'Templates', title: t.name, detail: t.description, href: null, templateId: t.id }))],
-    ['Built-in parts', () => sources.catalog.map((d) => ({ key: d.id, group: 'Built-in parts', title: d.name, detail: d.description, href: to({ page: 'studio', studio: 'library', projectId: project?.id ?? null }) }))],
+    ['Library parts', () => sources.catalog.map((d) => ({ key: d.id, group: 'Library parts', title: d.name, detail: [d.manufacturer, d.partNumber === d.name ? '' : d.partNumber, d.description].filter(Boolean).join(', '), href: to({ page: 'studio', studio: 'library', projectId: project?.id ?? null, item: `part-${d.id}` }) }))],
   ];
   return groups.flatMap(([group, list]) => {
     const found = list()

@@ -137,24 +137,31 @@ export function exportFootprint(footprint: Footprint, name = footprint.name): { 
   const { notes, note } = collector();
   const clean = kicadFootprintName(name);
   if (footprint.provenance) note(footprint.name, 'left_out', 'KiCad has no place for where the footprint came from.');
-  const drawings = (footprint.graphics ?? []).map((g): SExpr[] => {
+  const drawings = (footprint.graphics ?? []).flatMap((g): SExpr[][] => {
     const layer = node('layer', LAYERS[g.layer ?? 'fabrication']);
     const [p1, p2, p3] = g.points;
-    const look = [stroke(g.stroke ?? 120_000)];
+    // A filled shape with no stated line keeps its exact edge. A bare line needs some width to print.
+    const look = [stroke(g.stroke ?? (g.fill ? 0 : 120_000))];
+    if (g.stroke === undefined && !g.fill && g.kind !== 'text') note(footprint.name, 'changed', 'Lines with no stated width are written 0.12 mm wide.');
     const fill = node('fill', a(g.fill ? 'solid' : 'none'));
     switch (g.kind) {
       case 'line':
-        return node('fp_line', xy('start', p1!), xy('end', p2!), ...look, layer);
+        return [node('fp_line', xy('start', p1!), xy('end', p2!), ...look, layer)];
       case 'rect':
-        return node('fp_rect', xy('start', p1!), xy('end', p2!), ...look, fill, layer);
+        return [node('fp_rect', xy('start', p1!), xy('end', p2!), ...look, fill, layer)];
       case 'circle':
-        return node('fp_circle', xy('center', p1!), xy('end', { x: p1!.x + g.radius!, y: p1!.y }), ...look, fill, layer);
+        return [node('fp_circle', xy('center', p1!), xy('end', { x: p1!.x + g.radius!, y: p1!.y }), ...look, fill, layer)];
       case 'arc':
-        return node('fp_arc', xy('start', p1!), xy('mid', p2!), xy('end', p3!), ...look, layer);
-      case 'polyline':
-        return node('fp_poly', node('pts', ...g.points.map((p) => xy('xy', p))), ...look, fill, layer);
+        return [node('fp_arc', xy('start', p1!), xy('mid', p2!), xy('end', p3!), ...look, layer)];
+      case 'polyline': {
+        const last = g.points.at(-1)!;
+        const closed = g.points.length > 3 && last.x === p1!.x && last.y === p1!.y;
+        // KiCad closes every polygon by itself, so an open path has to go out as separate lines.
+        if (!closed && !g.fill) return g.points.slice(1).map((end, i) => node('fp_line', xy('start', g.points[i]!), xy('end', end), ...look, layer));
+        return [node('fp_poly', node('pts', ...(closed ? g.points.slice(0, -1) : g.points).map((p) => xy('xy', p))), ...look, fill, layer)];
+      }
       case 'text':
-        return node('fp_text', a('user'), g.text ?? '', [...xy('at', p1!), a(g.rotation ?? 0)], layer, font(g.size));
+        return [node('fp_text', a('user'), g.text ?? '', [...xy('at', p1!), a(g.rotation ?? 0)], layer, font(g.size))];
     }
   });
   const pads = footprint.pads.map((pad) => {

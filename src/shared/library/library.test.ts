@@ -235,6 +235,9 @@ describe('import and export', () => {
     expect(library.search('hc00', { sources: ['kicad'] }).matches).toEqual([]);
     expect(plan.parts.map((p) => [p.bundle.definition.name, p.status])).toEqual([['HC00', 'new'], ['HCT00', 'new'], ['TAB', 'new']]);
     must(await library.acceptImport(plan, all(plan)));
+    const again = await library.planImport([file('gates.kicad_sym', KICAD_SYMBOLS)]);
+    must(await library.acceptImport(again, new Set(['part-0']), 'logic-timing'));
+    expect(library.search('hc00', { categoryId: 'logic-timing', sources: ['kicad'] }).matches).toHaveLength(1);
     const [match] = library.search('hc00', { sources: ['kicad'] }).matches;
     const bundle = (await library.bundle(match!.id))!;
     // The symbol named "Package_SO:SOIC-14", and that footprint came along.

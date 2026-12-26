@@ -30,11 +30,12 @@ export function parseQuantity(text: string, unit: string): number | null {
 
 const takesPrefix = (unit: string) => unit !== '' && !/[°%]/.test(unit);
 
-export function formatQuantity(value: number, unit: string): string {
+/** `like` picks the prefix, so both ends of a range read in one unit: -0.5 V to 7 V. */
+export function formatQuantity(value: number, unit: string, like = value): string {
   const join = (figure: string, prefix = '') => (unit === '%' ? `${figure}%` : [figure, `${prefix}${unit}`].filter(Boolean).join(' '));
   if (value === 0 || !takesPrefix(unit)) return join(String(Number(value.toPrecision(6))));
   const steps: [number, string][] = [[9, 'G'], [6, 'M'], [3, 'k'], [0, ''], [-3, 'm'], [-6, 'µ'], [-9, 'n'], [-12, 'p']];
-  const size = Math.abs(value) * (1 + 1e-9);
+  const size = Math.abs(like) * (1 + 1e-9);
   const [power, prefix] = steps.find(([p]) => size >= 10 ** p) ?? steps.at(-1)!;
   return join(String(Number((value / 10 ** power).toPrecision(6))), prefix);
 }

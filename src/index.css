@@ -21,6 +21,7 @@
   --color-line: #3d4347;
   --color-mask: #0a4335;
   --color-trace: #2a8a6c;
+  --color-trace-ink: #62c7a5;
   --color-chip: #141617;
   --color-ink: #eef1f2;
   --color-muted: #aab3b8;
@@ -50,6 +51,7 @@
     --color-danger: #a51d14;
     --color-warn: #7a4d00;
     --color-note: #17527a;
+    --color-trace-ink: #0b5e46;
     --color-learn: #35429c;
     --color-learn-ground: #e0e4fa;
   }

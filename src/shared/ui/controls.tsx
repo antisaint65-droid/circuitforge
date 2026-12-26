@@ -30,7 +30,7 @@ export function Button(props: {
   );
 }
 
-const INPUT = 'min-h-11 w-full rounded-md border border-line bg-ground px-3 text-base text-ink placeholder:text-muted';
+const INPUT = 'min-h-11 w-full min-w-0 rounded-md border border-line bg-ground px-3 text-base text-ink placeholder:text-muted';
 
 /** Commits on blur or Enter, so one edit makes one saved revision instead of one per keystroke. */
 export function TextField(props: {
@@ -76,7 +76,7 @@ export function TextField(props: {
           }}
           className={INPUT}
         />
-        {props.suffix && <span className="text-muted">{props.suffix}</span>}
+        {props.suffix && <span className="shrink-0 whitespace-nowrap text-muted">{props.suffix}</span>}
       </div>
       {note && (
         <p id={`${id}-note`} className={`mt-1 text-sm ${problem ? 'text-danger' : 'text-muted'}`}>

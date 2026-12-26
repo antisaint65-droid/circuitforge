@@ -38,7 +38,7 @@ describe('templates', () => {
 });
 
 describe('search', () => {
-  it('finds projects, parts, nets, studios, settings, templates and built-in parts', () => {
+  it('finds projects, parts, nets, studios, settings, templates and library parts', () => {
     expect(find('lamp')).toEqual(['Projects: Desk lamp']);
     expect(find('r1')).toEqual(['Parts in this project: R1']);
     expect(find('330')).toEqual(['Parts in this project: R1']);
@@ -46,7 +46,7 @@ describe('search', () => {
     expect(find('schematic')).toContain('Studios: CircuitForge Schematic Studio');
     expect(find('theme')).toEqual(['Settings: Theme']);
     expect(find('4-layer')).toEqual(['Templates: Blank 4-layer project']);
-    expect(find('capacitor')).toContain('Built-in parts: Capacitor');
+    expect(find('capacitor')).toContain('Library parts: Capacitor');
   });
   it('needs every word, and says nothing for nothing', () => {
     expect(find('desk bench')).toEqual(['Projects: Desk lamp']);

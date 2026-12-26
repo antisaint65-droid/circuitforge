@@ -37,6 +37,18 @@ export const LESSONS: Readonly<Record<string, Lesson>> = {
     title: 'Three views of one part',
     body: 'A part has a symbol for the schematic, a footprint for the board and often a 3D model. Pin numbers tie them together, so check them against the datasheet.',
   },
+  'library:ratings': {
+    title: 'Maximum is not a target',
+    body: 'Absolute maximum ratings say where damage begins. Design to the recommended conditions, and leave room between the two.',
+  },
+  'library:footprint': {
+    title: 'Check pin 1 on paper',
+    body: 'Print the footprint at full size and lay the real part on it before ordering a board. A mirrored or shifted pinout is easy to miss on screen.',
+  },
+  'library:source': {
+    title: 'Why every figure has a source',
+    body: 'Parts with similar numbers can differ in pinout and limits. Knowing which page a figure came from lets you check it again in seconds.',
+  },
   'studio:mechanical': {
     title: 'Design the box early',
     body: 'Connector positions, mounting holes and tall parts are easy to move on screen and costly to move once a board is made.',

@@ -143,6 +143,20 @@ describe('writing KiCad files', () => {
     const after = footprint(exportFootprint(before).text).footprint!;
     expect(plain(after)).toEqual(plain(before));
   });
+  it('keeps filled shapes to their exact edge, and open paths open', () => {
+    const at = (x: number, y: number) => ({ x: mm(x), y: mm(y) });
+    const base = footprint().footprint!;
+    const solid = { kind: 'polyline' as const, points: [at(0, 0), at(1, 0), at(1, 1), at(0, 0)], fill: 'ink' as const, layer: 'silkscreen' as const };
+    const path = { kind: 'polyline' as const, points: [at(0, 0), at(1, 0), at(1, 1)], stroke: mm(0.1), layer: 'fabrication' as const };
+    let shape = { ...base, graphics: [solid, path] };
+    // Twice, because a point added each time would only show on the second trip.
+    for (let i = 0; i < 2; i++) shape = footprint(exportFootprint(shape).text).footprint! as typeof shape;
+    expect(shape.graphics).toEqual([
+      solid,
+      { kind: 'line', points: [at(0, 0), at(1, 0)], stroke: mm(0.1), layer: 'fabrication' },
+      { kind: 'line', points: [at(1, 0), at(1, 1)], stroke: mm(0.1), layer: 'fabrication' },
+    ] as unknown as typeof shape.graphics);
+  });
   it('lists what KiCad has no place for', () => {
     const p = part('HC00');
     const { notes } = exportSymbolLibrary([{ ...p, definition: { ...p.definition, characteristics: [{ property: 'supply_voltage', limit: 'recommended', unit: 'V', max: 6, provenance: { basis: 'user' } }], pins: p.definition.pins.map((x) => ({ ...x, type: 'open_drain' as const })) } }], 'Mine');

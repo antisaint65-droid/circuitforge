@@ -98,8 +98,15 @@ export type Characteristic = Infer<typeof characteristicSchema>;
 
 export const characteristicName = (c: Pick<Characteristic, 'property' | 'name'>): string => findProperty(c.property)?.label ?? c.name ?? 'Unnamed property';
 
+/** 1 Ω to 10 MΩ would read badly as 0.000001 MΩ, so far-apart ends keep their own prefixes. */
+const takesOnePrefix = ({ min, max }: { min?: number; max?: number }) => {
+  const [low, high] = [Math.abs(min ?? 0), Math.abs(max ?? 0)].sort((a, b) => a - b) as [number, number];
+  return high < 100 * low;
+};
+
 export function describeRange(c: Pick<Characteristic, 'min' | 'typ' | 'max' | 'unit'>): string {
-  const show = (value: number) => formatQuantity(value, c.unit);
+  const widest = Math.max(...[c.min, c.max].map((v) => Math.abs(v ?? 0)));
+  const show = (value: number) => formatQuantity(value, c.unit, value === c.typ || !takesOnePrefix(c) ? value : widest);
   const range =
     c.min !== undefined && c.max !== undefined
       ? c.min === -c.max && c.max !== 0

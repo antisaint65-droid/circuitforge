@@ -51,7 +51,7 @@ test('every dashboard action does something real', async ({ page }) => {
   await main.getByRole('link', { name: 'Search' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Search' })).toBeVisible();
   await page.goBack();
-  await main.getByRole('link', { name: 'See what is planned' }).click();
+  await main.getByRole('link', { name: 'Open the library' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'CircuitForge Component Library' })).toBeVisible();
 });
 
@@ -199,7 +199,7 @@ test('moving around starts one worker and checks an unchanged design once', asyn
   const start = await asked();
   for (const studio of STUDIO_IDS) {
     await go(page, `#p-${id}-${studio}`);
-    await expect(page.getByText('Placeholder: this studio is not built yet')).toBeVisible();
+    await expect(studio === 'library' ? page.getByRole('link', { name: /^NE555/ }) : page.getByText('Placeholder: this studio is not built yet')).toBeVisible();
   }
   await go(page, `#p-${id}`);
   await rename(page, 'Quiet, renamed');

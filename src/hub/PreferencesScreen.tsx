@@ -226,14 +226,16 @@ function StudioOptions() {
   const { studios } = useServices();
   const saved = useSettings((s) => s.settings.studios);
   const setStudioSetting = useSettings((s) => s.setStudioSetting);
-  const [studio, setStudio] = useState<StudioId>(studios[0]!.id);
+  // A finished studio opens on its real tools, so this choice is only for the placeholders.
+  const planned = studios.filter((s) => s.status === 'planned');
+  const [studio, setStudio] = useState<StudioId>((planned[0] ?? studios[0]!).id);
   const names = { plan: 'Planned tools', data: 'Project data' } as const;
   return (
     <div className="space-y-4">
       <Select
         label="Studio"
         value={studio}
-        options={studios.map((s) => ({ value: s.id, label: s.shortName }))}
+        options={planned.map((s) => ({ value: s.id, label: s.shortName }))}
         onChange={setStudio}
       />
       <Choice

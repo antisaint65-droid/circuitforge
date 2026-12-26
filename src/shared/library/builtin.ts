@@ -15,7 +15,7 @@ import type { LibraryBundle } from './model';
  * version was written. No person has confirmed them, so they are never called
  * manufacturer-verified. A published version here never changes: add a new one.
  */
-const READ_AT = Date.UTC(2026, 11, 26);
+const READ_AT = Date.UTC(2026, 11, 26, 18);
 
 const software = { by: 'CircuitForge, automated reading', at: READ_AT, method: 'software', where: 'here' } as const;
 const datasheet = (manufacturer: string, document: string, url: string) => (location: string): Provenance => ({ basis: 'manufacturer', manufacturer, document, url, location, check: software });

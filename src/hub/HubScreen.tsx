@@ -1,8 +1,7 @@
-import { useState } from 'react';
-import { BUILTIN_COMPONENTS } from '@/shared/components/catalog';
+import { useEffect, useState } from 'react';
 import { routeHref } from '@/shared/navigation/routes';
 import { PROJECT_TEMPLATES, type TemplateId } from '@/shared/project/templates';
-import { useProjects } from '@/shared/services/context';
+import { useProjects, useServices } from '@/shared/services/context';
 import { ChangeList } from '@/shared/ui/ChangeList';
 import { Section } from '@/shared/ui/controls';
 import { Icon, type IconName } from '@/shared/ui/Icon';
@@ -90,17 +89,39 @@ export function HubScreen() {
           </ul>
         </Section>
         <Section title="Component library">
-          <p className="text-muted">
-            {BUILTIN_COMPONENTS.length} built-in parts: {BUILTIN_COMPONENTS.map((d) => d.name).join('; ')}. The studio for
-            browsing and making parts is not built yet.
-          </p>
-          <a href={routeHref({ page: 'studio', studio: 'library', projectId: current?.id ?? null })} className={LINK}>
-            See what is planned
-          </a>
+          <LibraryShelf projectId={current?.id ?? null} />
         </Section>
       </div>
       <NewProjectDialog open={creating !== null} template={creating ?? undefined} onClose={() => setCreating(null)} />
     </div>
+  );
+}
+
+function LibraryShelf({ projectId }: { projectId: string | null }) {
+  const { library } = useServices();
+  const { components, drafts, status } = library.store();
+  useEffect(() => void library.start(), [library]);
+  const own = components.filter((c) => c.source !== 'builtin').length;
+  const to = (item?: string) => routeHref({ page: 'studio', studio: 'library', projectId, ...(item && { item }) });
+  return (
+    <>
+      <p className="text-muted">
+        {components.length - own} built-in parts and {status === 'ready' ? own : '…'} of your own. Search, compare, import from KiCad, or make a part with its symbol and footprint.
+      </p>
+      <div className="flex flex-wrap gap-x-6">
+        <a href={to()} className={LINK}>
+          Open the library
+        </a>
+        <a href={to('import')} className={LINK}>
+          Import parts
+        </a>
+        {drafts[0] && (
+          <a href={to(`edit-${drafts[0].id}`)} className={LINK}>
+            Continue {drafts[0].name || 'your unfinished part'}
+          </a>
+        )}
+      </div>
+    </>
   );
 }
 

@@ -34,14 +34,20 @@ test('a project and its edits survive a reload', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Current project Desk lamp v2/ })).toBeVisible();
 });
 
-test('every studio opens with the same project and says it is a placeholder', async ({ page }) => {
+test('every studio opens with the same project, and those not built yet say so', async ({ page }) => {
   await createProject(page, 'Shared');
   await tab(page, 'Hub').click();
   for (const name of STUDIOS) {
     await page.getByRole('navigation', { name: 'Studios' }).getByText(name, { exact: true }).click();
-    await expect(page.getByText('Placeholder: this studio is not built yet')).toBeVisible();
-    await page.getByText('Project data').click();
-    await expect(page.getByText('3 components')).toBeVisible();
+    if (name === 'Library') {
+      await expect(page.getByRole('button', { name: 'New part' })).toBeVisible();
+      await expect(page.getByText('In this project').first()).toBeVisible();
+      await expect(page.getByText('Placeholder')).toBeHidden();
+    } else {
+      await expect(page.getByText('Placeholder: this studio is not built yet')).toBeVisible();
+      await page.getByText('Project data').click();
+      await expect(page.getByText('3 components')).toBeVisible();
+    }
     await tab(page, 'Hub').click();
   }
   await page.goBack();
@@ -59,7 +65,7 @@ test('studios explain themselves when no project is open', async ({ page }) => {
   await page.goto('./#studio-schematic');
   await expect(page.getByText('No project is open.')).toBeVisible();
   await page.goto('./#studio-library');
-  await expect(page.getByText('Placeholder')).toBeVisible();
+  await expect(page.getByRole('link', { name: /^NE555/ })).toBeVisible();
   await expect(page.getByText('No project is open.')).toBeHidden();
 });
 

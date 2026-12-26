@@ -389,8 +389,8 @@ export function createComponentLibrary(
       };
     },
 
-    /** Stores the chosen items in one step. Items with errors can never be chosen. */
-    async acceptImport(plan: ImportPlan, chosen: ReadonlySet<string>): Promise<Result<{ parts: number; footprints: number }>> {
+    /** Stores the chosen items in one step. Items with errors can never be chosen. `categoryId` is for parts that came without a category. */
+    async acceptImport(plan: ImportPlan, chosen: ReadonlySet<string>, categoryId?: string): Promise<Result<{ parts: number; footprints: number }>> {
       const parts = plan.parts.filter((p) => p.status === 'new' && chosen.has(p.key));
       const alone = plan.footprints.filter((f) => f.status === 'new' && chosen.has(f.key)).map((f) => f.footprint);
       if (!parts.length && !alone.length) return err('Choose at least one item.');
@@ -398,6 +398,10 @@ export function createComponentLibrary(
       const isNew = (kind: ShapeSummary['kind']) => (s: SymbolShape | Footprint) => !shapes.some((x) => x.kind === kind && x.base === shapeBase(s.id) && x.version >= s.version);
       const symbols = uniqueShapes(parts.flatMap((p) => p.bundle.symbols)).filter(isNew('symbol'));
       const footprints = uniqueShapes([...parts.flatMap((p) => p.bundle.footprints), ...alone]).filter(isNew('footprint'));
+      const withCategory = (d: ComponentDefinition): ComponentDefinition => {
+        const id = d.categoryId ?? categoryId;
+        return { ...d, ...(id !== undefined && { categoryId: id }), category: broadCategory(id, [...store.getState().categories, ...plan.categories]) };
+      };
       const usedCategories = new Set(parts.map((p) => p.bundle.definition.categoryId));
       const usedFiles = new Set(parts.flatMap((p) => (p.bundle.definition.packages ?? []).flatMap((k) => (k.models ?? []).map((m) => m.sha256))));
       const done = await write({
@@ -406,7 +410,7 @@ export function createComponentLibrary(
             schemaVersion: LIBRARY_SCHEMA_VERSION,
             publishedAt: now(),
             note: `Imported from ${definition.source === 'kicad' ? 'KiCad' : 'a library file'}`,
-            definition: { ...definition, category: broadCategory(definition.categoryId, [...store.getState().categories, ...plan.categories]) },
+            definition: withCategory(definition),
           },
           after: null,
         })),

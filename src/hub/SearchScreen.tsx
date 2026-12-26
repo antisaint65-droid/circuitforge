@@ -1,6 +1,5 @@
-import { useDeferredValue, useId, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useId, useMemo, useState } from 'react';
 import { create } from 'zustand';
-import { BUILTIN_COMPONENTS } from '@/shared/components/catalog';
 import { PROJECT_TEMPLATES, type TemplateId } from '@/shared/project/templates';
 import { useProjects, useServices } from '@/shared/services/context';
 import { Icon } from '@/shared/ui/Icon';
@@ -15,7 +14,9 @@ const useQuery = create<{ query: string; setQuery(query: string): void }>()((set
 }));
 
 export function SearchScreen() {
-  const { studios } = useServices();
+  const { studios, library } = useServices();
+  const catalog = library.store((s) => s.components);
+  useEffect(() => void library.start(), [library]);
   const { query, setQuery } = useQuery();
   const summaries = useProjects((s) => s.summaries);
   const project = useProjects((s) => s.current);
@@ -24,8 +25,8 @@ export function SearchScreen() {
   // Typing stays quick on a large project; the results may lag a moment behind.
   const wanted = useDeferredValue(query.trim());
   const groups = useMemo(
-    () => search(wanted, { summaries, project, studios, settings: SETTINGS_INDEX, templates: PROJECT_TEMPLATES, catalog: BUILTIN_COMPONENTS }),
-    [wanted, summaries, project, studios],
+    () => search(wanted, { summaries, project, studios, settings: SETTINGS_INDEX, templates: PROJECT_TEMPLATES, catalog }),
+    [wanted, summaries, project, studios, catalog],
   );
   const total = groups.reduce((n, g) => n + g.results.length + g.more, 0);
 
