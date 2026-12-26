@@ -216,7 +216,7 @@ A failed download and a crash are told apart. Both leave the project, the header
 
 ### PWA and Capacitor
 
-`scripts/build-sw.mjs` lists every built file, so the app starts offline after its first visit. `app/offline.ts` follows the offline setting: it keeps that copy or removes it, and never touches projects. A new version waits until all tabs close, or until someone taps **Restart into the new version**; then every tab reloads. The build uses relative paths and `capacitor.config.json` points at `dist`. Capacitor packages are not installed until there is a native build to make.
+`scripts/build-sw.mjs` lists every built file, so the app starts offline after its first visit. The 3D renderer joins that copy the first time a board is opened, and updates bring it along. `app/offline.ts` follows the offline setting: it keeps that copy or removes it, and never touches projects. A new version waits until all tabs close, or until someone taps **Restart into the new version**; then every tab reloads. The build uses relative paths and `capacitor.config.json` points at `dist`. Capacitor packages are not installed until there is a native build to make.
 
 ## Adding or building a studio
 

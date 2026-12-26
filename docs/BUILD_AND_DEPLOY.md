@@ -16,7 +16,7 @@ GitHub Pages on a free account needs a public repository.
 
 `npm ci` → type-check → unit tests → architecture tests → build → verify the output → browser tests → deploy (from `main` only). Any failure stops the rest. Nothing uses `continue-on-error`, and a browser test that passes only on a retry fails the run.
 
-`scripts/verify-dist.mjs` fails the build if a file is missing, an address is not relative, the offline list is incomplete or the checks worker was not built.
+`scripts/verify-dist.mjs` fails the build if a file is missing, an address is not relative, the offline list is incomplete, the 3D renderer is anywhere but in its own file, or the checks worker was not built.
 
 ## Testing before it goes live
 

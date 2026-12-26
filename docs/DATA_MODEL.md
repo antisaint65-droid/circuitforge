@@ -26,13 +26,13 @@ erDiagram
 | Slice | Holds | Edited by |
 |---|---|---|
 | `definitions` | Parts used by this project, with their pins | Schematic, Library |
-| `components` | Placed parts: R1, U3 | Schematic |
+| `components` | Placed parts: R1, U3 | Schematic. The 3D Studio may add one |
 | `connectivity` | Nets, net classes, electrical domains, differential pairs | Schematic |
 | `schematic` | Sheets, symbols, wires, labels | Schematic |
-| `pcb` | Layers, outline, rules, footprints, tracks, vias, zones | 3D Studio, Hub project settings |
+| `pcb` | Layers, outline, corners, stackup, colours, rules, footprints, tracks, vias, zones | 3D Studio, Hub project settings |
 | `simulation` | Saved analysis setups and probes, not results | Test Bench |
 | `firmware` | Targets, source files, pin map | Firmware |
-| `mechanical` | Enclosure, mounting holes | Mechanical |
+| `mechanical` | Enclosure, mounting holes | Mechanical. The 3D Studio edits mounting holes |
 | `shapes` | Symbols and footprints, with their pads | Schematic, Library |
 | `designRules` | Extra limits for a net, class, layer or the board | 3D Studio |
 | `faults` | Faults to imagine in a simulation | Test Bench |
