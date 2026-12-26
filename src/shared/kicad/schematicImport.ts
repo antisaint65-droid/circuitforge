@@ -96,6 +96,10 @@ const property = (node: SExpr[], ...names: string[]): string | undefined => {
   }
   return undefined;
 };
+/** KiCad 6 wrote these two in the person's own language, so there they are known by their number. */
+const sheetProperty = (node: SExpr[], which: 0 | 1): string | undefined =>
+  property(node, ...(which ? ['Sheetfile', 'Sheet file'] : ['Sheetname', 'Sheet name'])) ?? textOf(all(node, 'property').find((p) => value(p, 'id') === String(which))?.[2]);
+export const sheetFileOf = (node: SExpr[]): string => sheetProperty(node, 1) ?? '';
 const uuidOf = (node: SExpr[]) => value(node, 'uuid') ?? '';
 
 function readHierarchy(files: readonly SheetFile[], root: SheetFile, options: SchematicOptions): SheetUse[] {
@@ -122,8 +126,8 @@ function readHierarchy(files: readonly SheetFile[], root: SheetFile, options: Sc
     };
     uses.push(use);
     for (const child of all(file.root, 'sheet')) {
-      const childName = property(child, 'Sheetname', 'Sheet name') || 'Sheet';
-      const wanted = property(child, 'Sheetfile', 'Sheet file') ?? '';
+      const childName = sheetProperty(child, 0) || 'Sheet';
+      const wanted = sheetFileOf(child);
       const found = findFile(files, file.path, wanted);
       if (!found) throw new ImportStop(`Sheet ${childName} is in the file ${wanted.split(/[\\/]/).at(-1) || '(no name)'}, which was not chosen. Choose every .kicad_sch file of the project, or a zip of its folder.`);
       visit(found, use, child, childName, depth + 1);
@@ -593,9 +597,11 @@ function readParts(uses: readonly SheetUse[], { newId, now, say, variables }: Sc
           placed.push({ kind: 'flag' });
           continue;
         }
-        const shape = convertOnce(drawing, 1, reference).shape;
+        const { shape, definition } = convertOnce(drawing, 1, reference);
+        // Until KiCad 7 the name of the pin decided the net, whatever the text beside the sign said.
+        const old = Number(value(use.file.root, 'version')) < 20220101;
         for (const pin of pinSpots({ id: '', componentId: '', unit: 1, position, rotation, mirrored: mirror !== undefined }, shape)) {
-          placed.push({ kind: 'power', at: pin.position, name: textValue.trim(), local: textOf(power[1]) === 'local', upsideDown: rotation === 180 });
+          placed.push({ kind: 'power', at: pin.position, name: (old && definition.pins.find((p) => p.id === pin.pinId)?.name) || textValue.trim(), local: textOf(power[1]) === 'local', upsideDown: rotation === 180 });
         }
         if (!textValue.trim()) throw new ImportStop(`A power sign on sheet ${use.name} has no name.`);
         continue;

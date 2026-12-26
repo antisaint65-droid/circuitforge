@@ -24,7 +24,7 @@ export interface ImportedBoard {
   footprints: Footprint[];
 }
 /** What the board may add to: footprints without a symbol become parts, and their nets come along. */
-export type Design = Pick<ImportedSchematic, 'definitions' | 'components' | 'nets' | 'partByPath' | 'footprintOf' | 'netByName'>;
+export type Design = Pick<ImportedSchematic, 'definitions' | 'components' | 'nets' | 'sheets' | 'partByPath' | 'footprintOf' | 'netByName'>;
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const COPPER = /^(F|B|In\d+)\.Cu$/;
@@ -381,7 +381,11 @@ function matchNets(design: Design, placements: readonly Placement[], padsOf: Rea
     let shown = readable(name);
     for (let i = 2, base = shown; taken.has(shown); i++) shown = `${base} (${i})`;
     taken.add(shown);
-    const net: Net = { id: newId('net'), name: shown, netClassId, pins: /^unconnected-\(/.test(name) ? [...new Map((alone.get(name) ?? []).map((p) => [`${p.componentId}/${p.pinId}`, p])).values()] : [], kind: 'unspecified', ...(auto && { autoNamed: true }) };
+    const pins = /^unconnected-\(/.test(name) ? [...new Map((alone.get(name) ?? []).map((p) => [`${p.componentId}/${p.pinId}`, p])).values()] : [];
+    // A pin with copper on it has a net, so it can no longer be marked as left open.
+    const symbols = new Map(design.sheets.flatMap((s) => s.symbols.map((x) => [x.id, x.componentId] as const)));
+    if (pins.length) for (const s of design.sheets) if (s.noConnects) s.noConnects = s.noConnects.filter((m) => !pins.some((p) => p.pinId === m.pinId && p.componentId === symbols.get(m.symbolId)));
+    const net: Net = { id: newId('net'), name: shown, netClassId, pins, kind: 'unspecified', ...(auto && { autoNamed: true }) };
     design.nets.push(net);
     byId.set(net.id, net);
     matched.set(name, net.id);

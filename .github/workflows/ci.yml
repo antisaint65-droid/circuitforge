@@ -59,6 +59,29 @@ jobs:
         with:
           path: dist
 
+  # The real KiCad, on real projects. Started by hand, because it downloads several gigabytes.
+  kicad:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # KiCad 6 has no command line, so KiCad 7 reads its projects.
+          - { kicad: '7.0', demos: '6.0.11 7.0.11' }
+          - { kicad: '8.0', demos: '8.0.9' }
+          - { kicad: '9.0', demos: '9.0.9' }
+          - { kicad: '10.0', demos: '10.0.9' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Compare with KiCad ${{ matrix.kicad }}
+        run: scripts/kicad-check.sh ${{ matrix.kicad }} ${{ matrix.demos }}
+
   deploy:
     needs: check
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

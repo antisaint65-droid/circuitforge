@@ -9,7 +9,7 @@ import { createProjectDocument, type ProjectDocument, projectDocumentSchema } fr
 import { validateProject } from '../validation/engine';
 import { givePackagesByName, importBoard } from './boardImport';
 import { type KicadFile, readKicadFile } from './interop';
-import { findFile, importSchematic, ImportStop, type ImportedSchematic, type SchematicOptions, type SheetFile } from './schematicImport';
+import { findFile, importSchematic, ImportStop, sheetFileOf, type ImportedSchematic, type SchematicOptions, type SheetFile } from './schematicImport';
 import { importNetlist } from './netlist';
 import { ConversionError, type ConversionNote, all, one, textOf } from './tree';
 import type { SExpr } from './sexpr';
@@ -102,6 +102,14 @@ function build(files: readonly SourceFile[], now: number, design: string | undef
     return result.value;
   };
 
+  /** An old board does not stop a newer schematic from being used. */
+  const boardOf = (file: SourceFile): SExpr[] | null => {
+    const quick = /^\s*\(kicad_pcb\s+\(version\s+(\d+)\)/.exec(text(file).slice(0, 200))?.[1];
+    if (!rootSchematic || quick === undefined || Number(quick) >= OLDEST.board) return read(file, 'board').root;
+    say('refused', baseName(file.path), 'The board was saved by a version of KiCad before 6.0, so only the schematic was imported. Open the board in KiCad 6 or later, save it, and import again.');
+    return null;
+  };
+
   // ── Which design ──
   const projects = kinds.get('.kicad_pro') ?? [];
   const schematics = kinds.get('.kicad_sch') ?? [];
@@ -147,14 +155,15 @@ function build(files: readonly SourceFile[], now: number, design: string | undef
   // ── Board ──
   let pcb: Pcb = { ...doc.pcb, designRules: { ...doc.pcb.designRules, ...settings.rules } };
   let footprints: ProjectDocument['shapes']['footprints'] = [];
-  if (board) {
+  const boardRoot = board && boardOf(board);
+  if (board && boardRoot) {
     used.add(board.path);
-    const result = importBoard(read(board, 'board').root, design_, options);
+    const result = importBoard(boardRoot, design_, options);
     footprints = result.footprints;
     if (result.pcb) pcb = { ...result.pcb, designRules: pcb.designRules };
   } else {
     givePackagesByName(design_);
-    if (design_.footprintOf.size) say('left_out', 'Footprints', 'Without the .kicad_pcb file, the footprints’ shapes are not known. Each part keeps the name of its footprint. Add the shapes in the Component Library before placing parts.');
+    if (design_.footprintOf.size && !board) say('left_out', 'Footprints', 'Without the .kicad_pcb file, the footprints’ shapes are not known. Each part keeps the name of its footprint. Add the shapes in the Component Library before placing parts.');
   }
 
   // ── Net classes ──
@@ -241,7 +250,7 @@ function findRoot(files: readonly SourceFile[], rootOf: (file: SourceFile) => SE
   const roots = files.filter((f) => !used.has(f.path));
   return roots.length === 1 ? roots[0] : 'several';
 }
-const sheetFiles = (root: SExpr[]): string[] => all(root, 'sheet').flatMap((s) => all(s, 'property').filter((p) => ['Sheetfile', 'Sheet file'].includes(textOf(p[1]) ?? '')).map((p) => textOf(p[2]) ?? ''));
+const sheetFiles = (root: SExpr[]): string[] => all(root, 'sheet').map(sheetFileOf);
 
 /** Sheets are parsed when first needed, so files that belong to another design cost nothing. */
 const lazySheet = (path: string, read: () => SExpr[]): SheetFile => ({ path, get root() { return read(); } });
