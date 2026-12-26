@@ -5,6 +5,8 @@ import type { JoinAnswers } from '@/shared/engineering/schematicCommands';
 import type { Point } from '@/shared/core/geometry';
 import type { ProjectDocument } from '@/shared/project/model';
 import type { StudioProps } from '@/shared/studio/contract';
+import { routeHref } from '@/shared/navigation/routes';
+import { BoardReview } from '@/shared/ui/BoardReview';
 import { Button, ConfirmDialog, Dialog, PlainInput } from '@/shared/ui/controls';
 import { ChecksPanel } from '@/shared/ui/ChecksPanel';
 import { Icon } from '@/shared/ui/Icon';
@@ -25,6 +27,7 @@ const TABS: readonly { id: SchematicTab; label: string }[] = [
   { id: 'parts', label: 'Parts' },
   { id: 'sheets', label: 'Sheets' },
   { id: 'nets', label: 'Nets' },
+  { id: 'board', label: 'Board' },
   { id: 'checks', label: 'Checks' },
 ];
 const TOOLS: readonly { id: Tool; label: string; hint: string }[] = [
@@ -289,6 +292,16 @@ function Schematic({ project, api }: { project: ProjectDocument; api: StudioProp
           )}
           {look.tab === 'sheets' && <SheetsTab project={project} sheet={sheet} run={run} middle={() => view.current?.middle() ?? { x: 0, y: 0 }} onOpen={goTo} />}
           {look.tab === 'nets' && <NetsTab project={project} run={run} netId={netId} onNet={(id) => set({ netId: id })} />}
+          {look.tab === 'board' && (
+            <>
+              <BoardReview project={project} api={api} say={setSaid} />
+              <p className="mt-4">
+                <a href={routeHref({ page: 'studio', studio: 'board3d', projectId: project.id })} className="inline-flex min-h-11 items-center text-gold underline underline-offset-4">
+                  Open the board in the 3D Studio
+                </a>
+              </p>
+            </>
+          )}
           {look.tab === 'checks' && (
             <div>
               <p className="mb-4 rounded-md bg-panel p-3 text-warn">These checks cover missing and doubled connections. They do not work out currents, or whether the circuit does what you want.</p>

@@ -9,7 +9,9 @@ import type { Point } from '../core/geometry';
 import { formatLength, mm } from '../core/units';
 import type { ManufacturingJob } from '../manufacturing/model';
 import type { MountingHole } from '../mechanical/model';
+import { boardSync, compareBoard } from '../pcb/annotation';
 import { outlineProblem, stackupThickness } from '../pcb/board';
+import { findRoom, roomOf, waitingParts } from '../pcb/place';
 import type { DesignRule } from '../pcb/designRules';
 import { type Appearance, type CopperLayerCount, type Corners, COPPER_LAYER_COUNTS, countCopperLayers, DEFAULT_APPEARANCE, type Placement, setCopperLayerCount, type Stackup } from '../pcb/model';
 import { mergeProjectNets, updateProjectDefinition } from '../project/commands';
@@ -51,6 +53,11 @@ export interface CommandPayloads extends SchematicPayloads {
   'placement.update': { placementId: string } & Partial<Pick<Placement, 'position' | 'rotation' | 'side' | 'locked'>>;
   /** Takes the part off the board. The part and its connections stay in the project. */
   'placement.remove': { placementId: string };
+  /**
+   * Brings the board up to date with the schematic: places the parts named, takes off the
+   * copper named, and notes what the person has now seen. Every conflict must be accepted by id.
+   */
+  'board.sync': { place: string[]; removeCopper?: string[]; accept: string[] };
   /** `null` clears a setting back to "not stated". A stated stackup sets the board's thickness. */
   'board.update': { outline?: Point[]; corners?: Corners | null; thickness?: number; copperLayers?: CopperLayerCount; stackup?: Stackup | null; appearance?: Partial<Appearance> };
   'mounting_hole.add': Pick<MountingHole, 'position' | 'diameter'>;
@@ -523,6 +530,30 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
         said.push(Object.values(appearance).join(', ').replaceAll('_', ' '));
       }
       report.detail = said.join('; ') || null;
+    },
+  },
+  'board.sync': {
+    label: 'Update board from schematic',
+    authority: 'pcb',
+    run(tx, { place, removeCopper = [], accept }, report, { newId, now }) {
+      const found = compareBoard(tx.project);
+      // Conflicts are named, so one that appeared after the person looked is not waved through.
+      const unseen = found.conflicts.filter((c) => !accept.includes(c.id));
+      if (unseen.length) return tx.abort('Look at these first.', unseen.map((c) => c.message));
+      const stray = found.conflicts.filter((c) => c.copper && removeCopper.includes(c.id));
+      if (stray.length !== new Set(removeCopper).size) return tx.abort('That copper is not in the way any more. Look at the list again.');
+      if (stray.length) {
+        const gone = new Set(stray.flatMap(({ copper }) => [...copper!.tracks, ...copper!.vias, ...copper!.zones]));
+        const keep = <T extends { id: string }>(items: T[]) => items.filter((i) => !gone.has(i.id));
+        tx.update('pcb', (p) => ({ ...p, tracks: keep(p.tracks), vias: keep(p.vias), zones: keep(p.zones) }));
+      }
+      const parts = place.map((id) => waitingParts(tx.project).find((w) => w.component.id === id) ?? tx.abort('One of those parts is already on the board.'));
+      const spots = findRoom(tx.project, parts.map((w) => (w.footprint && w.definition ? roomOf(w.definition, w.footprint, w.component.packageId) : tx.abort(`${w.component.reference} has no footprint, so it cannot go on the board yet.`))));
+      parts.forEach((w, i) => putOnBoard(tx, w.component.id, { position: spots[i]! }, newId));
+      const synced = boardSync(tx.project, now());
+      tx.update('pcb', (p) => ({ ...p, synced }));
+      const pieces = stray.reduce((n, { copper }) => n + copper!.tracks.length + copper!.vias.length + copper!.zones.length, 0);
+      report.detail = [parts.length && `placed ${parts.slice(0, 6).map((w) => w.component.reference).join(', ')}${parts.length > 6 ? ` and ${parts.length - 6} more` : ''}`, pieces && `took off ${pieces} pieces of copper`].filter(Boolean).join('; ') || 'nothing to place';
     },
   },
   'mounting_hole.add': {

@@ -5,6 +5,7 @@ import type { ProjectDocument } from '@/shared/project/model';
 import { useServices, useSettings } from '@/shared/services/context';
 import { preference } from '@/shared/settings/model';
 import type { StudioProps } from '@/shared/studio/contract';
+import { BoardReview } from '@/shared/ui/BoardReview';
 import { ChecksPanel } from '@/shared/ui/ChecksPanel';
 import { Button, Section, Select } from '@/shared/ui/controls';
 import { Icon } from '@/shared/ui/Icon';
@@ -166,6 +167,11 @@ function Board({ project, api }: { project: ProjectDocument; api: StudioProps['a
             </>
           )}
           {look.tab === 'layers' && <LayersTab project={project} look={look} units={units} set={set} setLayer={(id, change) => session.setLayer(project.id, id, change)} />}
+          {look.tab === 'parts' && (project.pcb.synced || project.schematic.sheets.some((s) => s.symbols.length > 0)) && (
+            <Section title="From the schematic">
+              <BoardReview project={project} api={api} say={setSaid} onPlaced={(id) => set({ selected: id, holeId: null })} />
+            </Section>
+          )}
           {look.tab === 'board' && <BoardTab project={project} run={run} units={units} holeId={look.holeId} onHole={(holeId) => set({ holeId })} />}
           {look.tab === 'checks' && <Checks project={project} />}
         </div>

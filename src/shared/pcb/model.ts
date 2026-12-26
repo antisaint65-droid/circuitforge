@@ -1,6 +1,6 @@
 import { pointSchema, rotationSchema } from '../core/geometry';
 import { err, ok, type Result } from '../core/result';
-import { bool, type Infer, list, object, oneOf, optional, positiveInt, str } from '../core/schema';
+import { bool, type Infer, int, list, object, oneOf, optional, positiveInt, str } from '../core/schema';
 
 export const layerSchema = object({ id: str, name: str, kind: oneOf('copper', 'mask', 'silkscreen', 'paste', 'outline') });
 export type Layer = Infer<typeof layerSchema>;
@@ -62,6 +62,15 @@ export const stackupSchema = object({
 });
 export type Stackup = Infer<typeof stackupSchema>;
 
+/** What the board was last brought up to date with, so later changes can be listed. */
+export const boardSyncSchema = object({
+  at: int,
+  revision: int,
+  parts: list(object({ componentId: str, reference: str, value: str, definitionId: str, footprintRef: optional(str) })),
+  nets: list(object({ netId: str, name: str, pins: list(object({ componentId: str, pinId: str })) })),
+});
+export type BoardSync = Infer<typeof boardSyncSchema>;
+
 export const pcbSchema = object({
   /** Ordered from front to back. */
   layers: list(layerSchema),
@@ -77,6 +86,8 @@ export const pcbSchema = object({
   appearance: optional(appearanceSchema),
   /** Absent means not stated. Read it through `stackupOf`, which says when figures are assumed. */
   stackup: optional(stackupSchema),
+  /** Absent until the board is first updated from the schematic. */
+  synced: optional(boardSyncSchema),
 });
 export type Pcb = Infer<typeof pcbSchema>;
 

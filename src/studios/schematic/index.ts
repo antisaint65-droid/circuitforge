@@ -8,6 +8,8 @@ export const manifest: StudioManifest = {
   status: 'ready',
   reads: ['definitions', 'components', 'connectivity', 'schematic', 'shapes', 'pcb'],
   writes: ['definitions', 'components', 'connectivity', 'schematic', 'shapes'],
+  /** Placing parts and noting what changed. Any other board edit belongs to the 3D Studio. */
+  commands: ['board.sync'],
   needsProject: true,
   planned: [],
   load: () => import('./Studio'),

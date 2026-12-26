@@ -114,17 +114,18 @@ test('a finger slides the paper, two zoom it, and neither scrolls the page', asy
   const box = (await sheet(page).boundingBox())!;
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   const [x, y, w] = await frame(page);
+  const scrolled = () => page.evaluate(() => scrollY + document.querySelector('main')!.scrollTop);
+  const rest = await scrolled();
   // Empty paper, below the parts.
   await touch(page, path({ x: 40, y: box.y + 90 }, { x: 100, y: box.y + 60 }));
   const slid = await frame(page);
   expect([slid[0] < x, slid[1] > y, slid[2]]).toEqual([true, true, w]);
   await touch(page, path({ x: middle.x - 20, y: middle.y }, { x: middle.x - 110, y: middle.y }), path({ x: middle.x + 20, y: middle.y }, { x: middle.x + 110, y: middle.y }));
   expect((await frame(page))[2]).toBeLessThan(w / 3);
-  const scrolled = () => page.evaluate(() => scrollY + document.querySelector('main')!.scrollTop);
-  expect(await scrolled()).toBe(0);
+  expect(await scrolled()).toBe(rest);
   // Below the drawing, the same finger scrolls the page as usual.
   await touch(page, path({ x: 190, y: 700 }, { x: 190, y: 540 }));
-  await expect.poll(scrolled).toBeGreaterThan(20);
+  await expect.poll(scrolled).toBeGreaterThan(rest + 20);
 });
 
 test('a selected part is dragged with its wires, in one undo step', async ({ page }) => {
@@ -313,4 +314,39 @@ test('nothing in the studio runs off a narrow or low screen @layout', async ({ p
     }
     expect((await sheet(page).boundingBox())!.height).toBeGreaterThan(150);
   }
+});
+
+test('the board is updated after a look at what changed, and shown in 3D', async ({ page }) => {
+  test.setTimeout(90_000);
+  const id = await newProject(page, 'Update', 'Routed 4-layer example');
+  await tab(page, 'Board');
+  await expect(page.getByText('The board is up to date with the schematic.')).toBeVisible();
+  await addPart(page, 'CRCW0805 series');
+  await tab(page, 'Inspect');
+  await expect(page.getByLabel('Reference')).toHaveValue('R4');
+  // A track of OUT is left touching a pad that has moved to another net.
+  await tab(page, 'Parts');
+  await button(page, 'Draw R3').click();
+  await tab(page, 'Inspect');
+  await button(page, 'Disconnect pin 1').click();
+  await tab(page, 'Board');
+  await expect(page.getByText('Parts to place (1)')).toBeVisible();
+  await expect(page.getByTestId('board-review')).toContainText(/Copper of OUT .* touches R3 pad 1/);
+  const apply = button(page, 'Update board and place 1');
+  await expect(apply).toBeDisabled();
+  await page.getByLabel('I have seen this').check();
+  await page.getByLabel('Take that copper off the board').check();
+  await apply.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Board updated: placed R4; took off' })).toBeVisible();
+  await expect(page.getByText('The board is up to date with the schematic.')).toBeVisible();
+  await go(page, `#p-${id}-board3d`);
+  await expect(page.getByTestId('board-view')).toHaveAttribute('data-camera', /\d/, { timeout: 25_000 });
+  await tab(page, 'Parts');
+  await expect(page.getByRole('listitem').getByRole('button', { name: /^R4/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Not on the board yet' })).toHaveCount(0);
+  // The whole update is one step.
+  await go(page, `#p-${id}-schematic`);
+  await button(page, 'Undo Update board from schematic').click();
+  await tab(page, 'Board');
+  await expect(page.getByText('Parts to place (1)')).toBeVisible();
 });

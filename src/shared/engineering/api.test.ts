@@ -346,12 +346,14 @@ describe('studios', () => {
     expect(allowed('board3d')).toEqual([
       // Named one by one: it may place a part, but not edit or delete parts.
       'component.add', 'definition.update',
-      'placement.add', 'placement.update', 'placement.remove', 'board.update', 'mounting_hole.add', 'mounting_hole.update', 'mounting_hole.remove',
+      'placement.add', 'placement.update', 'placement.remove', 'board.update', 'board.sync', 'mounting_hole.add', 'mounting_hole.update', 'mounting_hole.remove',
       'design_rule.create', 'design_rule.remove', 'manufacturing_job.create',
     ]);
     expect(allowed('library')).toEqual(['definition.update', 'definition.add', 'definition.remove', 'footprint.add', 'symbol.add']);
     expect(allowed('mechanical')).toEqual(['mounting_hole.add', 'mounting_hole.update', 'mounting_hole.remove']);
     expect(allowed('schematic')).toContain('pin.connect');
+    // One command that reaches the board, and no other.
+    expect(allowed('schematic').filter((type) => /^(placement|board|mounting_hole|design_rule|manufacturing|fault)/.test(type))).toEqual(['board.sync']);
   });
   it('cannot smuggle a command in a batch', () => {
     const bench = core.forStudio({ id: 'testbench', writes: ['faults'] });
