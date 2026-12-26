@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Bench, builtin, openBench } from '../../../tests/fixtures/studio';
 import type { Point } from '../core/geometry';
 import { mm } from '../core/units';
 import type { EngineeringCommand } from '../engineering/commands';
 import type { WireTarget } from '../engineering/schematicCommands';
+import { compareBoard } from '../pcb/annotation';
+import { importProject } from '../project/exchange';
 import { createFromTemplate } from '../project/templates';
 import { validateProject } from '../validation/engine';
 import { endSpot, nearestOnWire, pinSpots, route, sheetIndex, symbolFor, tidy } from './geometry';
@@ -345,6 +348,30 @@ describe('any mix of edits', () => {
       }
     }
     expect(done).toBeGreaterThan(100);
+  });
+});
+
+describe('a project saved by 0.6.0', () => {
+  const text = readFileSync('tests/fixtures/format5-project.cforge.json', 'utf8');
+  it('opens with nothing changed but the format number', () => {
+    const raw = JSON.parse(text).project;
+    expect(raw.formatVersion).toBe(5);
+    expect(importProject(text)).toEqual({ ok: true, value: { ...raw, formatVersion: 6 } });
+  });
+  it('lists everything as not drawn, and can be drawn, wired and updated', async () => {
+    const opened = importProject(text);
+    if (!opened.ok) throw new Error(opened.error);
+    bench = await openBench('schematic', opened.value);
+    main = bench.project().schematic.sheets[0]!.id;
+    const before = joined();
+    expect(notDrawn(bench.project()).parts).toHaveLength(bench.project().components.length);
+    bench.project().components.forEach((c, i) => bench.run({ type: 'symbol.place', componentId: c.id, sheetId: main, position: at((i % 4) * 30, Math.floor(i / 4) * 24) }));
+    expect(joined()).toEqual(before);
+    const { ready } = compareBoard(bench.project());
+    expect(ready.map(reference)).toEqual(['R4']);
+    bench.run({ type: 'board.sync', place: ready, accept: [] });
+    expect(compareBoard(bench.project()).settled).toBe(true);
+    honest();
   });
 });
 

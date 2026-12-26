@@ -521,7 +521,7 @@ export function importSchematic(files: readonly SheetFile[], root: SheetFile, op
   }
 
   if (counts.orphanPins.length) say('changed', 'Sheets', `${plural(counts.orphanPins.length, 'sheet connection')} had no label inside the sheet, so ${counts.orphanPins.length === 1 ? 'it leads' : 'they lead'} nowhere: ${counts.orphanPins.slice(0, 5).join(', ')}.`);
-  if (counts.texts) say('left_out', 'Drawing', `${plural(counts.texts, 'note, table or drawn shape').replace('shapes', 'shapes')} on the sheets ${counts.texts === 1 ? 'was' : 'were'} not imported.`);
+  if (counts.texts) say('left_out', 'Drawing', `${counts.texts === 1 ? 'A note or drawn shape on the sheets was' : `${counts.texts} notes and drawn shapes on the sheets were`} not imported.`);
   if (counts.images) say('left_out', 'Drawing', `${plural(counts.images, 'picture')} on the sheets ${counts.images === 1 ? 'was' : 'were'} not imported.`);
   if (counts.flags) say('left_out', 'Power flags', `${plural(counts.flags, 'power flag')} ${counts.flags === 1 ? 'was' : 'were'} not imported. Checks may ask what drives those nets.`);
   if (counts.classes) say('left_out', 'Net class markers', `${plural(counts.classes, 'net class marker')} on wires ${counts.classes === 1 ? 'was' : 'were'} not imported. Set those nets’ classes yourself.`);

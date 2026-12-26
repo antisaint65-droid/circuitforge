@@ -191,7 +191,7 @@ export function importBoard(root: SExpr[], design: Design, options: SchematicOpt
   if (left.copper) say('left_out', 'Board', `${plural(left.copper, 'drawing')} in copper, such as lettering or antennas, ${left.copper === 1 ? 'was' : 'were'} not imported. This board is not complete without ${left.copper === 1 ? 'it' : 'them'}.`);
   if (left.keepouts) say('left_out', 'Board', `${plural(left.keepouts, 'keep-out area')} ${left.keepouts === 1 ? 'was' : 'were'} not imported.`);
   if (left.teardrops) say('left_out', 'Board', 'Teardrops on pads and vias were not imported.');
-  if (left.silk) say('left_out', 'Board', `${plural(left.silk, 'text or drawing')} on the board’s other layers ${left.silk === 1 ? 'was' : 'were'} not imported.`);
+  if (left.silk) say('left_out', 'Board', `${left.silk === 1 ? 'A text or drawing on the board’s other layers was' : `${left.silk} texts and drawings on the board’s other layers were`} not imported.`);
   if (nets.disagreed) say('changed', 'Board', `${plural(nets.disagreed, 'pad')} ${nets.disagreed === 1 ? 'is' : 'are'} on another net in the board file than in the schematic. The schematic was followed, so look at the copper there.`);
 
   const general = one(one(root, 'general') ?? [], 'thickness');

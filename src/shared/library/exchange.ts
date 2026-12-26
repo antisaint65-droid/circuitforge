@@ -85,7 +85,7 @@ function readKicad(text: string, name: string, now: number, batch: ImportBatch, 
     batch.notes.push(...found.notes);
     if (found.footprint) batch.footprints.push(found.footprint);
   } else {
-    refuse(`This is a KiCad ${kind}, not a library. Whole projects cannot be imported.`);
+    refuse(`This is a KiCad ${kind}, not a library. Import whole projects from the Projects screen.`);
   }
 }
 

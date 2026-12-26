@@ -72,7 +72,7 @@ describe.skipIf(VERSION < 8)('files written by this app, which are for KiCad 8 a
       const wrong = parity.filter((p) => {
         if (p.type !== 'net_conflict') return ['missing_footprint', 'duplicate_footprints', 'extra_footprint'].includes(p.type);
         if (/^Pad missing net given by schematic \(unconnected-/.test(p.description)) return false;
-        const [, mine, theirs] = /^Pad net \((.*)\) doesn't match net given by schematic \((.*)\)\.$/.exec(p.description) ?? [];
+        const [, mine, theirs] = /^Pad net \((.*)\) doesn't match net given by schematic \((.*)\)\.?$/.exec(p.description) ?? [];
         if (mine === undefined || theirs === undefined || !/^(Net-|unconnected-)\(/.test(theirs)) return true;
         const known = pairs.get(theirs) ?? mine;
         pairs.set(theirs, known);
