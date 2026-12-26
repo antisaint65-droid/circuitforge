@@ -12,6 +12,7 @@ export type Route =
   | { page: 'search' }
   | { page: 'project'; projectId: string }
   | { page: 'revisions'; projectId: string }
+  | { page: 'rules'; projectId: string }
   /** `item` is a place inside the Component Library, such as `part-cf-led`. */
   | { page: 'studio'; studio: StudioId; projectId: string | null; item?: string };
 
@@ -28,6 +29,7 @@ export function parseRoute(hash: string): Route {
     if (head === 'studio' && isStudio(first) && !second) return { page: 'studio', studio: first, projectId: null };
     if (head === 'p' && first && !second) return { page: 'project', projectId: first };
     if (head === 'p' && first && second === 'revisions') return { page: 'revisions', projectId: first };
+    if (head === 'p' && first && second === 'rules') return { page: 'rules', projectId: first };
     if (head === 'p' && first && isStudio(second)) return { page: 'studio', studio: second, projectId: first };
   }
   return { page: 'hub' };
@@ -45,6 +47,8 @@ export function routeHref(route: Route): string {
       return `#p-${route.projectId}`;
     case 'revisions':
       return `#p-${route.projectId}-revisions`;
+    case 'rules':
+      return `#p-${route.projectId}-rules`;
     case 'studio':
       return `${route.projectId ? `#p-${route.projectId}-${route.studio}` : `#studio-${route.studio}`}${route.item ? `-${route.item}` : ''}`;
   }

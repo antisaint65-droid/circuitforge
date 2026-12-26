@@ -318,8 +318,8 @@ test('the inspector keeps limits apart and never invents a figure or a model', a
   await expect(section('Recommended')).toContainText('Not available');
   await expect(section('Absolute maximum')).toContainText('Not available');
   await tab(page, 'Checks');
-  await expect(page.getByTestId('layout-limits')).toContainText('Not checked yet: parts that overlap');
-  await expect(page.getByTestId('checks')).toContainText('A copper zone was not checked');
+  await expect(page.getByTestId('layout-limits')).toContainText('Not checked yet: the gaps inside copper areas');
+  await expect(page.getByTestId('checks')).toContainText('copper areas is not worked out yet, so the gaps inside them were not checked');
 });
 
 test('an older project gets footprints, a board and its parts placed, step by step', async ({ page }) => {

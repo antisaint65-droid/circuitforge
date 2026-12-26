@@ -3,6 +3,7 @@ import { HubScreen } from '@/hub/HubScreen';
 import { PreferencesScreen } from '@/hub/PreferencesScreen';
 import { ProjectScreen } from '@/hub/ProjectScreen';
 import { ProjectsScreen } from '@/hub/ProjectsScreen';
+import { RulesScreen } from '@/hub/RulesScreen';
 import { RevisionsScreen } from '@/hub/RevisionsScreen';
 import { SearchScreen } from '@/hub/SearchScreen';
 import { navigate, parseRoute, type Route, routeHref } from '@/shared/navigation/routes';
@@ -33,7 +34,7 @@ export function App() {
   }, [hash]);
 
   const activeTab =
-    route.page === 'project' || route.page === 'revisions' ? 'projects' : route.page === 'studio' ? 'hub' : route.page;
+    route.page === 'project' || route.page === 'revisions' || route.page === 'rules' ? 'projects' : route.page === 'studio' ? 'hub' : route.page;
   const currentId = useProjects((s) => s.current?.id);
   // Shown only when the project on screen is the one that is open, never over another's page.
   const inWorkspace = 'projectId' in route && route.projectId !== null && route.projectId === currentId;
@@ -53,7 +54,7 @@ export function App() {
         <EditProblem />
         <RecoveredWork />
         {inWorkspace && (
-          <WorkspaceBar place={route.page === 'studio' ? route.studio : route.page === 'revisions' ? 'revisions' : 'overview'} />
+          <WorkspaceBar place={route.page === 'studio' ? route.studio : route.page === 'revisions' || route.page === 'rules' ? route.page : 'overview'} />
         )}
         {/* `relative` keeps visually hidden inputs inside this scroller; otherwise they stretch the document. */}
         <main ref={main} className="relative min-h-0 flex-1 overflow-y-auto rail:pb-[env(safe-area-inset-bottom)]">
@@ -129,6 +130,8 @@ function Screen({ route }: { route: Route }) {
       return <SearchScreen />;
     case 'revisions':
       return current && <RevisionsScreen project={current} />;
+    case 'rules':
+      return current && <RulesScreen key={current.id} project={current} />;
     case 'project':
       return current && <ProjectScreen key={current.id} project={current} />;
     case 'studio':

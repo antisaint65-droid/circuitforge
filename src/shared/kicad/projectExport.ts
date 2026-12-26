@@ -4,7 +4,9 @@ import type { Point } from '../core/geometry';
 import { err, ok, type Result } from '../core/result';
 import { mm } from '../core/units';
 import { boxOf, cutOutline, stackupOf } from '../pcb/board';
+import { limitFor } from '../pcb/designRules';
 import { countCopperLayers } from '../pcb/model';
+import { LIMIT_WORDS, type LimitKind } from '../pcb/profiles';
 import type { ProjectDocument } from '../project/model';
 import { pinSpots, sheetIndex, SHEET_GRID, symbolFor } from '../schematic/geometry';
 import { itemKey, pinKey, wireIslands } from '../schematic/graph';
@@ -552,7 +554,8 @@ function writeBoard(project: ProjectDocument, name: string, names: Names, kicadN
       : []),
     node('pad_to_mask_clearance', a(0)),
   );
-  if (pcb.vias.length) note('Board limits', 'changed', 'This app has no limits for via size, the copper around a hole, or the space between holes. KiCad uses its own for those, so its rule check can list vias that were made to other limits.');
+  const unset = (['via_diameter', 'annular_ring', 'hole_spacing', 'hole_clearance'] as const).filter((k) => limitFor(project, k, { netId: null, netClass: undefined, layerIds: [] }) === null);
+  if (pcb.vias.length && unset.length) note('Board limits', 'changed', `Nobody has set a limit for ${unset.map((k) => LIMIT_WORDS[k].label.toLowerCase()).join(', ')}. KiCad uses its own there, so its rule check can list vias that were made to other limits.`);
   if (pcb.zones.length) note('Copper areas', 'changed', 'Copper areas are written without their fill. Press B in KiCad’s board editor to fill them.');
   const classes = new Map(connectivity.netClasses.map((c) => [c.id, c]));
   return fileText(
@@ -611,6 +614,17 @@ function turnOver(item: SExpr[], angle: number, back: boolean): SExpr[] {
 
 // ── Settings, and what KiCad has no place for ─────────────────────────────
 
+const KICAD_LIMIT: Record<string, LimitKind> = {
+  min_clearance: 'clearance',
+  min_track_width: 'track_width',
+  min_through_hole_diameter: 'via_drill',
+  min_copper_edge_clearance: 'edge_clearance',
+  min_via_diameter: 'via_diameter',
+  min_via_annular_width: 'annular_ring',
+  min_hole_to_hole: 'hole_spacing',
+  min_hole_clearance: 'hole_clearance',
+};
+
 function writeSettings(project: ProjectDocument, name: string, kicadNames: ReadonlyMap<string, string>): string {
   const { connectivity, pcb } = project;
   const size = (nm: number) => Number((nm / 1e6).toFixed(6));
@@ -618,10 +632,17 @@ function writeSettings(project: ProjectDocument, name: string, kicadNames: Reado
   const write = (c: typeof first, shown: string, priority: number) => ({ name: shown, priority, clearance: size(c!.clearance), track_width: size(c!.trackWidth), via_diameter: size(c!.viaDiameter), via_drill: size(c!.viaDrill), bus_width: 12, wire_width: 6, line_style: 0, microvia_diameter: 0.3, microvia_drill: 0.1, diff_pair_width: 0.2, diff_pair_gap: 0.25, diff_pair_via_gap: 0.25, pcb_color: 'rgba(0, 0, 0, 0.000)', schematic_color: 'rgba(0, 0, 0, 0.000)' });
   // KiCad's first class is always called Default.
   const shown = new Map(connectivity.netClasses.map((c, i) => [c.id, i === 0 ? 'Default' : c.name === 'Default' ? 'Default 2' : c.name]));
-  const { designRules: r } = pcb;
+  // What holds for the whole board. KiCad's own figure stands where nobody here has set one.
+  const least = (kind: LimitKind) => limitFor(project, kind, { netId: null, netClass: undefined, layerIds: pcb.layers.filter((l) => l.kind === 'copper').map((l) => l.id) })?.minimum;
+  const limits = Object.fromEntries(
+    Object.entries(KICAD_LIMIT).flatMap(([key, kind]) => {
+      const nm = least(kind);
+      return nm === undefined ? [] : [[key, size(nm)]];
+    }),
+  );
   return `${JSON.stringify(
     {
-      board: { design_settings: { defaults: {}, rules: { min_clearance: size(r.minClearance), min_track_width: size(r.minTrackWidth), min_through_hole_diameter: size(r.minViaDrill), min_copper_edge_clearance: size(r.minEdgeClearance) } } },
+      board: { design_settings: { defaults: {}, rules: limits } },
       meta: { filename: `${name}.kicad_pro`, version: 1 },
       net_settings: {
         classes: [...(first ? [write(first, 'Default', 2147483647)] : []), ...others.map((c, i) => write(c, shown.get(c.id)!, i))],
@@ -644,9 +665,10 @@ function listWhatStays(project: ProjectDocument, note: Note): void {
   if (d.some((x) => x.pins.some((p) => p.type === 'open_drain'))) note('Parts', 'changed', 'Open drain pins are written as open collector.');
   if (d.some((x) => x.packages?.some((p) => p.models?.length))) note('Parts', 'left_out', '3D models are not in the files.');
   const { nets, domains, differentialPairs } = project.connectivity;
-  if (nets.some((n) => n.nominalVoltage !== undefined || n.voltageRange)) note('Nets', 'left_out', 'KiCad has no place for the voltages stated on nets.');
+  if (nets.some((n) => n.nominalVoltage !== undefined || n.voltageRange || n.maxCurrent !== undefined)) note('Nets', 'left_out', 'KiCad has no place for the voltages and currents stated on nets.');
+  if (project.guardrails.severities.length) note('Checks', 'left_out', 'Changed severities were not written. KiCad’s checks use its own.');
   if (domains.length || differentialPairs.length) note('Nets', 'left_out', 'Electrical domains and differential pairs were not written.');
-  if (project.designRules.length) note('Design rules', 'left_out', 'Your own design rules were not written. The board’s basic limits and net classes were.');
+  if (project.designRules.some((r) => r.scope !== 'board')) note('Design rules', 'left_out', 'Your rules for single nets, net classes and layers were not written. Limits for the whole board and net classes were.');
   const rest = [project.simulation.setups.length && 'simulation setups', project.faults.length && 'test faults', project.firmware.targets.length && 'firmware', project.manufacturing.jobs.length && 'manufacturing jobs', project.mechanical.enclosure && 'the enclosure'].filter(Boolean);
   if (rest.length) note('Other studios', 'left_out', `KiCad has no place for ${rest.join(', ')}.`);
 }

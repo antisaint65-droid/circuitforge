@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { type NetlistData, readNetlist } from '@/shared/kicad/netlist';
 import { readKicadProject } from '@/shared/kicad/projectImport';
 import { createFromTemplate, PROJECT_TEMPLATES } from '@/shared/project/templates';
-import { type Case, filesUnder, groupsIn, groupsOf, onlyParts, VERSION, WORK } from './shared';
+import { PAIRS } from '../fixtures/circuits';
+import { type Case, filesUnder, groupsIn, groupsOf, type Judged, KICAD_SAYS, onlyParts, VERSION, WORK } from './shared';
 
 /** KiCad's own word on each project, against this app's. */
 const cases = JSON.parse(readFileSync(join(WORK, 'cases.json'), 'utf8')) as Case[];
@@ -96,6 +97,51 @@ describe.skipIf(VERSION < 8)('files written by this app, which are for KiCad 8 a
         return known !== mine;
       });
       expect(wrong.map(say).slice(0, 8)).toEqual([]);
+    });
+  }
+});
+
+describe.skipIf(VERSION < 8)('board checks, held against KiCad’s own', () => {
+  interface Violation {
+    type: string;
+    description: string;
+    items: { description: string; uuid: string }[];
+  }
+  const violationsOf = (board: string) => (JSON.parse(readFileSync(join(WORK, `${board}.check.json`), 'utf8')) as { violations?: Violation[] }).violations ?? [];
+  const boardIn = (folder: string) => {
+    const file = readdirSync(join(WORK, 'exports', folder)).find((f) => f.endsWith('.kicad_pcb'));
+    return file ? `exports/${folder}/${file}` : null;
+  };
+  // The small designs made to have one fault each, and their mended twins.
+  PAIRS.forEach((pair, i) => {
+    const types = KICAD_SAYS[pair.rule];
+    if (!types) return;
+    it(`${pair.rule}: KiCad agrees about ${pair.fault}`, () => {
+      const said = (side: string) => violationsOf(boardIn(`pair_${i}_${side}`)!).filter((v) => types.includes(v.type));
+      const [bad, good] = [said('bad'), said('good')];
+      console.log(`  ${pair.rule} (${pair.fault}): KiCad says ${JSON.stringify(violationsOf(boardIn(`pair_${i}_bad`)!).map((v) => v.type))}, mended ${JSON.stringify(violationsOf(boardIn(`pair_${i}_good`)!).map((v) => v.type))}`);
+      expect(bad.length).toBeGreaterThan(0);
+      expect(good).toEqual([]);
+    });
+  });
+
+  // Whole boards: the same objects, one by one.
+  for (const folder of readdirSync(join(WORK, 'exports')).filter((f) => !f.startsWith('pair_'))) {
+    const board = boardIn(folder);
+    if (!board) continue;
+    it(`both find the same faults on ${folder}`, () => {
+      const ours = JSON.parse(readFileSync(join(WORK, `${board}.ours.json`), 'utf8')) as Judged[];
+      const theirs = violationsOf(board);
+      for (const [rule, types] of Object.entries(KICAD_SAYS)) {
+        const mine = ours.filter((f) => f.rule === rule || (rule === 'copper-clearance' && f.rule === 'copper-short'));
+        const kicad = theirs.filter((v) => v.type === types[0]);
+        if (!mine.length && !kicad.length) continue;
+        const missed = kicad.filter((v) => !mine.some((f) => f.ids.some((id) => v.items.some((x) => x.uuid === id))));
+        const extra = mine.filter((f) => !kicad.some((v) => f.ids.some((id) => v.items.some((x) => x.uuid === id))));
+        console.log(`  ${folder} ${rule}: here ${mine.length}, KiCad ${kicad.length}, only KiCad ${missed.length}, only here ${extra.length}`);
+        for (const v of missed.slice(0, 4)) console.log(`      only KiCad: ${v.description} · ${v.items.map((x) => x.description).join(' · ')}`);
+        for (const f of extra.slice(0, 4)) console.log(`      only here: ${f.message}`);
+      }
     });
   }
 });

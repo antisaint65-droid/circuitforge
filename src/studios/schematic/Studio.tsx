@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CommandReceipt } from '@/shared/engineering/api';
 import type { CommandDiagnostic, EngineeringCommand } from '@/shared/engineering/commands';
 import type { JoinAnswers } from '@/shared/engineering/schematicCommands';
 import type { Point } from '@/shared/core/geometry';
 import type { ProjectDocument } from '@/shared/project/model';
 import type { StudioProps } from '@/shared/studio/contract';
+import { useFocus } from '@/shared/navigation/focus';
 import { routeHref } from '@/shared/navigation/routes';
 import { BoardReview } from '@/shared/ui/BoardReview';
 import { Button, ConfirmDialog, Dialog, PlainInput } from '@/shared/ui/controls';
@@ -61,7 +62,20 @@ function Schematic({ project, api }: { project: ProjectDocument; api: StudioProp
   const [deleting, setDeleting] = useState<{ ids: string[]; onBoard: string[]; sheets: string[] } | null>(null);
   const run = useMemo(() => createRunner(api, setSaid), [api]);
   const view = useRef<SheetHandle>(null);
+  const drawing = useRef<HTMLDivElement>(null);
+  const [mark, setMark] = useState<{ at: Point; sheetId: string } | null>(null);
   const report = useChecks(project);
+
+  // A finding asked for a spot, here or from another screen.
+  const { wanted, take } = useFocus();
+  useEffect(() => {
+    const focus = wanted && take(project.id, 'schematic');
+    if (focus?.place.view !== 'schematic') return;
+    const { sheetId, symbolId, at } = focus.place;
+    set({ sheetId, selected: symbolId ? [symbolId] : [], netId: focus.netId, tool: 'select', wire: null, several: false, tab: 'checks' });
+    setMark({ at, sheetId });
+    drawing.current?.scrollIntoView({ block: 'nearest' });
+  }, [wanted, take, project.id, set]);
 
   const { sheets } = project.schematic;
   const sheet = sheets.find((s) => s.id === look.sheetId) ?? sheets[0]!;
@@ -88,6 +102,7 @@ function Schematic({ project, api }: { project: ProjectDocument; api: StudioProp
 
   const tap = (at: Tap) => {
     setSaid(null);
+    setMark(null);
     if (look.tool === 'select') {
       const { thing } = at;
       if (!thing) return look.several ? undefined : set({ selected: [], netId: null });
@@ -173,9 +188,9 @@ function Schematic({ project, api }: { project: ProjectDocument; api: StudioProp
 
   return (
     <div className="mx-auto max-w-6xl rail:grid rail:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] rail:items-start">
-      <div className={look.wide ? 'fixed inset-0 z-40 flex flex-col bg-ground pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]' : 'top-0 z-20 bg-ground rail:sticky [@media(min-height:44rem)]:sticky'}>
+      <div ref={drawing} className={look.wide ? 'fixed inset-0 z-40 flex flex-col bg-ground pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]' : 'top-0 z-20 bg-ground rail:sticky [@media(min-height:44rem)]:sticky'}>
         <div className={`board relative overflow-hidden bg-ground ${look.wide ? 'min-h-0 flex-1' : 'h-[38dvh] min-h-56 rail:h-[calc(100dvh-10.5rem)] rail:min-h-44'}`}>
-          <SheetView ref={view} project={project} sheet={sheet} look={shown} view={look.views[sheet.id]} onView={(v) => set((l) => ({ views: { ...l.views, [sheet.id]: v } }))} onTap={tap} onMove={move} onKey={(key) => (key === 'delete' ? askErase(selected) : key === 'turn' ? turn() : set({ tool: 'select', wire: null, selected: [], netId: null }))} />
+          <SheetView ref={view} project={project} sheet={sheet} look={shown} view={look.views[sheet.id]} mark={mark?.sheetId === sheet.id ? mark : null} onView={(v) => set((l) => ({ views: { ...l.views, [sheet.id]: v } }))} onTap={tap} onMove={move} onKey={(key) => (key === 'delete' ? askErase(selected) : key === 'turn' ? turn() : set({ tool: 'select', wire: null, selected: [], netId: null }))} />
           <p aria-live="polite" className="pointer-events-none absolute top-2 left-2 max-w-[55%] rounded bg-black/65 px-2 text-sm empty:hidden">
             {[sheets.length > 1 && sheet.name, hint, netName && `Net ${netName}`, selected.length > 1 && `${selected.length} selected`].filter(Boolean).join(' · ')}
           </p>
@@ -304,7 +319,7 @@ function Schematic({ project, api }: { project: ProjectDocument; api: StudioProp
           )}
           {look.tab === 'checks' && (
             <div>
-              <p className="mb-4 rounded-md bg-panel p-3 text-warn">These checks cover missing and doubled connections. They do not work out currents, or whether the circuit does what you want.</p>
+              <p className="mb-4 rounded-md bg-panel p-3 text-warn">These checks go by pin types, stated voltages and ratings on record. They do not simulate the circuit, or tell whether it does what you want.</p>
               <ChecksPanel project={project} place="schematic" />
             </div>
           )}

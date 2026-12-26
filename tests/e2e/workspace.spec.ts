@@ -104,7 +104,7 @@ test('the workspace header tells the truth in every studio', async ({ page }) =>
     await go(page, `#p-${PHASE_1.project.id}-${studio}`);
     // Learning is off, and the voltage warning still counts.
     await expect(workspace(page)).toContainText(`Phase 1 lamp${name} · Revision 7`);
-    await expect(page.getByTestId('check-badge')).toHaveText('1warning');
+    await expect(page.getByTestId('check-badge')).toHaveText('1error1warning');
   }
   await openPanel(page);
   await expect(facts(page)).toContainText('Open inLibrary');

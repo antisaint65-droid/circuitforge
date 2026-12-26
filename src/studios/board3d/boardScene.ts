@@ -18,6 +18,7 @@ import {
   MeshStandardMaterial,
   type Object3D,
   Path,
+  RingGeometry,
   type Raycaster,
   Shape,
   ShapeGeometry,
@@ -129,6 +130,8 @@ export class BoardScene {
   private readonly bin = new Bin();
   private readonly selectionBin = new Bin();
   private readonly highlightBin = new Bin();
+  private readonly markBin = new Bin();
+  private marked: Mesh | null = null;
   /** Generated shapes outlive a rebuild: moving a part must not build it again. */
   private readonly packages = new Map<string, Map<PartMaterial, BufferGeometry>>();
   private readonly partMaterials = new Map<string, MeshStandardMaterial>();
@@ -159,7 +162,7 @@ export class BoardScene {
   }
   /** Geometries, materials and textures held right now. */
   get held(): number {
-    return this.bin.size + this.selectionBin.size + this.highlightBin.size + this.lasting.size + this.partMaterials.size + [...this.packages.values()].reduce((n, p) => n + p.size, 0);
+    return this.bin.size + this.selectionBin.size + this.highlightBin.size + this.markBin.size + this.lasting.size + this.partMaterials.size + [...this.packages.values()].reduce((n, p) => n + p.size, 0);
   }
   /** Distance between neighbouring layers: enough to see between them, whatever the board's size. */
   stepFor(exploded: number): number {
@@ -175,7 +178,7 @@ export class BoardScene {
     return this.drawn.get(componentId) ?? null;
   }
 
-  private toScene({ x, y }: Point): XY {
+  toScene({ x, y }: Point): XY {
     return [x / 1e6 - this.center.x, this.center.y - y / 1e6];
   }
   toBoard({ x, y }: { x: number; y: number }): Point {
@@ -640,6 +643,21 @@ export class BoardScene {
     group.position.z = this.partLevel(part.component.id);
   }
 
+  /** Rings a spot on both faces of the board. `null` takes the ring away. */
+  mark(point: Point | null): void {
+    if (this.marked) this.root.remove(this.marked);
+    this.markBin.empty();
+    this.marked = null;
+    if (!point) return;
+    const [x, y] = this.toScene(point);
+    const ring = new Mesh(this.markBin.keep(new RingGeometry(1.7, 2.1, 40)), this.markBin.keep(new MeshBasicMaterial({ color: '#ffb020', side: DoubleSide, depthTest: false, transparent: true })));
+    ring.position.set(x, y, 0);
+    ring.renderOrder = 19;
+    ring.raycast = () => undefined;
+    this.root.add(ring);
+    this.marked = ring;
+  }
+
   /** Shows the selected part somewhere else without saving. `null` puts it back. */
   preview(position: Point | null): void {
     const { selected } = this;
@@ -799,6 +817,8 @@ export class BoardScene {
     this.drawn.clear();
     this.selected = null;
     this.highlighted = null;
+    this.marked = null;
+    this.markBin.empty();
     this.bin.empty();
     this.selectionBin.empty();
     this.highlightBin.empty();

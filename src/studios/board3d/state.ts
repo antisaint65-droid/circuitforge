@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { mm } from '@/shared/core/units';
 import type { BoardView, LayerLook } from './boardScene';
-import type { CameraPreset } from './View3D';
+import type { CameraAsk } from './View3D';
 
 export type BoardTab = 'selected' | 'parts' | 'layers' | 'board' | 'checks';
 
@@ -23,7 +23,7 @@ export interface BoardLook {
   /** Nanometres. Zero moves freely. */
   grid: number;
   cut: { axis: 'x' | 'y'; at: number } | null;
-  camera: { preset: CameraPreset };
+  camera: CameraAsk;
   wide: boolean;
 }
 const SOLID: Pick<BoardLook, 'layers' | 'solo' | 'exploded' | 'substrate' | 'parts' | 'cut'> = { layers: {}, solo: null, exploded: 0, substrate: 1, parts: 1, cut: null };
