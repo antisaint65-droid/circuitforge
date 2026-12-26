@@ -5,7 +5,7 @@ import { checkStrict } from '../core/schema';
 import { validateProject } from '../validation/engine';
 import type { Finding } from '../validation/model';
 import { GUARD_RULES } from '../validation/rules';
-import { type DesignSlice, type ProjectDocument, projectDocumentSchema } from './model';
+import { DESIGN_SLICES, type DesignSlice, type ProjectDocument, projectDocumentSchema } from './model';
 
 /**
  * One logical change to a project, across any number of slices. It either
@@ -16,19 +16,7 @@ import { type DesignSlice, type ProjectDocument, projectDocumentSchema } from '.
 
 /** Everything a transaction may change. Identity, revision and times belong to the repository. */
 export type EditableKey = DesignSlice | 'name' | 'description' | 'settings';
-const EDITABLE: readonly EditableKey[] = [
-  'name',
-  'description',
-  'settings',
-  'definitions',
-  'components',
-  'connectivity',
-  'schematic',
-  'pcb',
-  'simulation',
-  'firmware',
-  'mechanical',
-];
+const EDITABLE: readonly EditableKey[] = ['name', 'description', 'settings', ...DESIGN_SLICES];
 
 /** Identifies the exact state some work was based on, for changes prepared in the background. */
 export interface ProjectStamp {
@@ -39,6 +27,8 @@ export interface ProjectStamp {
 export interface TransactionRequest {
   /** Plain words for an undo menu: "Merge nets". */
   label: string;
+  /** Who asked: a studio id, `hub` or `app`. Kept in the revision log. */
+  source?: string;
   /** Synchronous. Prepare slow work first and pass `basedOn`. */
   run(tx: Transaction): void;
   /** Slices this change may write. Absent means all. */
@@ -114,7 +104,11 @@ export function acceptChange(before: ProjectDocument, after: ProjectDocument): R
   });
   if (problems.length) return err(failure('invalid', 'That change would damage the project data, so it was not made.', problems));
 
-  const silent = findSilentChanges(before.definitions, after.definitions);
+  const silent = [
+    ...findSilentChanges(before.definitions, after.definitions),
+    ...findSilentChanges(before.shapes.symbols, after.shapes.symbols),
+    ...findSilentChanges(before.shapes.footprints, after.shapes.footprints),
+  ];
   if (silent.length) {
     return err(
       failure(

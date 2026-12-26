@@ -21,6 +21,14 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
       definitions: mapList(doc.definitions, (definition) => ({ ...definition, version: 1, specifications: [] })),
     };
   },
+  // 3: shapes, extra design rules, faults and manufacturing jobs. All start empty.
+  2: (doc) => ({
+    ...doc,
+    shapes: { symbols: [], footprints: [] },
+    designRules: [],
+    faults: [],
+    manufacturing: { jobs: [] },
+  }),
 };
 
 // Damaged input passes through unchanged, so the schema check can name the fault.

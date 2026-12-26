@@ -6,15 +6,15 @@ Simulate the circuit and measure it with virtual instruments.
 
 | | Project data |
 |---|---|
-| Edits | `simulation` |
-| Reads | `definitions`, `components`, `connectivity`, `simulation` |
+| Edits | `simulation`, `faults` |
+| Reads | `definitions`, `components`, `connectivity`, `simulation`, `faults` |
 
 ## Interface
 
 - `index.ts` exports `manifest`, the only file the app may import.
 - `Studio.tsx` is loaded on demand and receives `StudioProps`.
 - `state.ts` holds this studio's own view state. Design data stays in the project.
-- Changes go through `gateway.update(slice, change)`, which rejects any slice not listed under Edits.
+- Changes go through `api.execute(command)`; see `docs/ENGINEERING_API.md`. For data with no command yet, use `gateway.transact`. Both reject anything not listed under Edits.
 
 ## Notes for whoever builds it
 

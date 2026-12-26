@@ -5,12 +5,16 @@ import { type Infer, int, list, object, oneOf, optional, positiveInt, str } from
 import { mm } from '../core/units';
 import { firmwareSchema } from '../firmware/model';
 import { mechanicalSchema } from '../mechanical/model';
+import { manufacturingSchema } from '../manufacturing/model';
+import { designRuleSchema } from '../pcb/designRules';
 import { createLayers, pcbSchema } from '../pcb/model';
 import { schematicSchema } from '../schematic/model';
+import { shapesSchema } from '../shapes/model';
+import { faultSchema } from '../simulation/fault';
 import { simulationSchema } from '../simulation/model';
 
 /** Raise this with every breaking change, and add a step to migrations.ts. */
-export const PROJECT_FORMAT_VERSION = 2;
+export const PROJECT_FORMAT_VERSION = 3;
 
 /**
  * The project document: one identity and one set of data that every studio
@@ -37,6 +41,11 @@ export const projectDocumentSchema = object({
   simulation: simulationSchema,
   firmware: firmwareSchema,
   mechanical: mechanicalSchema,
+  shapes: shapesSchema,
+  /** Extra limits. The board-wide ones are in `pcb.designRules`. */
+  designRules: list(designRuleSchema),
+  faults: list(faultSchema),
+  manufacturing: manufacturingSchema,
 });
 export type ProjectDocument = Infer<typeof projectDocumentSchema>;
 
@@ -49,6 +58,10 @@ export const DESIGN_SLICES = [
   'simulation',
   'firmware',
   'mechanical',
+  'shapes',
+  'designRules',
+  'faults',
+  'manufacturing',
 ] as const;
 /** A part of the project a studio may be granted write access to. */
 export type DesignSlice = (typeof DESIGN_SLICES)[number];
@@ -133,5 +146,9 @@ export function createProjectDocument(input: { name: string; description?: strin
     simulation: { setups: [] },
     firmware: { targets: [], files: [], pinMappings: [] },
     mechanical: { enclosure: null, mountingHoles: [] },
+    shapes: { symbols: [], footprints: [] },
+    designRules: [],
+    faults: [],
+    manufacturing: { jobs: [] },
   };
 }

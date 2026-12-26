@@ -65,6 +65,38 @@ export const LESSONS: Readonly<Record<string, Lesson>> = {
     title: 'Give each supply its voltage',
     body: 'Knowing the voltage of a supply lets the checks compare it with limits and flag the higher ones for review.',
   },
+  'rule:power-ground-short': {
+    title: 'Power joined to ground',
+    body: 'With almost no resistance in the way, the supply pushes as much current as it can. Parts, tracks or a battery can overheat.',
+  },
+  'rule:shorted-part': {
+    title: 'A part with nothing to do',
+    body: 'Current flows because of a voltage difference between pins. With every pin on one net there is none, so the part has no effect.',
+  },
+  'rule:pin-voltage-exceeded': {
+    title: 'Too much, or too little, for this pin',
+    body: 'Each pin has a voltage range it was designed for. A 3.3 V input wired to 5 V may work for a while and then fail.',
+  },
+  'rule:via-drill-too-small': {
+    title: 'Holes a factory can drill',
+    body: 'Very fine drills break easily and cost more. Each factory lists the smallest hole it will make.',
+  },
+  'rule:copper-short': {
+    title: 'Touching copper connects',
+    body: 'On a real board, copper that touches is joined, whatever the schematic says. The board would not match your circuit.',
+  },
+  'rule:copper-clearance': {
+    title: 'Why copper needs a gap',
+    body: 'If two pieces of copper are too close, small variations in etching or a solder bridge can join them.',
+  },
+  'rule:copper-not-checked': {
+    title: 'What was left out',
+    body: 'A check can only judge shapes it knows. Look these over yourself until they can be checked.',
+  },
+  'rule:pin-without-pad': {
+    title: 'Pins and pads must match',
+    body: 'A pin reaches the board through the pad with the same number. Without one, it cannot be soldered to anything.',
+  },
   'rule:duplicate-reference': {
     title: 'Duplicate names',
     body: 'Assembly uses names like R1 to decide which part goes where, so each one must be unique.',

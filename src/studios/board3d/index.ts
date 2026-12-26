@@ -6,8 +6,8 @@ export const manifest: StudioManifest = {
   shortName: '3D Studio',
   tagline: 'Lay out the board and see it in three dimensions.',
   status: 'planned',
-  reads: ['definitions', 'components', 'connectivity', 'pcb', 'mechanical'],
-  writes: ['pcb'],
+  reads: ['definitions', 'components', 'connectivity', 'pcb', 'mechanical', 'shapes', 'designRules', 'manufacturing'],
+  writes: ['pcb', 'designRules', 'manufacturing'],
   needsProject: true,
   planned: [
     'Footprint placement on a real 3D board',

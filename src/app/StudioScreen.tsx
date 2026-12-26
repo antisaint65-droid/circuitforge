@@ -30,11 +30,12 @@ class StudioBoundary extends Component<{ children: ReactNode }, { failed: boolea
 }
 
 export function StudioScreen({ studioId, project }: { studioId: StudioId; project: ProjectDocument | null }) {
-  const { studios } = useServices();
+  const { studios, engineering } = useServices();
   const edit = useProjects((s) => s.edit);
   const transact = useProjects((s) => s.transact);
   const manifest = studios.find((s) => s.id === studioId)!;
   const gateway = useMemo(() => createStudioGateway(manifest, edit, transact), [manifest, edit, transact]);
+  const api = useMemo(() => engineering.forStudio(manifest), [engineering, manifest]);
   const Studio = studioComponent(manifest);
   const projectId = project?.id ?? null;
   return (
@@ -74,7 +75,7 @@ export function StudioScreen({ studioId, project }: { studioId: StudioId; projec
       )}
       <StudioBoundary key={studioId}>
         <Suspense fallback={<p className="p-6 text-muted">Opening {manifest.name}…</p>}>
-          <Studio manifest={manifest} project={project} gateway={gateway} />
+          <Studio manifest={manifest} project={project} api={api} gateway={gateway} />
         </Suspense>
       </StudioBoundary>
     </div>

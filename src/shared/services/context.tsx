@@ -1,4 +1,6 @@
 import { createContext, useContext } from 'react';
+import type { ProgressStore } from '../education/progress';
+import type { EngineeringCore } from '../engineering/api';
 import type { ProjectState, ProjectStore } from '../project/store';
 import type { DeviceResourceManager } from '../resources/manager';
 import type { SettingsState, SettingsStore } from '../settings/store';
@@ -9,7 +11,10 @@ import type { ValidationService } from '../validation/service';
 export interface Services {
   projects: ProjectStore;
   settings: SettingsStore;
+  progress: ProgressStore;
   validation: ValidationService;
+  /** How studios read and change projects. */
+  engineering: EngineeringCore;
   /** Heavy work and 3D quality go through this. */
   resources: DeviceResourceManager;
   studios: readonly StudioManifest[];

@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import type { EngineeringApi } from '../engineering/api';
 import type { ProjectCommand } from '../project/commands';
 import type { DesignSlice, ProjectDocument } from '../project/model';
 import type { EditResult } from '../project/store';
@@ -30,6 +31,9 @@ export interface StudioManifest {
 export interface StudioProps {
   manifest: StudioManifest;
   project: ProjectDocument | null;
+  /** The engineering API, limited to what this studio may change. Use this first. */
+  api: EngineeringApi;
+  /** Direct slice access, for data that has no command yet. */
   gateway: StudioGateway;
 }
 

@@ -6,8 +6,8 @@ export const manifest: StudioManifest = {
   shortName: 'Library',
   tagline: 'Find parts, or make your own, with symbol, footprint and 3D model together.',
   status: 'planned',
-  reads: ['definitions', 'components'],
-  writes: ['definitions'],
+  reads: ['definitions', 'components', 'shapes'],
+  writes: ['definitions', 'shapes'],
   needsProject: false,
   planned: [
     'Search and filter by value and package',

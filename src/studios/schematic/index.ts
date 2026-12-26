@@ -6,8 +6,8 @@ export const manifest: StudioManifest = {
   shortName: 'Schematic',
   tagline: 'Draw the circuit that every other studio works from.',
   status: 'planned',
-  reads: ['definitions', 'components', 'connectivity', 'schematic'],
-  writes: ['definitions', 'components', 'connectivity', 'schematic'],
+  reads: ['definitions', 'components', 'connectivity', 'schematic', 'shapes'],
+  writes: ['definitions', 'components', 'connectivity', 'schematic', 'shapes'],
   needsProject: true,
   planned: [
     'Touch-first symbol placement and wiring',

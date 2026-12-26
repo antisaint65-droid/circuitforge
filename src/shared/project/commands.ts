@@ -29,6 +29,8 @@ export function mergeProjectNets(
       onDiagnostics?.(merged.diagnostics);
       if (!merged.ok) return tx.abort(merged.error, merged.diagnostics.map((d) => d.message));
       if (into === from) return;
+      const pointless = tx.project.faults.find((f) => f.netIds.includes(into) && f.netIds.includes(from));
+      if (pointless) return tx.abort(`The test fault "${pointless.name}" joins these two nets. Delete it first.`);
       tx.update('connectivity', () => merged.value);
       moveNetReferences(tx, into, from);
     },
@@ -44,6 +46,11 @@ function moveNetReferences(tx: Transaction, into: string, from: string): void {
   }));
   tx.update('pcb', (p) => ({ ...p, tracks: move(p.tracks), vias: move(p.vias), zones: move(p.zones) }));
   tx.update('simulation', (s) => ({ ...s, setups: s.setups.map((setup) => ({ ...setup, probes: move(setup.probes) })) }));
+  const rename = (id: string) => (id === from ? into : id);
+  tx.update('faults', (faults) => faults.map((f) => (f.netIds.includes(from) ? { ...f, netIds: f.netIds.map(rename) } : f)));
+  tx.update('designRules', (rules) =>
+    rules.map((r) => (r.scope === 'net' && r.targetId === from ? { ...r, targetId: into } : r)),
+  );
 }
 
 /** Moves this project to another published version of a part it uses. Only ever run on request. */
@@ -58,6 +65,7 @@ export function updateProjectDefinition(published: ComponentDefinition, pinMap: 
       tx.update('definitions', () => definitions);
       tx.update('connectivity', () => connectivity);
       tx.update('firmware', (f) => ({ ...f, pinMappings: f.pinMappings.map((m) => ({ ...m, pin: movePin(m.pin) })) }));
+      tx.update('faults', (faults) => faults.map((f) => (f.pin ? { ...f, pin: movePin(f.pin) } : f)));
     },
   };
 }

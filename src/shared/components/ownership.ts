@@ -17,22 +17,28 @@ export function embedDefinition(
   owned: readonly ComponentDefinition[],
   published: ComponentDefinition,
 ): Result<{ definitions: ComponentDefinition[]; keptVersion: number | null }> {
+  const result = embedVersioned(owned, published);
+  return result.ok ? ok({ definitions: result.value.items, keptVersion: result.value.keptVersion }) : result;
+}
+
+/** The same rule for anything published in versions: definitions, symbols and footprints. */
+export function embedVersioned<T extends { id: string; version: number; name: string }>(
+  owned: readonly T[],
+  published: T,
+): Result<{ items: T[]; keptVersion: number | null }> {
   const existing = owned.find((d) => d.id === published.id);
-  if (!existing) return ok({ definitions: [...owned, structuredClone(published)], keptVersion: null });
+  if (!existing) return ok({ items: [...owned, structuredClone(published)], keptVersion: null });
   if (existing.version === published.version && !sameData(existing, published)) {
     return err(`${published.name} version ${published.version} differs from the copy in this project. A changed part needs a new version number.`);
   }
   return ok({
-    definitions: [...owned],
+    items: [...owned],
     keptVersion: existing.version === published.version ? null : existing.version,
   });
 }
 
 /** Copies whose content changed while the version number did not. Transactions refuse these. */
-export function findSilentChanges(
-  before: readonly ComponentDefinition[],
-  after: readonly ComponentDefinition[],
-): ComponentDefinition[] {
+export function findSilentChanges<T extends { id: string; version: number }>(before: readonly T[], after: readonly T[]): T[] {
   if (before === after) return [];
   const old = new Map(before.map((d) => [d.id, d]));
   return after.filter((d) => {

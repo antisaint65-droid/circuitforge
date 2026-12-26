@@ -6,8 +6,8 @@ export const manifest: StudioManifest = {
   shortName: 'Test Bench',
   tagline: 'Simulate the circuit and measure it with virtual instruments.',
   status: 'planned',
-  reads: ['definitions', 'components', 'connectivity', 'simulation'],
-  writes: ['simulation'],
+  reads: ['definitions', 'components', 'connectivity', 'simulation', 'faults'],
+  writes: ['simulation', 'faults'],
   needsProject: true,
   planned: [
     'DC, AC and transient analysis',

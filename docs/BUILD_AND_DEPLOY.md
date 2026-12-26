@@ -14,7 +14,7 @@ GitHub Pages on a free account needs a public repository.
 
 ## What CI does
 
-`npm ci` → type-check → unit tests → architecture tests → build → verify the output → browser tests → deploy (from `main` only). Any failure stops the rest. Nothing uses `continue-on-error`.
+`npm ci` → type-check → unit tests → architecture tests → build → verify the output → browser tests → deploy (from `main` only). Any failure stops the rest. Nothing uses `continue-on-error`, and a browser test that passes only on a retry fails the run.
 
 `scripts/verify-dist.mjs` fails the build if a file is missing, an address is not relative, the offline list is incomplete or the checks worker was not built.
 

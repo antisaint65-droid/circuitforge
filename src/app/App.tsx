@@ -41,6 +41,7 @@ export function App() {
       <StorageWarning />
       <SaveProblem />
       <EditProblem />
+      <RecoveredWork />
       <main ref={main} className="min-h-0 flex-1 overflow-y-auto">
         <Screen route={route} />
       </main>
@@ -144,6 +145,38 @@ function EditProblem() {
       <Button onClick={dismiss}>Close</Button>
     </div>
   );
+}
+
+/** Shown only when unsaved work was found and could not safely be put back by itself. */
+function RecoveredWork() {
+  const found = useProjects((s) => s.recoverable);
+  const recover = useProjects((s) => s.recoverAsCopy);
+  const discard = useProjects((s) => s.discardRecovered);
+  const [problem, setProblem] = useState<string | null>(null);
+  return found.map((work) => (
+    <div key={work.key} role="alert" className="space-y-2 border-b border-line bg-panel px-4 py-3">
+      <p>
+        Unsaved work on {work.projectName} was found, from {new Date(work.savedAt).toLocaleString()}. The saved project has
+        changed since, so nothing was replaced.
+      </p>
+      {(problem ?? work.problem) && <p className="text-danger">{problem ?? work.problem}</p>}
+      <div className="flex flex-wrap gap-2">
+        {!work.problem && (
+          <Button
+            look="primary"
+            onClick={async () => {
+              const copy = await recover(work.key).catch(() => null);
+              if (copy?.ok) navigate({ page: 'project', projectId: copy.value.id });
+              else setProblem(copy ? copy.error : 'It could not be saved. Free some space, then try again.');
+            }}
+          >
+            Open it as a copy
+          </Button>
+        )}
+        <Button onClick={() => discard(work.key)}>Discard it</Button>
+      </div>
+    </div>
+  ));
 }
 
 function SaveStatus() {

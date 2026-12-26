@@ -1,6 +1,6 @@
-import { STORES, type StorageDriver, type StorageTransaction } from './driver';
+import { StorageBusyError, STORES, type StorageDriver, type StorageTransaction } from './driver';
 
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 const settle = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
@@ -16,9 +16,21 @@ function openDatabase(name: string): Promise<IDBDatabase> {
         if (!request.result.objectStoreNames.contains(store)) request.result.createObjectStore(store);
       }
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error('Close other CircuitForge tabs, then reload.'));
+    let abandoned = false;
+    request.onsuccess = () => {
+      if (abandoned) request.result.close();
+      else resolve(request.result);
+    };
+    request.onerror = () =>
+      reject(
+        request.error?.name === 'VersionError'
+          ? new StorageBusyError('CircuitForge was updated in another tab. Reload this page.')
+          : request.error,
+      );
+    request.onblocked = () => {
+      abandoned = true;
+      reject(new StorageBusyError('CircuitForge is being updated. Close its other tabs, then reload this page.'));
+    };
   });
 }
 
@@ -52,7 +64,8 @@ export async function createIndexedDbDriver(name = 'circuitforge'): Promise<Stor
       });
       const api: StorageTransaction = {
         get: (store, key) => settle(tx.objectStore(store).get(key)),
-        getAll: (store) => settle(tx.objectStore(store).getAll()),
+        getAll: (store, keyPrefix) =>
+          settle(tx.objectStore(store).getAll(keyPrefix ? IDBKeyRange.bound(keyPrefix, `${keyPrefix}\uffff`) : null)),
         put: async (store, key, value) => {
           await settle(tx.objectStore(store).put(value, key));
         },

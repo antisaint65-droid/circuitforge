@@ -1,3 +1,4 @@
+import { voltageRangeSchema } from '../core/electrical';
 import { bool, type Infer, list, num, object, oneOf, optional, positiveInt, record, str } from '../core/schema';
 
 /** Electrical pin types, matching KiCad's set so symbols can round-trip. */
@@ -26,6 +27,10 @@ export const pinSchema = object({
   type: pinTypeSchema,
   /** True when leaving the pin unconnected is a design mistake. */
   required: bool,
+  /** Set for supply and ground pins. Absent means it was not stated, never that it does not matter. */
+  role: optional(oneOf('power', 'ground')),
+  /** The voltage this pin tolerates, relative to ground, from its datasheet. */
+  voltageRange: optional(voltageRangeSchema),
 });
 export type Pin = Infer<typeof pinSchema>;
 

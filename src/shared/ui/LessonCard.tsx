@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { findLesson, type LearningPlace, presentLesson } from '../education/engine';
-import { useSettings } from '../services/context';
+import { useServices, useSettings } from '../services/context';
 import { Button } from './controls';
 import { Icon } from './Icon';
 
@@ -8,6 +8,7 @@ import { Icon } from './Icon';
 export function LessonCard({ place, lessonId }: { place: LearningPlace; lessonId: string }) {
   const settings = useSettings((s) => s.settings);
   const dismiss = useSettings((s) => s.dismissLesson);
+  const recordProgress = useServices().progress((s) => s.record);
   const [asked, setAsked] = useState(false);
   const bodyId = useId();
   const lesson = findLesson(lessonId);
@@ -18,7 +19,10 @@ export function LessonCard({ place, lessonId }: { place: LearningPlace; lessonId
     return (
       <button
         type="button"
-        onClick={() => setAsked(true)}
+        onClick={() => {
+          setAsked(true);
+          recordProgress(lessonId, 'opened');
+        }}
         className="inline-flex min-h-11 items-center gap-2 text-left text-base text-learn hover:text-ink"
       >
         <Icon name="learn" className="size-5" />
@@ -41,6 +45,7 @@ export function LessonCard({ place, lessonId }: { place: LearningPlace; lessonId
         className="-mt-2 -mr-2 self-start px-2"
         onClick={() => {
           setAsked(false);
+          recordProgress(lessonId, 'finished');
           if (presentation === 'open') dismiss(lessonId);
         }}
       >

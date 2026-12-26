@@ -4,7 +4,7 @@ import type { Result } from '../core/result';
 export interface FirmwareToolchain {
   readonly id: string;
   readonly platforms: readonly string[];
-  build(request: FirmwareBuildRequest, signal: AbortSignal): Promise<Result<FirmwareImage, BuildDiagnostic[]>>;
+  build(request: FirmwareBuildRequest, signal: AbortSignal): Promise<Result<FirmwareBinary, BuildDiagnostic[]>>;
 }
 
 export interface FirmwareBuildRequest {
@@ -12,7 +12,8 @@ export interface FirmwareBuildRequest {
   files: { path: string; content: string }[];
 }
 
-export interface FirmwareImage {
+/** What a toolchain returns. Stored as a FirmwareImage record, which adds identity, origin and a checksum. */
+export interface FirmwareBinary {
   format: 'hex' | 'bin' | 'uf2' | 'elf';
   data: Uint8Array;
 }
@@ -32,7 +33,7 @@ export interface DeviceTransport {
 }
 
 export interface DeviceConnection {
-  flash(image: FirmwareImage, onProgress: (fraction: number) => void): Promise<Result<void>>;
+  flash(image: FirmwareBinary, onProgress: (fraction: number) => void): Promise<Result<void>>;
   readSerial(onData: (chunk: Uint8Array) => void): () => void;
   close(): Promise<void>;
 }

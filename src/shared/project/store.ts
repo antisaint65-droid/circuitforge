@@ -1,9 +1,13 @@
 import { create } from 'zustand';
-import { deepFreeze } from '../core/immutable';
+import { deepFreeze, sameData } from '../core/immutable';
 import { err, ok, type Result } from '../core/result';
+import { StorageBusyError } from '../persistence/driver';
 import { createHistory } from './history';
-import { InvalidProjectError, newProjectId, type ProjectDocument, type ProjectSummary } from './model';
+import { readProjectDocument } from './migrations';
+import { DESIGN_SLICES, InvalidProjectError, newProjectId, type ProjectDocument, type ProjectSummary } from './model';
+import { NO_JOURNAL, type RecoveryEntry, type RecoveryJournal } from './recovery';
 import type { Checkpoint, ProjectRepository } from './repository';
+import type { RevisionChange } from './revision';
 import {
   acceptChange,
   NO_PROJECT,
@@ -17,6 +21,21 @@ import {
 export type SaveState = 'saved' | 'saving' | 'conflict' | 'failed';
 export type ProjectEdit = (doc: ProjectDocument) => ProjectDocument;
 export type EditResult = Result<TransactionOutcome, TransactionFailure>;
+
+/** The latest change to the open project. Engineering events are derived from it. */
+export interface LastChange extends RevisionChange {
+  origin: 'edit' | 'undo' | 'redo';
+  editSequence: number;
+}
+
+/** Work found from a session that closed before it was saved, which could not be put back by itself. */
+export interface RecoverableWork {
+  key: string;
+  projectName: string;
+  savedAt: number;
+  /** Why it cannot be opened, or null if it can. */
+  problem: string | null;
+}
 
 export interface ProjectState {
   ready: boolean;
@@ -33,6 +52,10 @@ export interface ProjectState {
   startProblem: { projectId: string; message: string } | null;
   undoLabel: string | null;
   redoLabel: string | null;
+  lastChange: LastChange | null;
+  /** Goes up whenever the open project is swapped or replaced: opened, reloaded, restored or closed. */
+  loadSequence: number;
+  recoverable: RecoverableWork[];
   /** Loads the list and reopens the most recent project. */
   start(): Promise<void>;
   open(id: string): Promise<Result<ProjectDocument>>;
@@ -50,6 +73,11 @@ export interface ProjectState {
   undo(): boolean;
   redo(): boolean;
   dismissEditProblem(): void;
+  /** Call when the page may be about to close. Writes unsaved edits to storage that finishes at once. */
+  preserveUnsaved(): void;
+  /** Opens recovered work as a separate project. */
+  recoverAsCopy(key: string): Promise<Result<ProjectDocument>>;
+  discardRecovered(key: string): void;
   retrySave(): Promise<void>;
   /** Drops unsaved edits and takes the stored version. */
   reload(): Promise<Result<ProjectDocument>>;
@@ -64,27 +92,36 @@ const UNSAVED = 'This project has changes that could not be saved. Resolve that 
 const SUPERSEDED = 'Another project was opened instead.';
 
 function describeSaveError(error: unknown): string {
-  if (error instanceof InvalidProjectError) return error.message;
+  if (error instanceof InvalidProjectError || error instanceof StorageBusyError) return error.message;
   if (error instanceof Error && error.name === 'QuotaExceededError') return 'This device is out of storage space. Free some, then try again.';
   return 'This device did not accept the save. Try again in a moment.';
 }
 
-export function createProjectStore(repository: ProjectRepository) {
+const CONTENT = ['name', 'description', 'settings', ...DESIGN_SLICES] as const;
+const sameContent = (a: ProjectDocument, b: ProjectDocument) => CONTENT.every((key) => sameData(a[key], b[key]));
+
+export function createProjectStore(repository: ProjectRepository, journal: RecoveryJournal = NO_JOURNAL) {
   return create<ProjectState>()((set, get) => {
     let dirty = false;
     let saving: Promise<void> | null = null;
     let history = createHistory();
     let editSequence = 0;
     let openRequest = 0;
+    let unsavedChanges: RevisionChange[] = [];
+    const recovered = new Map<string, RecoveryEntry>();
 
     const refresh = async () => set({ summaries: await repository.list() });
 
     /** Swaps the open project. Runs in one step, so no edit can fall between the old and the new. */
     const show = (doc: ProjectDocument | null, checkpoints: Checkpoint[]) => {
       dirty = false;
+      unsavedChanges = [];
+      journal.clear();
       history = createHistory();
       editSequence++;
       set({
+        lastChange: null,
+        loadSequence: get().loadSequence + 1,
         current: doc && deepFreeze(doc),
         checkpoints,
         saveState: 'saved',
@@ -95,22 +132,41 @@ export function createProjectStore(repository: ProjectRepository) {
     };
     const showStored = async (doc: ProjectDocument) => show(doc, await repository.listCheckpoints(doc.id));
 
+    const preserve = () => {
+      const { current } = get();
+      if (!current || !(dirty || saving)) return;
+      journal.write({
+        projectId: current.id,
+        projectName: current.name,
+        baseRevision: current.revision,
+        savedAt: Date.now(),
+        document: current,
+      });
+    };
+
     // One save at a time. Edits made meanwhile are picked up by the next pass.
     const saveLoop = async () => {
       while (dirty) {
         const doc = get().current;
         if (!doc) return;
         dirty = false;
+        const changes = unsavedChanges;
+        unsavedChanges = [];
+        const keep = () => {
+          dirty = true;
+          unsavedChanges = [...changes, ...unsavedChanges];
+        };
         set({ saveState: 'saving' });
         try {
-          const saved = await repository.save(doc);
+          const saved = await repository.save(doc, changes);
           if (!saved.ok) {
-            dirty = true;
+            keep();
             set(
               saved.error === 'conflict'
                 ? { saveState: 'conflict', saveProblem: null }
                 : { saveState: 'failed', saveProblem: 'This project was deleted in another tab.' },
             );
+            preserve();
             return;
           }
           const latest = get().current;
@@ -119,11 +175,13 @@ export function createProjectStore(repository: ProjectRepository) {
             set({ current: Object.freeze({ ...latest, revision, updatedAt }) });
           }
         } catch (error) {
-          dirty = true;
+          keep();
           set({ saveState: 'failed', saveProblem: describeSaveError(error) });
+          preserve();
           return;
         }
       }
+      journal.clear();
       set({ saveState: 'saved', saveProblem: null });
       // The list is only a view. Failing to refresh it does not undo a good save.
       await refresh().catch(() => undefined);
@@ -145,19 +203,22 @@ export function createProjectStore(repository: ProjectRepository) {
       return true;
     };
 
-    const adopt = (project: ProjectDocument) => {
+    const adopt = (project: ProjectDocument, change: RevisionChange, origin: LastChange['origin']) => {
       editSequence++;
-      set({ current: project, editProblem: null, ...history.labels() });
+      // Before `set`, so a listener that saves or edits again sees consistent state.
       dirty = true;
+      unsavedChanges.push(change);
+      set({ current: project, editProblem: null, lastChange: { ...change, origin, editSequence }, ...history.labels() });
+      if (get().saveState === 'conflict' || get().saveState === 'failed') preserve();
       if (get().saveState !== 'conflict') void flush();
     };
-    const commit = (label: string, attempt: (doc: ProjectDocument) => EditResult): EditResult => {
+    const commit = (label: string, source: string, attempt: (doc: ProjectDocument) => EditResult): EditResult => {
       const { current } = get();
       if (!current) return err(NO_PROJECT);
       const result = attempt(current);
       if (result.ok && result.value.changed.length) {
         history.record(label, result.value.changed, current, result.value.project);
-        adopt(result.value.project);
+        adopt(result.value.project, { label, source, slices: result.value.changed }, 'edit');
       }
       return result;
     };
@@ -167,8 +228,43 @@ export function createProjectStore(repository: ProjectRepository) {
       if (!current || !target) return false;
       history.commit(direction);
       // These values were already accepted once. Revision and times stay current, so this saves as a new edit.
-      adopt(Object.freeze({ ...current, ...target.values }));
+      adopt(
+        Object.freeze({ ...current, ...target.values }),
+        { label: `${direction === 'undo' ? 'Undo' : 'Redo'}: ${target.label}`, source: 'app', slices: Object.keys(target.values) },
+        direction,
+      );
       return true;
+    };
+
+    /** Puts back work that was cut off by the page closing. Anything doubtful is offered, never applied. */
+    const recover = async () => {
+      const waiting: RecoverableWork[] = [];
+      for (const { key, entry } of await journal.readAbandoned()) {
+        const work = readProjectDocument(entry.document);
+        if (work.ok) {
+          const stored = await repository.load(entry.projectId);
+          if (stored.ok && sameContent(stored.value, work.value)) {
+            journal.remove(key);
+            continue;
+          }
+          if (stored.ok && stored.value.revision === entry.baseRevision) {
+            const change = { label: 'Recovered after closing', source: 'app', slices: [] };
+            const saved = await repository.save({ ...work.value, revision: entry.baseRevision }, [change]).catch(() => null);
+            if (saved?.ok) {
+              journal.remove(key);
+              continue;
+            }
+          }
+        }
+        recovered.set(key, entry);
+        waiting.push({ key, projectName: entry.projectName, savedAt: entry.savedAt, problem: work.ok ? null : work.error });
+      }
+      set({ recoverable: waiting });
+    };
+    const forget = (key: string) => {
+      journal.remove(key);
+      recovered.delete(key);
+      set({ recoverable: get().recoverable.filter((w) => w.key !== key) });
     };
 
     return {
@@ -182,8 +278,12 @@ export function createProjectStore(repository: ProjectRepository) {
       startProblem: null,
       undoLabel: null,
       redoLabel: null,
+      lastChange: null,
+      loadSequence: 0,
+      recoverable: [],
 
       async start() {
+        await recover();
         await refresh();
         const recent = get().summaries[0];
         if (recent) {
@@ -244,7 +344,7 @@ export function createProjectStore(repository: ProjectRepository) {
       readRaw: (id) => repository.readRaw(id),
 
       edit(change) {
-        const result = commit('Edit', (doc) => {
+        const result = commit('Edit', 'hub', (doc) => {
           let next: ProjectDocument;
           try {
             next = change(doc);
@@ -262,7 +362,7 @@ export function createProjectStore(repository: ProjectRepository) {
       },
 
       transact: (request) =>
-        commit(request.label, (doc) => {
+        commit(request.label, request.source ?? 'app', (doc) => {
           const { basedOn } = request;
           if (basedOn && (basedOn.projectId !== doc.id || basedOn.editSequence !== editSequence)) {
             return err({
@@ -283,6 +383,18 @@ export function createProjectStore(repository: ProjectRepository) {
       redo: () => step('redo'),
       dismissEditProblem: () => set({ editProblem: null }),
       retrySave: () => flush(),
+      preserveUnsaved: preserve,
+
+      async recoverAsCopy(key) {
+        const entry = recovered.get(key);
+        const work = readProjectDocument(entry?.document);
+        if (!work.ok) return work;
+        const stored = await repository.add({ ...work.value, id: newProjectId(), revision: 0, name: `${work.value.name} (recovered)` });
+        forget(key);
+        await refresh();
+        return ok(stored);
+      },
+      discardRecovered: forget,
 
       async reload() {
         const { current } = get();

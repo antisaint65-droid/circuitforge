@@ -13,8 +13,11 @@ export function createMemoryDriver(): StorageDriver {
         const draft = new Map(data);
         const result = await work({
           get: async (store, key) => structuredClone(draft.get(keyOf(store, key))),
-          getAll: async (store) =>
-            [...draft].filter(([key]) => key.startsWith(`${store}/`)).map(([, value]) => structuredClone(value)),
+          getAll: async (store, keyPrefix = '') =>
+            [...draft]
+              .filter(([key]) => key.startsWith(keyOf(store, keyPrefix)))
+              .sort(([a], [b]) => (a < b ? -1 : 1))
+              .map(([, value]) => structuredClone(value)),
           put: async (store, key, value) => {
             draft.set(keyOf(store, key), structuredClone(value));
           },

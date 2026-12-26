@@ -7,7 +7,9 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: 'tests/e2e',
   forbidOnly: Boolean(process.env.CI),
+  // The retry records a trace. A test that needs one still fails the run.
   retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: Boolean(process.env.CI),
   use: {
     baseURL: process.env.E2E_URL ?? 'http://localhost:4173/circuitforge/',
     trace: 'retain-on-failure',

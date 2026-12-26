@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { registerServiceWorker } from './app/platform';
 import { createServices } from './app/services';
+import { StorageBusyError } from './shared/persistence/driver';
 import { ServicesProvider } from './shared/services/context';
 import './index.css';
 
@@ -18,8 +19,14 @@ createServices().then(
       </StrictMode>,
     );
   },
-  () => {
-    root.render(<p style={{ padding: 24 }}>CircuitForge could not read its saved data. Reload the page to try again.</p>);
+  (error: unknown) => {
+    const message =
+      error instanceof StorageBusyError ? error.message : 'CircuitForge could not read its saved data. Reload the page to try again.';
+    root.render(
+      <p role="alert" style={{ padding: 24 }}>
+        {message}
+      </p>,
+    );
   },
 );
 

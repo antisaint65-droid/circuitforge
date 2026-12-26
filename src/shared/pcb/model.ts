@@ -14,6 +14,32 @@ export const designRulesSchema = object({
 });
 export type DesignRules = Infer<typeof designRulesSchema>;
 
+/** Where one part sits on the board. Its pads come from its footprint in shapes/. */
+export const placementSchema = object({
+  id: str,
+  componentId: str,
+  position: pointSchema,
+  rotation: rotationSchema,
+  side: oneOf('front', 'back'),
+  locked: bool,
+});
+export type Placement = Infer<typeof placementSchema>;
+
+/** A straight piece of copper that realises a net. It never defines one. */
+export const traceSchema = object({
+  id: str,
+  netId: str,
+  layerId: str,
+  width: positiveInt,
+  start: pointSchema,
+  end: pointSchema,
+});
+export type Trace = Infer<typeof traceSchema>;
+
+/** Joins every copper layer. Blind and buried vias are not modelled yet. */
+export const viaSchema = object({ id: str, netId: str, position: pointSchema, diameter: positiveInt, drill: positiveInt });
+export type Via = Infer<typeof viaSchema>;
+
 export const pcbSchema = object({
   /** Ordered from front to back. */
   layers: list(layerSchema),
@@ -21,20 +47,9 @@ export const pcbSchema = object({
   /** Closed polygon. Empty until the board shape is drawn. */
   outline: list(pointSchema),
   designRules: designRulesSchema,
-  footprints: list(
-    object({
-      id: str,
-      componentId: str,
-      position: pointSchema,
-      rotation: rotationSchema,
-      side: oneOf('front', 'back'),
-      locked: bool,
-    }),
-  ),
-  tracks: list(
-    object({ id: str, netId: str, layerId: str, width: positiveInt, start: pointSchema, end: pointSchema }),
-  ),
-  vias: list(object({ id: str, netId: str, position: pointSchema, diameter: positiveInt, drill: positiveInt })),
+  footprints: list(placementSchema),
+  tracks: list(traceSchema),
+  vias: list(viaSchema),
   zones: list(object({ id: str, netId: str, layerId: str, outline: list(pointSchema) })),
 });
 export type Pcb = Infer<typeof pcbSchema>;

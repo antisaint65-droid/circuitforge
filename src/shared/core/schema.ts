@@ -45,6 +45,10 @@ export const positiveInt = primitive<number>(
   (v) => Number.isSafeInteger(v) && (v as number) > 0,
 );
 
+/** Binary and numeric arrays, for records kept in IndexedDB. JSON cannot carry them, so projects must not use them. */
+export const bytes = primitive<Uint8Array>('binary data', (v) => v instanceof Uint8Array);
+export const floats = primitive<Float64Array>('a number array', (v) => v instanceof Float64Array);
+
 export function oneOf<const V extends readonly (string | number)[]>(...values: V): Schema<V[number]> {
   return primitive(`one of ${values.join(', ')}`, (v) => (values as readonly unknown[]).includes(v));
 }

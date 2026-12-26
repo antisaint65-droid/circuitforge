@@ -2,7 +2,7 @@
 
 A mobile-first electronics engineering platform: one Hub, six studios, one shared project.
 
-**Status: foundation, hardened.** The Hub, projects, settings, transactions and shared data layer work. All six studios are labelled placeholders. See [docs/STATUS.md](docs/STATUS.md).
+**Status: Phase 2, shared engineering core.** The Hub, projects, settings and the engineering core that studios build on work. All six studios are labelled placeholders. See [docs/STATUS.md](docs/STATUS.md).
 
 ## Run it
 
@@ -18,11 +18,11 @@ npx playwright install chromium
 npm run test:e2e   # browser tests against the build
 ```
 
-There is no `package-lock.json` yet, and CI will not run without one. See [docs/BUILD_AND_DEPLOY.md](docs/BUILD_AND_DEPLOY.md).
+After changing `package.json`, refresh the lockfile. See [docs/BUILD_AND_DEPLOY.md](docs/BUILD_AND_DEPLOY.md).
 
 ## No computer? Let GitHub build it
 
-GitHub can create the lockfile, run every check and publish the app. The steps are in [docs/BUILD_AND_DEPLOY.md](docs/BUILD_AND_DEPLOY.md).
+GitHub runs every check and publishes the app at <https://antisaint65-droid.github.io/circuitforge/>. The steps are in [docs/BUILD_AND_DEPLOY.md](docs/BUILD_AND_DEPLOY.md).
 
 ## Find your way around
 
@@ -33,4 +33,4 @@ GitHub can create the lockfile, run every check and publish the app. The steps a
 | `src/studios/*` | One self-contained module per studio, each with a README |
 | `src/shared` | Data models and services every studio uses |
 | `tests` | Architecture and browser tests; unit tests sit beside the code |
-| `docs` | [Architecture](docs/ARCHITECTURE.md), [data model](docs/DATA_MODEL.md), [electrical rules](docs/ELECTRICAL_RULES.md), [build and deploy](docs/BUILD_AND_DEPLOY.md), [dependencies](docs/DEPENDENCIES.md), [status and roadmap](docs/STATUS.md) |
+| `docs` | [Architecture](docs/ARCHITECTURE.md), [engineering API](docs/ENGINEERING_API.md), [data model](docs/DATA_MODEL.md), [electrical rules](docs/ELECTRICAL_RULES.md), [build and deploy](docs/BUILD_AND_DEPLOY.md), [dependencies](docs/DEPENDENCIES.md), [status and roadmap](docs/STATUS.md) |

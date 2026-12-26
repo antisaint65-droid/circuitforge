@@ -1,6 +1,6 @@
 # Dependencies
 
-No package was added, removed or upgraded in the hardening pass.
+No package has been added, removed or upgraded since Phase 1.
 
 ## Runtime
 

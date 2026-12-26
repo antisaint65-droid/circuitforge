@@ -33,6 +33,32 @@ erDiagram
 | `simulation` | Saved analysis setups and probes, not results | Test Bench |
 | `firmware` | Targets, source files, pin map | Firmware |
 | `mechanical` | Enclosure, mounting holes | Mechanical |
+| `shapes` | Symbols and footprints, with their pads | Schematic, Library |
+| `designRules` | Extra limits for a net, class, layer or the board | 3D Studio |
+| `faults` | Faults to imagine in a simulation | Test Bench |
+| `manufacturing` | Manufacturing jobs | 3D Studio |
+
+## Names and where they are
+
+`shared/engineering/models.ts` exports every model by its public name, and `MODEL_SCHEMAS` holds the matching runtime checks.
+
+| Model | Stored in | Identity, times and version |
+|---|---|---|
+| Project | Its own document | id, times, `formatVersion`, `revision` |
+| Schematic, PCB | Inside the project | The project's |
+| Component, Pin, Net, BoardLayer, Trace, Via, Pad | Inside the project | id. Times come from the revision log. |
+| Symbol, Footprint, component definitions | Inside the project | id and `version` |
+| DesignRule, Fault, ManufacturingJob | Inside the project | id and times |
+| ProjectRevision | `revisions` store | id, time, `schemaVersion` |
+| SimulationResult, FirmwareImage | `records` store | id, times, `schemaVersion`, source revision |
+| GuardrailDiagnostic | Computed when asked | Stable id, time, `schemaVersion` |
+| EducationalProgress | `settings` store | Times, `schemaVersion` |
+
+Small drawing objects such as traces carry no times of their own. A board has thousands, every edit would rewrite them, and the revision log already says what changed when.
+
+`Component` is a placed part and `ComponentDefinition` is the part it uses. Position belongs to `Placement` (board) and to schematic symbols, never to the component or its nets.
+
+Simulation results and firmware images are **not** in backup files. They can be made again from the revision they name.
 
 ## Rules worth knowing
 
@@ -57,22 +83,27 @@ Each entry in `specifications` states its `basis`: `manufacturer`, `user` or `es
 
 ## Changing the format
 
-The current format is 2.
+The current format is 3.
 
 | Version | Change |
 |---|---|
 | 1 | Phase 1 |
 | 2 | Net kind, voltage limits, domains, differential pairs; definition versions and specifications. Old nets become `unspecified`; nothing is guessed. |
+| 3 | Shapes, extra design rules, faults, manufacturing jobs. All start empty. |
 
 Raise `PROJECT_FORMAT_VERSION`, then add a step to `project/migrations.ts` that turns the old version into the new one, with a test. A new optional field needs the bump too, because older apps refuse fields they do not know.
 
 ## Storage
 
-IndexedDB database `circuitforge`, version 1:
+IndexedDB database `circuitforge`, version 2:
 
 | Store | Key | Value |
 |---|---|---|
 | `projects` | project id | Whole document |
 | `summaries` | project id | What lists show |
 | `checkpoints` | checkpoint id | Label, time and a full document |
-| `settings` | `app` | App settings |
+| `settings` | `app`, `education-progress` | App settings; lessons read on this device |
+| `revisions` | project id / revision | What each save changed |
+| `records` | project id / kind / id | Simulation results, firmware images |
+
+localStorage briefly holds unsaved work and settings; see ARCHITECTURE.md.

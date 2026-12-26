@@ -56,12 +56,16 @@ export const BUILTIN_COMPONENTS: readonly ComponentDefinition[] = deepFreeze([
   },
   {
     id: 'cf-power-input-2',
-    version: 1,
+    // 2: pins state which is power and which is ground.
+    version: 2,
     name: 'Power input, 2-pin',
     description: 'Two-pin header that brings supply power onto the board',
     category: 'connector',
     referencePrefix: 'J',
-    pins: [pin('1', 'V+', 'power_out'), pin('2', 'GND', 'power_out')],
+    pins: [
+      { ...pin('1', 'V+', 'power_out'), role: 'power' },
+      { ...pin('2', 'GND', 'power_out'), role: 'ground' },
+    ],
     source: 'builtin',
     specifications: [],
     footprintRef: 'Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical',

@@ -17,7 +17,7 @@ export type RuleDomain = 'integrity' | 'erc' | 'drc' | 'safety';
 export type Assessment = 'definite' | 'heuristic';
 
 export interface Subject {
-  kind: 'component' | 'net' | 'net_class' | 'definition' | 'track' | 'differential_pair' | 'item';
+  kind: 'component' | 'net' | 'net_class' | 'definition' | 'track' | 'via' | 'pad' | 'differential_pair' | 'item';
   id: string;
   /** Name shown to people, such as R1 or +5V. */
   label: string;

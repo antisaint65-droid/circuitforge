@@ -4,6 +4,10 @@ import type { StudioId } from '../studio/ids';
 import { type AppSettings, DEFAULT_SETTINGS, type EducationMode, readSettings } from './model';
 
 const KEY = 'app';
+const PENDING_KEY = 'circuitforge:settings';
+
+/** Finishes at once, so a change is kept even if the page closes before the database has it. */
+type PendingStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export interface SettingsState {
   settings: AppSettings;
@@ -17,13 +21,26 @@ export interface SettingsState {
   resetLessons(): void;
 }
 
-export function createSettingsStore(driver: StorageDriver) {
+export function createSettingsStore(driver: StorageDriver, pending?: PendingStorage) {
   return create<SettingsState>()((set, get) => {
+    let writes = 0;
+    const quietly = <T>(action: () => T): T | null => {
+      try {
+        return action();
+      } catch {
+        return null;
+      }
+    };
     const update = (settings: AppSettings) => {
       set({ settings });
+      const write = ++writes;
+      quietly(() => pending?.setItem(PENDING_KEY, JSON.stringify(settings)));
       driver
         .transaction(['settings'], 'write', (tx) => tx.put('settings', KEY, settings))
-        .then(() => set({ saveFailed: false }))
+        .then(() => {
+          if (write === writes) quietly(() => pending?.removeItem(PENDING_KEY));
+          set({ saveFailed: false });
+        })
         .catch(() => set({ saveFailed: true }));
     };
     const updateEducation = (change: Partial<AppSettings['education']>) => {
@@ -35,7 +52,9 @@ export function createSettingsStore(driver: StorageDriver) {
       saveFailed: false,
       async start() {
         const stored = await driver.transaction(['settings'], 'read', (tx) => tx.get('settings', KEY));
-        set({ settings: readSettings(stored) });
+        const cutOff = quietly(() => JSON.parse(pending?.getItem(PENDING_KEY) ?? 'null'));
+        if (cutOff) update(readSettings(cutOff));
+        else set({ settings: readSettings(stored) });
       },
       setUnits: (units) => update({ ...get().settings, units }),
       setEducationMode: (mode) => updateEducation({ mode }),

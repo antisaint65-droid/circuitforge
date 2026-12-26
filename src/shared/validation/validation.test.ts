@@ -14,6 +14,7 @@ const change = (edit: (doc: ProjectDocument) => void) => {
   edit(doc);
   return doc;
 };
+const track = (id: string, netId: string, y: number) => ({ id, netId, layerId: 'f-cu', width: 250_000, start: { x: 0, y }, end: { x: 5_000_000, y } });
 const net = (doc: ProjectDocument, id: string) => doc.connectivity.nets.find((n) => n.id === id)!;
 
 describe('rules', () => {
@@ -48,6 +49,20 @@ describe('rules', () => {
       change((d) => d.definitions[1]!.specifications.push({ name: 'Forward voltage', value: 2, unit: 'V', basis: 'manufacturer', source: ' ' })),
     ],
     ['voltage-not-stated', change((d) => void delete net(d, 'n-5v').nominalVoltage)],
+    ['power-ground-short', change((d) => void (net(d, 'n-gnd').kind = 'power'))],
+    ['shorted-part', change((d) => net(d, 'n-5v').pins.push(net(d, 'n-led').pins.shift()!))],
+    ['pin-voltage-exceeded', change((d) => void (d.definitions[0]!.pins[0]!.voltageRange = { min: 0, max: 3.6 }))],
+    ['via-drill-too-small', change((d) => d.pcb.vias.push({ id: 'v', netId: 'n-5v', position: { x: 0, y: 0 }, diameter: 400_000, drill: 100_000 }))],
+    ['copper-short', change((d) => d.pcb.tracks.push(track('a', 'n-5v', 0), track('b', 'n-gnd', 100_000)))],
+    ['copper-clearance', change((d) => d.pcb.tracks.push(track('a', 'n-5v', 0), track('b', 'n-gnd', 400_000)))],
+    [
+      'copper-not-checked',
+      change((d) => d.pcb.footprints.push({ id: 'f', componentId: 'r1', position: { x: 0, y: 0 }, rotation: 0, side: 'front', locked: false })),
+    ],
+    [
+      'pin-without-pad',
+      change((d) => d.shapes.footprints.push({ id: d.definitions[1]!.footprintRef!, version: 1, name: 'No pads', source: 'user', pads: [] })),
+    ],
     ['hazardous-voltage', change((d) => void (net(d, 'n-5v').nominalVoltage = -170))],
   ];
   for (const [ruleId, doc] of cases) {

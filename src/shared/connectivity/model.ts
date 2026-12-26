@@ -1,3 +1,4 @@
+import { voltageRangeSchema } from '../core/electrical';
 import { bool, type Infer, list, num, object, oneOf, optional, positiveInt, str } from '../core/schema';
 
 /** A pin on a placed component: the one address every studio uses for a connection point. */
@@ -30,9 +31,7 @@ export type ElectricalDomain = Infer<typeof electricalDomainSchema>;
 export const differentialPairSchema = object({ id: str, name: str, positiveNetId: str, negativeNetId: str });
 export type DifferentialPair = Infer<typeof differentialPairSchema>;
 
-/** Volts relative to ground. */
-export const voltageRangeSchema = object({ min: num, max: num });
-export type VoltageRange = Infer<typeof voltageRangeSchema>;
+export type { VoltageRange } from '../core/electrical';
 
 /**
  * An electrical node. `pins` is the source of truth for what is connected.

@@ -14,6 +14,7 @@ flowchart TB
   end
   subgraph shared["shared/"]
     direction TB
+    engineering["engineering/ · typed commands, queries, events, models"]
     contract["studio/ · manifest and gateway"]
     project["project/ · document, transactions, undo, store, repository"]
     domain["components · connectivity · schematic · pcb<br/>simulation · firmware · mechanical"]
@@ -26,7 +27,9 @@ flowchart TB
   app --> hub
   app --> studios
   hub --> shared
+  studios --> engineering
   studios --> contract
+  engineering --> project
   contract --> project
   project --> domain
   project --> storage --> idb
@@ -48,11 +51,13 @@ src/
       state.ts             the studio's own view state
       README.md            interface and build notes
   shared/
+    engineering/           the API studios use: commands, queries, events, model names
     core/                  ids, units, geometry, Result, runtime schema
     components/            part definitions, placed parts, ownership rules
     connectivity/          nets, net classes, merge rules, net operations, netlist
-    schematic/ pcb/ simulation/ firmware/ mechanical/
-    project/               document, migrations, transactions, undo, shared commands,
+    schematic/ pcb/ simulation/ firmware/ mechanical/ shapes/ manufacturing/
+    records/               simulation results and firmware images, stored beside projects
+    project/               document, migrations, transactions, undo, recovery, revision log, shared commands,
                            templates, repository, store, backup files
     persistence/           storage port; IndexedDB and in-memory drivers
     validation/            rules, engine, worker, service
@@ -101,6 +106,22 @@ Every studio reads the same `ProjectDocument`. Each slice (`connectivity`, `pcb`
 
 A field this version does not know is refused, not dropped. The first save after a format upgrade keeps the original document as a checkpoint.
 
+### The engineering API
+
+Studios ask, change and listen through `shared/engineering/api.ts`. Commands are plain typed data, compiled into the transactions below. [ENGINEERING_API.md](ENGINEERING_API.md) is the guide. `gateway` remains for data that has no command yet.
+
+### Closing at the wrong moment
+
+IndexedDB cannot finish a write while a page is closing. When the page is hidden or closed with unsaved work, the project is copied to localStorage, which writes at once. The same happens when a save fails or conflicts.
+
+At the next start:
+
+- If the stored project is the one the work was based on, the work is put back and logged as "Recovered after closing".
+- If the stored project has moved on, nothing is replaced. The person can open the work as a copy or discard it.
+- Work belonging to a tab that is still open is left alone.
+
+Limits: localStorage holds about 5 MB, so a larger project cannot be kept this way. If the browser or phone stops without warning, edits from the last few milliseconds can be lost.
+
 ### Transactions
 
 `store.transact({ label, run, writes?, basedOn? })` applies one logical change across any number of slices. Studios reach it through `gateway.transact`, which limits them to their declared slices.
@@ -115,6 +136,7 @@ Points to know:
 - Only *new* structural faults block a change, so a damaged project can be repaired step by step.
 - `run` is synchronous. For slow work, take `store.stamp()` first and pass it as `basedOn`; the change is refused with `conflict` if the project has moved on.
 - Changes that must reach beyond a studio's slices are shared commands in `project/commands.ts`. `mergeProjectNets` moves wires, tracks and probes along with the net. A studio may run a command if it may write the command's `authority` slice.
+- Each save adds a `ProjectRevision` saying what changed and which studio asked. The last 200 are kept. This is a log, not a backup.
 - Undo and redo work and are tested, but no screen offers them yet. History holds 100 steps and lasts until the project is closed, reloaded or restored.
 - An edit checks the whole project, so commit when a drag ends, not on every movement.
 

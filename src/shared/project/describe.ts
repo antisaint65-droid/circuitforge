@@ -33,4 +33,11 @@ export const SLICES: Record<DesignSlice, { label: string; describe: (doc: Projec
     label: 'Mechanical',
     describe: (d) => `${d.mechanical.enclosure ? '1 enclosure' : 'No enclosure'}, ${plural(d.mechanical.mountingHoles.length, 'mounting hole')}`,
   },
+  shapes: {
+    label: 'Symbols and footprints',
+    describe: (d) => `${plural(d.shapes.symbols.length, 'symbol')}, ${plural(d.shapes.footprints.length, 'footprint')}`,
+  },
+  designRules: { label: 'Extra design rules', describe: (d) => plural(d.designRules.length, 'rule') },
+  faults: { label: 'Test faults', describe: (d) => plural(d.faults.length, 'fault') },
+  manufacturing: { label: 'Manufacturing', describe: (d) => plural(d.manufacturing.jobs.length, 'job') },
 };

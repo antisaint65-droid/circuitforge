@@ -1,6 +1,9 @@
 import type { ComponentDefinition, ComponentInstance, Pin } from '../components/model';
-import type { Net } from '../connectivity/model';
+import type { Net, PinRef } from '../connectivity/model';
+import { findUnconnectedPins } from '../connectivity/connection';
 import { formatLength } from '../core/units';
+import { type CopperConflict, findCopperConflicts } from '../pcb/copper';
+import { minimumFor } from '../pcb/designRules';
 import type { ProjectDocument } from '../project/model';
 import type { Rule, Subject } from './model';
 
@@ -32,17 +35,18 @@ function indexOf(doc: ProjectDocument): Index {
   return index;
 }
 
-function resolvePins({ components, definitions }: Index, net: Net): { reference: string; pin: Pin }[] {
-  return net.pins.flatMap((ref) => {
-    const component = components.get(ref.componentId);
-    const pin = component && definitions.get(component.definitionId)?.pins.find((p) => p.id === ref.pinId);
-    return component && pin ? [{ reference: component.reference, pin }] : [];
-  });
+function resolvePin({ components, definitions }: Index, ref: PinRef): { reference: string; pin: Pin } | null {
+  const component = components.get(ref.componentId);
+  const pin = component && definitions.get(component.definitionId)?.pins.find((p) => p.id === ref.pinId);
+  return component && pin ? { reference: component.reference, pin } : null;
 }
+const resolvePins = (index: Index, net: Net) => net.pins.flatMap((ref) => resolvePin(index, ref) ?? []);
 const pinLabel = (p: { reference: string; pin: Pin }) => `${p.reference} pin ${p.pin.number}`;
 const ofNet = (net: Net): Subject => ({ kind: 'net', id: net.id, label: net.name });
 const ofPart = (c: ComponentInstance): Subject => ({ kind: 'component', id: c.id, label: c.reference });
 const ofItem = (id: string, label: string): Subject => ({ kind: 'item', id, label });
+
+const ofConflict = ({ a, b }: CopperConflict): Subject[] => [a, b].map(({ kind, id, label }) => ({ kind, id, label }));
 
 const duplicates = (ids: string[]): string[] => [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
 
@@ -85,6 +89,11 @@ export const CORE_RULES: readonly Rule[] = [
         zone: pcb.zones,
         simulation: doc.simulation.setups,
         'firmware target': doc.firmware.targets,
+        symbol: doc.shapes.symbols,
+        'footprint shape': doc.shapes.footprints,
+        'design rule': doc.designRules,
+        fault: doc.faults,
+        'manufacturing job': doc.manufacturing.jobs,
       };
       return Object.entries(groups).flatMap(([what, items]) =>
         items.length < 2 || new Set(items.map((item) => item.id)).size === items.length
@@ -195,6 +204,15 @@ export const CORE_RULES: readonly Rule[] = [
         need(targets.has(map.targetId), 'pin mapping', map.signal, 'target');
         need(components.has(map.pin.componentId), 'pin mapping', map.signal, 'part');
       }
+      const scopes = { net: nets, net_class: classes, layer: layers };
+      for (const rule of doc.designRules) {
+        need(rule.scope === 'board' || (rule.targetId !== undefined && scopes[rule.scope].has(rule.targetId)), 'design rule', rule.id, rule.scope.replace('_', ' '));
+      }
+      for (const fault of doc.faults) {
+        need(fault.netIds.every((id) => nets.has(id)), 'test fault', fault.id, 'net');
+        need(fault.componentId === undefined || components.has(fault.componentId), 'test fault', fault.id, 'part');
+        need(fault.pin === undefined || resolvePin(indexOf(doc), fault.pin) !== null, 'test fault', fault.id, 'pin');
+      }
       return broken;
     },
   },
@@ -238,20 +256,70 @@ export const CORE_RULES: readonly Rule[] = [
     assessment: 'definite',
     explanation: 'Flags pins marked as required that connect to nothing.',
     check: (doc) => {
+      const { components } = indexOf(doc);
+      return findUnconnectedPins(doc)
+        .filter((pin) => pin.required)
+        .map((pin) => ({ message: `${pin.label} is not connected.`, subjects: [ofPart(components.get(pin.componentId)!)] }));
+    },
+  },
+  {
+    id: 'power-ground-short',
+    domain: 'erc',
+    severity: 'error',
+    assessment: 'definite',
+    explanation: 'Looks for power and ground on one net, using the roles stated on pins and nets. It cannot see roles nobody stated.',
+    check: (doc) => {
+      const index = indexOf(doc);
+      return doc.connectivity.nets.flatMap((net) => {
+        const pins = resolvePins(index, net);
+        const power = pins.find((p) => p.pin.role === 'power');
+        const ground = pins.find((p) => p.pin.role === 'ground');
+        const sides = [
+          power ? pinLabel(power) : net.kind === 'power' ? `${net.name} (a power net)` : null,
+          ground ? pinLabel(ground) : net.kind === 'ground' ? `${net.name} (a ground net)` : null,
+        ];
+        return sides[0] && sides[1]
+          ? [{ message: `Short circuit on ${net.name}: it joins ${sides[0]} and ${sides[1]}.`, subjects: [ofNet(net)] }]
+          : [];
+      });
+    },
+  },
+  {
+    id: 'shorted-part',
+    domain: 'erc',
+    severity: 'warning',
+    assessment: 'definite',
+    explanation: 'Every pin of this part is on one net, so it does nothing. That is sometimes intended.',
+    check: (doc) => {
+      const netOf = new Map(doc.connectivity.nets.flatMap((n) => n.pins.map((p) => [`${p.componentId}/${p.pinId}`, n] as const)));
       const { definitions } = indexOf(doc);
-      // A net with a single pin does not connect it to anything.
-      const connected = new Set(
-        doc.connectivity.nets
-          .filter((net) => net.pins.length > 1)
-          .flatMap((net) => net.pins.map((p) => `${p.componentId}/${p.pinId}`)),
-      );
-      return doc.components
-        .filter((c) => !c.doNotPopulate)
-        .flatMap((c) =>
-          (definitions.get(c.definitionId)?.pins ?? [])
-            .filter((pin) => pin.required && pin.type !== 'no_connect' && !connected.has(`${c.id}/${pin.id}`))
-            .map((pin) => ({ message: `${c.reference} pin ${pin.number} (${pin.name}) is not connected.`, subjects: [ofPart(c)] })),
-        );
+      return doc.components.flatMap((c) => {
+        const pins = definitions.get(c.definitionId)?.pins ?? [];
+        const net = pins[0] && netOf.get(`${c.id}/${pins[0].id}`);
+        return net && pins.length > 1 && pins.every((p) => netOf.get(`${c.id}/${p.id}`) === net)
+          ? [{ message: `${c.reference} is shorted: all of its pins are on ${net.name}.`, subjects: [ofPart(c), ofNet(net)] }]
+          : [];
+      });
+    },
+  },
+  {
+    id: 'pin-voltage-exceeded',
+    domain: 'erc',
+    severity: 'error',
+    assessment: 'definite',
+    explanation: "Compares a net's stated voltage with the range stated for each pin. It does not calculate real voltages.",
+    check: (doc) => {
+      const index = indexOf(doc);
+      return doc.connectivity.nets.flatMap((net) => {
+        const volts = net.nominalVoltage;
+        if (volts === undefined) return [];
+        return resolvePins(index, net)
+          .filter(({ pin }) => pin.voltageRange && (volts < pin.voltageRange.min || volts > pin.voltageRange.max))
+          .map((p) => ({
+            message: `${net.name} is ${volts} V, but ${pinLabel(p)} allows ${p.pin.voltageRange!.min} V to ${p.pin.voltageRange!.max} V.`,
+            subjects: [ofNet(net)],
+          }));
+      });
     },
   },
   {
@@ -275,18 +343,110 @@ export const CORE_RULES: readonly Rule[] = [
     domain: 'drc',
     severity: 'error',
     assessment: 'definite',
-    explanation: 'Compares each track with the project and net-class minimum. It does not calculate current or heating.',
+    explanation: 'Compares each track with the strictest limit that applies to it. It does not calculate current or heating.',
     check: (doc) => {
       const { nets } = indexOf(doc);
       return doc.pcb.tracks.flatMap((track) => {
         const net = nets.get(track.netId);
         const netClass = doc.connectivity.netClasses.find((c) => c.id === net?.netClassId);
-        const minimum = Math.max(doc.pcb.designRules.minTrackWidth, netClass?.trackWidth ?? 0);
+        const target = { netId: track.netId, netClass, layerIds: [track.layerId] };
+        const minimum = minimumFor('track_width', target, doc.pcb.designRules, doc.designRules);
         return track.width < minimum
           ? [
               {
                 message: `A ${net?.name ?? 'track'} track is ${formatLength(track.width, 'mm')} wide; the minimum is ${formatLength(minimum, 'mm')}.`,
                 subjects: [{ kind: 'track' as const, id: track.id, label: net?.name ?? 'track' }],
+              },
+            ]
+          : [];
+      });
+    },
+  },
+  {
+    id: 'via-drill-too-small',
+    domain: 'drc',
+    severity: 'error',
+    assessment: 'definite',
+    explanation: 'Compares each via hole with the strictest limit that applies to it.',
+    check: (doc) => {
+      const { nets } = indexOf(doc);
+      const layerIds = doc.pcb.layers.filter((l) => l.kind === 'copper').map((l) => l.id);
+      return doc.pcb.vias.flatMap((via) => {
+        const net = nets.get(via.netId);
+        const netClass = doc.connectivity.netClasses.find((c) => c.id === net?.netClassId);
+        const minimum = minimumFor('via_drill', { netId: via.netId, netClass, layerIds }, doc.pcb.designRules, doc.designRules);
+        return via.drill < minimum
+          ? [
+              {
+                message: `A ${net?.name ?? 'via'} via has a ${formatLength(via.drill, 'mm')} hole; the minimum is ${formatLength(minimum, 'mm')}.`,
+                subjects: [{ kind: 'via' as const, id: via.id, label: net?.name ?? 'via' }],
+              },
+            ]
+          : [];
+      });
+    },
+  },
+  {
+    id: 'copper-short',
+    domain: 'drc',
+    severity: 'error',
+    assessment: 'definite',
+    explanation: 'Copper of two different nets touches. Covers tracks, vias and pads that have a footprint, but not zones.',
+    check: (doc) =>
+      findCopperConflicts(doc)
+        .filter((c) => c.gap <= 1)
+        .map((c) => ({ message: `Short circuit: ${c.a.label} touches ${c.b.label}.`, subjects: ofConflict(c) })),
+  },
+  {
+    id: 'copper-clearance',
+    domain: 'drc',
+    severity: 'error',
+    assessment: 'definite',
+    explanation: 'Measures the gap between tracks, vias and pads of different nets. It does not cover zones or the board edge, and does not judge whether the limit suits the voltage.',
+    check: (doc) =>
+      findCopperConflicts(doc)
+        .filter((c) => c.gap > 1)
+        .map((c) => ({
+          message: `${c.a.label.replace(/^a /, 'A ')} is ${formatLength(c.gap, 'mm')} from ${c.b.label}; the minimum is ${formatLength(c.required, 'mm')}.`,
+          subjects: ofConflict(c),
+        })),
+  },
+  {
+    id: 'copper-not-checked',
+    domain: 'drc',
+    severity: 'info',
+    assessment: 'definite',
+    explanation: 'Lists copper that the short and clearance checks could not see.',
+    check: (doc) => {
+      const { components, definitions } = indexOf(doc);
+      const shapes = new Set(doc.shapes.footprints.map((f) => f.id));
+      const missing = doc.pcb.footprints.flatMap((placed) => {
+        const part = components.get(placed.componentId);
+        const ref = part && definitions.get(part.definitionId)?.footprintRef;
+        return part && (ref === undefined || !shapes.has(ref)) ? [part] : [];
+      });
+      return [
+        ...missing.map((part) => ({ message: `${part.reference} has no footprint shape, so its pads were not checked.`, subjects: [ofPart(part)] })),
+        ...doc.pcb.zones.map((zone) => ({ message: 'A copper zone was not checked for shorts or clearance.', subjects: [ofItem(zone.id, 'zone')] })),
+      ];
+    },
+  },
+  {
+    id: 'pin-without-pad',
+    domain: 'integrity',
+    severity: 'warning',
+    assessment: 'definite',
+    explanation: "Matches pin numbers with pad numbers. It cannot tell whether the footprint is the right one for the part.",
+    check: (doc) => {
+      const shapes = new Map(doc.shapes.footprints.map((f) => [f.id, new Set(f.pads.map((p) => p.number))]));
+      return doc.definitions.flatMap((d) => {
+        const pads = d.footprintRef === undefined ? undefined : shapes.get(d.footprintRef);
+        const lost = pads ? d.pins.filter((pin) => !pads.has(pin.number)) : [];
+        return lost.length
+          ? [
+              {
+                message: `The footprint for ${d.name} has no pad for pin ${lost.map((p) => p.number).join(', ')}.`,
+                subjects: [{ kind: 'definition' as const, id: d.id, label: d.name }],
               },
             ]
           : [];

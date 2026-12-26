@@ -2,14 +2,20 @@
  * The storage port. Everything above it is unaware of IndexedDB, so a native
  * SQLite or cloud driver can be added without touching repositories.
  */
-export const STORES = ['projects', 'summaries', 'checkpoints', 'settings'] as const;
+export const STORES = ['projects', 'summaries', 'checkpoints', 'settings', 'revisions', 'records'] as const;
 export type StoreName = (typeof STORES)[number];
 
 export interface StorageTransaction {
   get(store: StoreName, key: string): Promise<unknown>;
-  getAll(store: StoreName): Promise<unknown[]>;
+  /** All values, or those whose key starts with `keyPrefix`, in key order. */
+  getAll(store: StoreName, keyPrefix?: string): Promise<unknown[]>;
   put(store: StoreName, key: string, value: unknown): Promise<void>;
   delete(store: StoreName, key: string): Promise<void>;
+}
+
+/** Another tab holds an incompatible version open. The data is fine; the page must be reloaded. */
+export class StorageBusyError extends Error {
+  override name = 'StorageBusyError';
 }
 
 export interface StorageDriver {

@@ -1,7 +1,7 @@
 import { newId } from '../core/id';
 import { err, ok, type Result } from '../core/result';
-import type { StorageDriver, StorageTransaction } from '../persistence/driver';
 import { checkStrict } from '../core/schema';
+import type { StorageDriver, StorageTransaction } from '../persistence/driver';
 import { needsMigration, readProjectDocument } from './migrations';
 import {
   InvalidProjectError,
@@ -11,6 +11,14 @@ import {
   type ProjectSummary,
   summarize,
 } from './model';
+import {
+  type ProjectRevision,
+  projectRevisionSchema,
+  REVISION_LOG_LIMIT,
+  REVISION_SCHEMA_VERSION,
+  type RevisionChange,
+  revisionKey,
+} from './revision';
 
 /** A named, restorable copy of the whole project. */
 export interface Checkpoint {
@@ -34,8 +42,10 @@ export interface ProjectRepository {
   /** Stored data exactly as it is, for rescuing a project that no longer opens. */
   readRaw(id: string): Promise<unknown>;
   add(doc: ProjectDocument): Promise<ProjectDocument>;
-  /** Writes only if `doc.revision` still matches what is stored. */
-  save(doc: ProjectDocument): Promise<Result<ProjectDocument, SaveFailure>>;
+  /** Writes only if `doc.revision` still matches what is stored. `changes` goes in the revision log. */
+  save(doc: ProjectDocument, changes?: RevisionChange[]): Promise<Result<ProjectDocument, SaveFailure>>;
+  /** What each save changed, newest first. */
+  listRevisions(projectId: string): Promise<ProjectRevision[]>;
   markOpened(id: string): Promise<void>;
   duplicate(id: string): Promise<Result<ProjectDocument>>;
   remove(id: string): Promise<void>;
@@ -48,12 +58,31 @@ export interface ProjectRepository {
 const MISSING = 'That project is no longer on this device.';
 
 export function createProjectRepository(driver: StorageDriver, now: () => number = Date.now): ProjectRepository {
-  const write = async (tx: StorageTransaction, doc: ProjectDocument, lastOpenedAt?: number) => {
+  const note = (label: string): RevisionChange[] => [{ label, source: 'app', slices: [] }];
+  const write = async (
+    tx: StorageTransaction,
+    doc: ProjectDocument,
+    changes: RevisionChange[],
+    parentRevision: number | null,
+    lastOpenedAt?: number,
+  ) => {
     const checked = checkStrict(projectDocumentSchema, doc);
     if (!checked.ok) throw new InvalidProjectError(checked.error);
     const existing = (await tx.get('summaries', doc.id)) as ProjectSummary | undefined;
     await tx.put('projects', doc.id, doc);
     await tx.put('summaries', doc.id, summarize(doc, lastOpenedAt ?? existing?.lastOpenedAt ?? now()));
+    const entry: ProjectRevision = {
+      schemaVersion: REVISION_SCHEMA_VERSION,
+      id: newId('rev'),
+      projectId: doc.id,
+      revision: doc.revision,
+      parentRevision,
+      createdAt: now(),
+      formatVersion: doc.formatVersion,
+      changes,
+    };
+    await tx.put('revisions', revisionKey(doc.id, doc.revision), entry);
+    if (doc.revision >= REVISION_LOG_LIMIT) await tx.delete('revisions', revisionKey(doc.id, doc.revision - REVISION_LOG_LIMIT));
   };
   const read = async (tx: StorageTransaction, id: string): Promise<Result<ProjectDocument>> => {
     const raw = await tx.get('projects', id);
@@ -89,15 +118,15 @@ export function createProjectRepository(driver: StorageDriver, now: () => number
     load: (id) => driver.transaction(['projects'], 'read', (tx) => read(tx, id)),
 
     add: (doc) =>
-      driver.transaction(['projects', 'summaries'], 'write', async (tx) => {
+      driver.transaction(['projects', 'summaries', 'revisions'], 'write', async (tx) => {
         const taken = (await tx.get('projects', doc.id)) !== undefined;
         const stored = taken ? { ...doc, id: newProjectId() } : doc;
-        await write(tx, stored, now());
+        await write(tx, stored, note('Added to this device'), null, now());
         return stored;
       }),
 
-    save: (doc) =>
-      driver.transaction(['projects', 'summaries', 'checkpoints'], 'write', async (tx) => {
+    save: (doc, changes = note('Edit')) =>
+      driver.transaction(['projects', 'summaries', 'checkpoints', 'revisions'], 'write', async (tx) => {
         const current = (await tx.get('projects', doc.id)) as ProjectDocument | undefined;
         if (!current) return err('missing' as const);
         if (current.revision !== doc.revision) return err('conflict' as const);
@@ -106,9 +135,19 @@ export function createProjectRepository(driver: StorageDriver, now: () => number
           await putCheckpoint(tx, current, 'Before upgrade to a newer format', true, current);
         }
         const stored = { ...doc, revision: doc.revision + 1, updatedAt: now() };
-        await write(tx, stored);
+        await write(tx, stored, changes, doc.revision);
         return ok(stored);
       }),
+
+    listRevisions: (projectId) =>
+      driver.transaction(['revisions'], 'read', async (tx) =>
+        (await tx.getAll('revisions', `${projectId}/`))
+          .flatMap((raw) => {
+            const checked = checkStrict(projectRevisionSchema, raw);
+            return checked.ok ? [checked.value] : [];
+          })
+          .reverse(),
+      ),
 
     markOpened: (id) =>
       driver.transaction(['summaries'], 'write', async (tx) => {
@@ -117,7 +156,7 @@ export function createProjectRepository(driver: StorageDriver, now: () => number
       }),
 
     duplicate: (id) =>
-      driver.transaction(['projects', 'summaries'], 'write', async (tx) => {
+      driver.transaction(['projects', 'summaries', 'revisions'], 'write', async (tx) => {
         const source = await read(tx, id);
         if (!source.ok) return source;
         const at = now();
@@ -129,16 +168,22 @@ export function createProjectRepository(driver: StorageDriver, now: () => number
           createdAt: at,
           updatedAt: at,
         };
-        await write(tx, copy, at);
+        await write(tx, copy, note(`Copied from "${source.value.name}"`), null, at);
         return ok(copy);
       }),
 
     remove: (id) =>
-      driver.transaction(['projects', 'summaries', 'checkpoints'], 'write', async (tx) => {
+      driver.transaction(['projects', 'summaries', 'checkpoints', 'revisions', 'records'], 'write', async (tx) => {
         await tx.delete('projects', id);
         await tx.delete('summaries', id);
         for (const checkpoint of (await tx.getAll('checkpoints')) as StoredCheckpoint[]) {
           if (checkpoint.projectId === id) await tx.delete('checkpoints', checkpoint.id);
+        }
+        for (const entry of (await tx.getAll('revisions', `${id}/`)) as ProjectRevision[]) {
+          await tx.delete('revisions', revisionKey(id, entry.revision));
+        }
+        for (const record of (await tx.getAll('records', `${id}/`)) as { kind: string; id: string }[]) {
+          await tx.delete('records', `${id}/${record.kind}/${record.id}`);
         }
       }),
 
@@ -158,7 +203,7 @@ export function createProjectRepository(driver: StorageDriver, now: () => number
 
     // The state being replaced is checkpointed in the same transaction, so a restore can be undone.
     restoreCheckpoint: (checkpointId) =>
-      driver.transaction(['projects', 'summaries', 'checkpoints'], 'write', async (tx) => {
+      driver.transaction(['projects', 'summaries', 'checkpoints', 'revisions'], 'write', async (tx) => {
         const checkpoint = (await tx.get('checkpoints', checkpointId)) as StoredCheckpoint | undefined;
         if (!checkpoint) return err('That checkpoint no longer exists.');
         const target = readProjectDocument(checkpoint.document);
@@ -167,7 +212,7 @@ export function createProjectRepository(driver: StorageDriver, now: () => number
         if (!current.ok) return current;
         await putCheckpoint(tx, current.value, `Before restoring "${checkpoint.label}"`, true);
         const restored = { ...target.value, revision: current.value.revision + 1, updatedAt: now() };
-        await write(tx, restored);
+        await write(tx, restored, note(`Restored "${checkpoint.label}"`), current.value.revision);
         return ok(restored);
       }),
 

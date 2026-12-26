@@ -25,10 +25,11 @@ The report has no "passed" or "safe" field, and the app always shows a note abou
 |---|---|---|
 | `missing-definition`, `duplicate-id`, `dangling-pin`, `pin-on-two-nets`, `broken-link` | Error | Yes |
 | `duplicate-reference` | Error | No |
-| `output-conflict`, `voltage-outside-limits`, `track-too-narrow` | Error | No |
-| `unpowered-input`, `unconnected-pin`, `unsourced-specification` | Warning | No |
+| `output-conflict`, `power-ground-short`, `voltage-outside-limits`, `pin-voltage-exceeded` | Error | No |
+| `copper-short`, `copper-clearance`, `track-too-narrow`, `via-drill-too-small` | Error | No |
+| `unpowered-input`, `unconnected-pin`, `shorted-part`, `pin-without-pad`, `unsourced-specification` | Warning | No |
 | `hazardous-voltage` (heuristic) | Warning | No |
-| `no-board-outline`, `voltage-not-stated` | Note | No |
+| `no-board-outline`, `voltage-not-stated`, `copper-not-checked` | Note | No |
 
 ### About `hazardous-voltage`
 
@@ -39,6 +40,26 @@ It flags a net above 60 V DC, a figure borrowed from the steady DC limit for ene
 - It ignores current, stored energy, faults, surges, moisture, heat and fire.
 - It does not check creepage, clearance, insulation or enclosures.
 - A net with no voltage, limits or kind is not flagged and gets no note. All nets from Phase 1 projects start with no kind.
+
+## Connections and shorts
+
+Only nets connect pins. Position never does: parts that touch or overlap, on the schematic or the board, are not connected.
+
+`pin.connect` refuses a missing or no-connect pin, and power to ground. It asks before moving a pin off another net, adding a second driver, or exceeding a pin's stated voltage range.
+
+Shorts are looked for in two ways:
+
+- **In the circuit:** power and ground on one net, using stated roles, and parts with every pin on one net.
+- **In the copper:** tracks, vias and pads of different nets that touch or are too close on a shared layer.
+
+Limits of the copper checks:
+
+- Zones, the board edge, holes and silkscreen are not checked. Zones and parts without a footprint shape are listed as not checked.
+- They do not check that a net's copper is complete. A net with no tracks at all raises nothing yet.
+- Pads of the same part are checked for touching only, not for spacing.
+- Limits are fixed distances. They are not derived from voltage.
+
+A pin's `role` and `voltageRange` are used only when stated. Phase 1 and 0.2 projects have none, so the power-to-ground check sees only net kinds there.
 
 ## Merging nets
 
@@ -68,5 +89,6 @@ The merged net keeps the surviving net's id and name. `mergeProjectNets` also mo
 - Creepage and clearance by voltage, and spacing between domains
 - Logic-level compatibility and pull-up checks
 - Pair matching, impedance and other high-speed rules
-- Checking pin types and part ratings during a merge
+- Checking pin roles and voltage ranges during a merge (the checks report them afterwards)
+- Unrouted connections, zones and board-edge clearance
 - Net ties that join two grounds at one point without merging them

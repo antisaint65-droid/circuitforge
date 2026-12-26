@@ -1,76 +1,62 @@
 # Status
 
-Version 0.2.0: Phase 1 plus the pre-Phase 2 hardening pass. Phase 2 has not started.
+Version 0.3.0: Phase 2, the shared engineering core. No studio has been built.
 
-"Tested" below means tested with the substitute tools described under Verification.
+## Works
 
-## Fully implemented and tested
+- **Everything from 0.2.0:** Hub, projects, backups, checkpoints, settings, learning modes, offline start, transactions, net merging, component ownership
+- **Models:** all twenty engineering models, with runtime checks
+- **Engineering API:** 18 typed commands, queries, ordered events, per-studio permissions
+- **Connectivity:** connection checks, unconnected pins, power and ground roles, pin voltage limits, all independent of placement
+- **Short detection:** in the circuit, and between tracks, vias and pads
+- **Persistence:** recovery after closing at a bad moment, a revision log, migration from formats 1 and 2
+- **Checks:** 23 rules
 
-- Hub, projects, backups, checkpoints, settings, learning modes, offline start, multi-tab conflict handling
-- Validation on open, import, edit and write; migration from format 1; original kept after an upgrade
-- Rescue of a project that will not open
-- Atomic multi-slice transactions with rollback, conflict detection and structured errors
-- Net-merge rules and reference moving
-- Component ownership rules and on-request updates (shared code; no screen)
-- Fifteen checks with severity, assessment, affected objects and explanation
-- Studio boundaries and write permissions
+## Built, with no screen yet
 
-## Implemented but not fully verified
-
-- Undo and redo: tested in code, offered on no screen
-- Production build configuration, output check, CI and deploy workflows: written and reviewed; never run with the real tools
-- React and Zustand types: checked against simplified stand-ins
+Undo and redo, the revision log, simulation results, firmware images, design rules, faults, manufacturing jobs, symbols and footprints, and lesson progress. The API and tests use them; the studios will show them.
 
 ## Functional prototype
 
-- Device resource manager: the queue, priorities and cancellation work; thresholds are untuned, and 3D quality and memory limits have no users yet
-- KiCad: files are read, recognised and written back, not converted
+- Device resource manager: thresholds are untuned
+- KiCad: files are read and recognised, not converted
 
-## Planned
+## Not implemented
 
-- All six engineering studios, including any way to add parts, wire or route
-- Simulation, firmware build and flashing, KiCad conversion
-- Geometric DRC, AC and current checks, and the rest of the list in ELECTRICAL_RULES.md
-- Library store and update screen, native builds, cloud sync
-
-## Blocked
-
-| Item | Blocked by |
-|---|---|
-| Real `npm install`, `package-lock.json`, `vitest`, `vite build` | The workspace this was written in has package downloads switched off, so installation was not attempted there |
-| Running GitHub Actions and Pages | No CircuitForge repository exists yet |
-
-Both clear by following BUILD_AND_DEPLOY.md.
+- All six studios, including any screen for adding parts or drawing wires
+- Simulation, firmware building, manufacturing files. The models describe them; nothing produces them.
+- Zones, board edge, unrouted nets, AC, current and heating checks. See ELECTRICAL_RULES.md.
+- Telling other tabs about changes as they happen
+- Native builds, cloud sync
 
 ## Verification
 
-| Check | Result | How it was run |
+**Version 0.2.0 on GitHub (26 December 2026):** real `npm ci`, type-check, Vitest (161 unit, 10 architecture), Vite build and Pages deployment all passed. One of 18 browser tests passed only on a retry. The cause was a real fault: a settings change was lost if the page closed within milliseconds. It is fixed here, and flaky tests now fail CI.
+
+**Version 0.3.0, before its first CI run:**
+
+| Check | Result | How |
 |---|---|---|
-| Unit tests | 161 of 161 passed | Bun's Vitest-compatible runner, not Vitest |
-| Architecture tests | 10 of 10 passed | The same |
-| Browser tests | 18 of 18 passed | Playwright in Chrome, under `/circuitforge/`, on an esbuild bundle, not Vite's |
-| Type-check | Clean | TypeScript 6.0.3 with stand-in types for React, Zustand, Vite and Vitest |
-| Output check | Passed | On the esbuild bundle |
-| Deliberate breaks | 12 of 12 caught | Twelve safeguards removed one at a time; each made a test fail |
+| Unit and architecture tests | 265 of 265 passed | Bun's Vitest-compatible runner |
+| Browser tests | 23 of 23 passed | Playwright in Chrome, on an esbuild bundle |
+| The previously flaky test and three like it | 60 of 60 passed, no retries | 15 runs each |
+| Type-check | Clean | Stand-in types for React and Zustand |
 
-None of this is evidence that the real build works. That needs the first CI run.
-
-Three existing test files were edited. `project.test.ts`: one test now states that its sample is format 1, because the current format moved to 2. `validation.test.ts`: cases added for new rules. `architecture.test.ts`: the new folder added to a boundary, and two tests added. Nothing was removed or skipped, and the Phase 1 browser tests are unchanged.
+Two existing tests changed: one browser test expects format 3 instead of 2, and the folder list in one architecture test grew. New cases were added to the rule tests. Nothing was removed or skipped.
 
 ## Measured
 
-Time to check and commit one edit, in the workspace (not a phone), median of 12:
+In the workspace, not on a phone. Median of 9.
 
-| Design | Time |
-|---|---|
-| 100 parts, 400 tracks | 1.4 ms |
-| 1,000 parts, 4,000 tracks | 11 ms |
-| 5,000 parts, 20,000 tracks | 56 ms |
+| Design | One edit | All checks (in a worker) |
+|---|---|---|
+| 100 parts, 400 tracks | 2 ms | 3 ms |
+| 1,000 parts, 4,000 tracks | 11 ms | 20 ms |
+| 5,000 parts, 20,000 tracks | 43 ms | 88 ms |
 
-## Roadmap
+## Next
 
-1. Get CI green and the lockfile committed.
-2. Schematic Studio with a minimal part picker and undo buttons.
-3. 3D Studio, then geometric DRC.
-4. KiCad import and export.
-5. Test Bench, Firmware, Mechanical.
+1. Get CI green on 0.3.0.
+2. Schematic Studio with a small part picker, wires and undo buttons.
+3. 3D Studio, then the remaining board checks.
+4. KiCad import and export, Test Bench, Firmware, Mechanical.
