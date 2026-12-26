@@ -2,7 +2,7 @@
 export interface BusMember {
   /** The net this stands for on its own sheet. */
   name: string;
-  /** What pairs it with a member of another bus: its number in a row, or its name in a group. */
+  /** What pairs it with a member of another bus: its place in a row, counted from the lowest number, or its name in a group. */
   key: string;
 }
 const ROW = /^([^[\]\s]*)\[(\d+)\.\.(\d+)\]([+\-PN]?)$/;
@@ -29,7 +29,7 @@ export function busMembers(text: string, aliases: ReadonlyMap<string, readonly s
     const [, prefix, a, b, suffix] = row as unknown as [string, string, string, string, string];
     const [low, high] = [Math.min(Number(a), Number(b)), Math.max(Number(a), Number(b))];
     if (high - low >= MOST) return null;
-    return Array.from({ length: high - low + 1 }, (_, i) => ({ name: `${prefix}${low + i}${suffix}`, key: String(low + i) }));
+    return Array.from({ length: high - low + 1 }, (_, i) => ({ name: `${prefix}${low + i}${suffix}`, key: String(i) }));
   }
   const group = groupOf(text);
   if (!group || depth > 4) return null;

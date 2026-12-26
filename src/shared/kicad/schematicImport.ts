@@ -149,6 +149,7 @@ interface Spot {
   pieces: number[];
   /** The bus side of an entry is not here, only the wire side. */
   entry: boolean;
+  spare?: boolean;
 }
 interface NameClaim {
   /** Higher wins. The order is KiCad's. */
@@ -242,8 +243,6 @@ export function importSchematic(files: readonly SheetFile[], root: SheetFile, op
         for (const pin of pinSpots(placed.symbol, placed.shape)) {
           const element: Element = { kind: 'pin', symbolId: placed.symbol.id, componentId: placed.symbol.componentId, pinId: pin.pinId };
           spot(pin.position).elements.push(element);
-          // A pin drawn on two sections is still one pad.
-          joined.join(spotKey(pin.position), `p/${element.componentId}/${pin.pinId}`);
           const details = placed.definition.pins.find((p) => p.id === pin.pinId);
           // KiCad joins a hidden supply pin to the net of its name, everywhere, without drawing it.
           if (details?.type === 'power_in' && details.hidden && details.name) claim(spotKey(pin.position), details.name, RANK.power);
@@ -338,7 +337,7 @@ export function importSchematic(files: readonly SheetFile[], root: SheetFile, op
         spot(at).elements.push({ kind: 'port', labelId: label.id });
       }
     }
-    // Names of one bus stand for the same nets, paired by number or by name.
+    // Names of one bus stand for the same nets, paired by place in the row or by name.
     for (const names of busNames.values()) {
       const [best, ...others] = names.sort((a, b) => b.rank - a.rank);
       const byKey = new Map(best!.members.map((m) => [m.key, m]));
@@ -378,6 +377,21 @@ export function importSchematic(files: readonly SheetFile[], root: SheetFile, op
       });
     }
 
+    // ── Pins ──
+    const crosses = new Set(nodes.filter((n) => tagOf(n) === 'no_connect').map((n) => keyOf(pointOf(one(n, 'at'), 'A no-connect mark'))));
+    for (const [key, s] of spots) {
+      const pins = s.elements.flatMap((e) => (e.kind === 'pin' ? [{ ...e, type: parts.definitionOf.get(e.componentId)!.pins.find((p) => p.id === e.pinId)?.type }] : []));
+      // Spare pins of one part, drawn on top of each other and meant to stay open, are not a connection.
+      const spare = pins.length === s.elements.length && !s.pieces.length && new Set(pins.map((p) => p.symbolId)).size === 1 && (crosses.has(key) || pins.every((p) => p.type === 'no_connect'));
+      if (spare && pins.length > 1) s.spare = true;
+      for (const { componentId, pinId } of pins) {
+        const own = `p/${componentId}/${pinId}`;
+        // A pin drawn on two sections is still one pad.
+        if (!s.spare) joined.join(spotKey(s.at), own);
+        pinKeys.push({ key: own, componentId, pinId });
+      }
+    }
+
     // ── Explicit wire ends ──
     const ends = new Map<string, WireEnd>();
     const endOf = (e: Element): WireEnd => (e.kind === 'pin' ? { kind: 'pin', id: e.symbolId, pinId: e.pinId } : e.kind === 'label' ? { kind: 'label', id: e.label.id } : e.kind === 'power' ? { kind: 'power', id: e.power.id } : { kind: 'port', id: e.labelId });
@@ -397,7 +411,7 @@ export function importSchematic(files: readonly SheetFile[], root: SheetFile, op
         const [hub, ...rest] = s.elements.map(endOf);
         ends.set(key, hub!);
         // Things drawn on the same spot are joined in KiCad. Here a wire of no length says so.
-        for (const other of rest) addWire(hub!, other, [s.at, s.at], spotKey(s.at));
+        if (!s.spare) for (const other of rest) addWire(hub!, other, [s.at, s.at], spotKey(s.at));
       } else if (s.pieces.length && (s.pieces.length !== 2 || s.entry)) ends.set(key, addJunction(s.at, s.pieces.length === 1));
     }
     const used = new Set<number>();
@@ -434,7 +448,6 @@ export function importSchematic(files: readonly SheetFile[], root: SheetFile, op
         return [{ symbolId: e.symbolId, pin, componentId: e.componentId }];
       });
     });
-    for (const s of spots.values()) for (const e of s.elements) if (e.kind === 'pin') pinKeys.push({ key: spotKey(s.at), componentId: e.componentId, pinId: e.pinId });
     const count = (...tags: string[]) => nodes.filter((n) => tags.includes(tagOf(n) ?? '')).length;
     counts.texts += count('text', 'text_box', 'polyline', 'rectangle', 'circle', 'arc', 'bezier', 'table');
     counts.images += count('image');
