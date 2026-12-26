@@ -13,13 +13,19 @@ export function createOfflineSupport(settings: SettingsStore): OfflineSupport {
 
   const workers = navigator.serviceWorker;
   let registration: ServiceWorkerRegistration | null = null;
-  const alreadyControlled = workers.controller !== null;
+
+  // Any tab may accept the update, and then every tab must load it. Unsaved edits are kept as the page closes.
+  // This watches the new version itself, because a page on its very first visit is not told about a change of worker.
+  const loadOnceActive = (event: Event) => {
+    if ((event.target as ServiceWorker).state === 'activated') window.location.reload();
+  };
 
   const watch = (found: ServiceWorkerRegistration) => {
     registration = found;
     const look = () => {
       const { installing, waiting, active } = found;
       installing?.addEventListener('statechange', look, { once: true });
+      if (active) for (const newer of [installing, waiting]) newer?.addEventListener('statechange', loadOnceActive);
       store.setState({
         status: active || waiting ? 'ready' : installing ? 'preparing' : 'failed',
         // A waiting worker beside an active one is a newer version of the app.
@@ -43,11 +49,6 @@ export function createOfflineSupport(settings: SettingsStore): OfflineSupport {
     registration = null;
     store.setState({ status: 'off', updateReady: false });
   };
-
-  // Any tab may accept the update, and then every tab must load it. Unsaved edits are kept as the page closes.
-  workers.addEventListener('controllerchange', () => {
-    if (alreadyControlled) window.location.reload();
-  });
 
   // One at a time, in order, so quick changes of mind end in the right state.
   let work = Promise.resolve();

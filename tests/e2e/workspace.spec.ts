@@ -285,6 +285,23 @@ test('a new version is offered and loads when asked, keeping the project', async
   }
 });
 
+test('a new version also loads when asked during the very first visit', async ({ page }) => {
+  const dist = process.env.E2E_DIST ?? 'dist';
+  const originals = ['sw.js', 'index.html'].map((name) => [`${dist}/${name}`, readFileSync(`${dist}/${name}`, 'utf8')] as const);
+  await page.goto('./#preferences');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
+  try {
+    appendFileSync(originals[0]![0], '\n// a newer build\n');
+    writeFileSync(originals[1]![0], originals[1]![1].replace('</head>', '<meta name="build" content="newer"></head>'));
+    await page.getByRole('button', { name: 'Check for a new version' }).click();
+    await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Restart into the new version' }).click()]);
+    await expect(page.locator('meta[name=build]')).toHaveAttribute('content', 'newer');
+  } finally {
+    for (const [file, text] of originals) writeFileSync(file, text);
+  }
+});
+
 test('navigation moves aside when the phone is held sideways @layout', async ({ page }) => {
   const id = await createProject(page, 'Sideways');
   const layout = () =>

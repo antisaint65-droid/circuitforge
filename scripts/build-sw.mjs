@@ -20,8 +20,9 @@ await writeFile(
   `const CACHE = ${JSON.stringify(cacheName)};
 const FILES = ${JSON.stringify(['./', ...files.map((file) => `./${file}`)])};
 
+// 'reload' asks the server, so a page the browser kept from the last version is never saved with this one.
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))));
 });
 
 // A new version waits until every tab of the old one has closed, or until the

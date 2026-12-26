@@ -24,6 +24,7 @@ createServer((request, response) => {
     response.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
     return;
   }
-  response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+  // GitHub Pages lets browsers reuse a file for ten minutes, which updates have to cope with.
+  response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'max-age=600' });
   createReadStream(file).pipe(response);
 }).listen(Number(port), () => console.log(`Serving ${dir} at http://localhost:${port}${base}`));
