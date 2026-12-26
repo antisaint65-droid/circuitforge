@@ -552,6 +552,7 @@ function writeBoard(project: ProjectDocument, name: string, names: Names, kicadN
       : []),
     node('pad_to_mask_clearance', a(0)),
   );
+  if (pcb.vias.length) note('Board limits', 'changed', 'This app has no limits for via size, the copper around a hole, or the space between holes. KiCad uses its own for those, so its rule check can list vias that were made to other limits.');
   if (pcb.zones.length) note('Copper areas', 'changed', 'Copper areas are written without their fill. Press B in KiCad’s board editor to fill them.');
   const classes = new Map(connectivity.netClasses.map((c) => [c.id, c]));
   return fileText(

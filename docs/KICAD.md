@@ -79,6 +79,8 @@ The export holds the project, sheets, board, symbol library and footprint librar
 
 A drawing that is right here could mean something else in KiCad. So every export is read back by the importer and its nets are compared with the project's, pin by pin. If they differ, the wires are left out and every pin carries its net's name instead. If they still differ, no files are made.
 
+KiCad's own rule check can say more about an exported board than about the original. Its limits for via size, copper around holes and space between holes, and any custom rules, do not come with the project, so KiCad's defaults apply. Copper areas are unfilled until you press **B**, which leaves vias looking unconnected.
+
 KiCad names a net that nobody named after one of its pins, by rules of its own. Those names can differ between the exported board and schematic until KiCad updates the board. The connections do not.
 
 Not written: ratings and sources, voltages, domains, differential pairs, extra design rules, firmware, simulation, manufacturing jobs, bus lines, and the fill of copper areas (press **B** in KiCad).

@@ -67,12 +67,20 @@ describe.skipIf(VERSION < 8)('files written by this app, which are for KiCad 8 a
       if (!existsSync(report)) throw new Error(readFileSync(join(WORK, `${board}.check.log`), 'utf8').slice(0, 800));
       type Finding = { type: string; description: string; items: { description: string }[] };
       const { schematic_parity: parity = [], violations = [], unconnected_items: open = [] } = JSON.parse(readFileSync(report, 'utf8')) as Record<string, Finding[]>;
+      const count = (list: { type: string }[]) => JSON.stringify(Object.fromEntries(Object.entries(Object.groupBy(list, (v) => v.type)).map(([k, v]) => [k, v!.length])));
       const say = (p: Finding) => [p.type, p.description, ...p.items.map((i) => i.description)].join(' · ');
       // Some of KiCad's demos have a board that is behind its own schematic. What KiCad says of the original, word for
       // word, is not this app's doing. Anything it says only of the copy is.
       const before = join(WORK, `${original.get(board)}.check.json`);
-      const inherited = new Set(existsSync(before) ? ((JSON.parse(readFileSync(before, 'utf8')) as Record<string, Finding[]>).schematic_parity ?? []).map(say) : []);
-      const count = (list: { type: string }[]) => JSON.stringify(Object.fromEntries(Object.entries(Object.groupBy(list, (v) => v.type)).map(([k, v]) => [k, v!.length])));
+      const old = (existsSync(before) ? JSON.parse(readFileSync(before, 'utf8')) : {}) as Record<string, Finding[] | undefined>;
+      const inherited = new Set((old.schematic_parity ?? []).map(say));
+      console.log(`    KiCad's own board: violations ${count(old.violations ?? [])}, open ${(old.unconnected_items ?? []).length}`);
+      // Copper of two nets that meets would be a different circuit. KiCad may find it only where its own board has it too.
+      for (const type of ['shorting_items', 'tracks_crossing']) {
+        const [now, then] = [violations, old.violations ?? []].map((list) => list.filter((v) => v.type === type));
+        for (const v of now!) console.log(`    ${say(v)}`);
+        expect(now!.length, `${type} that KiCad's own board does not have`).toBeLessThanOrEqual(then!.length);
+      }
       console.log(`  ${board}: violations ${count(violations)}, open ${open.length}, parity ${count(parity)}, of which on KiCad's own board too ${parity.filter((p) => inherited.has(say(p))).length}`);
       // The board and the schematic must agree in KiCad's eyes on parts and nets. KiCad names a net that nobody
       // named after one of its pins, by rules of its own, so there only a steady pairing of names is asked for.
