@@ -3,7 +3,7 @@ import { mm } from '@/shared/core/units';
 import type { ShapeSummary } from '@/shared/library/model';
 import type { SymbolShape } from '@/shared/shapes/model';
 import { Button, Dialog, Section, Select } from '@/shared/ui/controls';
-import { SymbolDrawing } from './drawings';
+import { SymbolDrawing } from '@/shared/ui/drawings';
 import { type TabProps, withBox } from './Editor';
 import { MmField } from './fields';
 import { GraphicsEditor } from './GraphicsEditor';

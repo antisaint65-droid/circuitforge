@@ -8,7 +8,7 @@ import { type FootprintPlan, makeFootprint, planProblem } from '@/shared/library
 import { MAX_MODEL_BYTES } from '@/shared/library/model3d';
 import type { Footprint, Pad } from '@/shared/shapes/model';
 import { Button, Dialog, Section, Select, TextField } from '@/shared/ui/controls';
-import { FootprintDrawing } from './drawings';
+import { FootprintDrawing } from '@/shared/ui/drawings';
 import type { TabProps } from './Editor';
 import { MmField, SourceFields } from './fields';
 import { GraphicsEditor } from './GraphicsEditor';

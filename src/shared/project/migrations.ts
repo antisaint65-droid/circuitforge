@@ -33,6 +33,8 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   3: (doc) => doc,
   // 5: board corners, appearance and stackup, and up to 12 copper layers. All optional, so again nothing is added.
   4: (doc) => doc,
+  // 6: what wires join, junctions, power signs, sheets inside sheets, and the last board update. All optional.
+  5: (doc) => doc,
 };
 
 // Damaged input passes through unchanged, so the schema check can name the fault.

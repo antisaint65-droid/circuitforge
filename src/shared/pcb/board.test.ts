@@ -100,7 +100,7 @@ describe('a project saved by 0.5.0', () => {
     const raw = JSON.parse(text).project;
     expect(raw.formatVersion).toBe(4);
     const opened = importProject(text);
-    expect(opened).toEqual({ ok: true, value: { ...raw, formatVersion: 5 } });
+    expect(opened).toEqual({ ok: true, value: { ...raw, formatVersion: 6 } });
     expect(opened.ok && [countCopperLayers(opened.value.pcb), stackupOf(opened.value.pcb).stated]).toEqual([4, false]);
   });
   it('is refused, not guessed at, when a field is damaged', () => {

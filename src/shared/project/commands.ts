@@ -42,7 +42,13 @@ function moveNetReferences(tx: Transaction, into: string, from: string): void {
     items.map((item) => (item.netId === from ? { ...item, netId: into } : item));
   tx.update('schematic', (s) => ({
     ...s,
-    sheets: s.sheets.map((sheet) => ({ ...sheet, wires: move(sheet.wires), labels: move(sheet.labels) })),
+    sheets: s.sheets.map((sheet) => ({
+      ...sheet,
+      wires: move(sheet.wires),
+      labels: move(sheet.labels),
+      ...(sheet.junctions && { junctions: move(sheet.junctions) }),
+      ...(sheet.powers && { powers: move(sheet.powers) }),
+    })),
   }));
   tx.update('pcb', (p) => ({ ...p, tracks: move(p.tracks), vias: move(p.vias), zones: move(p.zones) }));
   tx.update('simulation', (s) => ({ ...s, setups: s.setups.map((setup) => ({ ...setup, probes: move(setup.probes) })) }));

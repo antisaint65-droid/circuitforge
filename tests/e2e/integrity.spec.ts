@@ -63,7 +63,7 @@ test('a project stored by Phase 1 opens, saves, and keeps its original', async (
   await rename(page, 'Upgraded lamp');
   await expect(page.getByRole('banner').getByRole('status')).toHaveText('Saved');
   const [stored] = await readStore(page, 'projects');
-  expect([stored!.formatVersion, stored!.name, stored!.pcb]).toEqual([5, 'Upgraded lamp', PHASE_1.pcb]);
+  expect([stored!.formatVersion, stored!.name, stored!.pcb]).toEqual([6, 'Upgraded lamp', PHASE_1.pcb]);
   await page.reload();
   await page.getByRole('button', { name: 'Restore Before upgrade to a newer format' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click();

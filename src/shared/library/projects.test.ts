@@ -186,7 +186,7 @@ describe('older projects', () => {
     const raw = JSON.parse(FILE).project;
     expect(raw.formatVersion).toBe(3);
     const doc = must(importProject(FILE));
-    expect(doc).toEqual({ ...raw, formatVersion: 5 });
+    expect(doc).toEqual({ ...raw, formatVersion: 6 });
     const report = validateProject(doc);
     expect([report.counts.error, report.failedRules]).toEqual([0, []]);
   });

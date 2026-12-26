@@ -15,7 +15,7 @@ import type { StudioProps } from '@/shared/studio/contract';
 import { Button, Choice, ConfirmDialog, Dialog, Section, Select } from '@/shared/ui/controls';
 import { Icon } from '@/shared/ui/Icon';
 import { LessonCard } from '@/shared/ui/LessonCard';
-import { FootprintDrawing, SymbolDrawing } from './drawings';
+import { FootprintDrawing, SymbolDrawing } from '@/shared/ui/drawings';
 import { ExportDialog } from './Export';
 import { ModelView } from './ModelView';
 import { BackToList, CARD, LINK, Origin, plural, Problem, Report, SAFE_LINK, Source, trustSentence, typeName, useLinks } from './pieces';

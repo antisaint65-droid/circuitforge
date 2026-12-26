@@ -49,6 +49,8 @@ export const netSchema = object({
   voltageRange: optional(voltageRangeSchema),
   /** Absent means the domain has not been stated. */
   domainId: optional(str),
+  /** The app made up its name. Naming it, or joining it to a named net, settles the matter. */
+  autoNamed: optional(bool),
 });
 export type Net = Infer<typeof netSchema>;
 

@@ -4,7 +4,7 @@ import { footprintRefOf, packageOf } from '../components/packages';
 import { assessConnection, findPin, type ConnectionDecision, type ConnectionDiagnostic } from '../connectivity/connection';
 import type { Net, PinRef } from '../connectivity/model';
 import type { MergeDiagnostic, MergeResolution } from '../connectivity/netMerge';
-import { connectPin, disconnectPin, findNetOfPin, removeComponentPins } from '../connectivity/operations';
+import { connectPin, findNetOfPin } from '../connectivity/operations';
 import type { Point } from '../core/geometry';
 import { formatLength, mm } from '../core/units';
 import type { ManufacturingJob } from '../manufacturing/model';
@@ -16,13 +16,15 @@ import { mergeProjectNets, updateProjectDefinition } from '../project/commands';
 import type { DesignSlice, ProjectDocument } from '../project/model';
 import type { Transaction } from '../project/transaction';
 import type { Footprint, SymbolShape } from '../shapes/model';
+import { drawSymbol, eraseComponent, freePin, redrawDefinition, SCHEMATIC_COMMANDS, type SchematicPayloads, type SymbolSpot } from './schematicCommands';
 import { type Fault, faultProblem } from '../simulation/fault';
+import { markedOpen } from '../schematic/graph';
 import { validateProject } from '../validation/engine';
 
 /** What each command needs. A command's `type` picks its payload, so a mismatch does not compile. */
-export interface CommandPayloads {
-  /** Copies the definition into the project if needed. Without `reference`, the next free one is used. `place` also puts it on the board. */
-  'component.add': PartBundle & { reference?: string; value?: string; parameters?: Record<string, string>; packageId?: string; place?: Spot };
+export interface CommandPayloads extends SchematicPayloads {
+  /** Copies the definition into the project if needed. Without `reference`, the next free one is used. `place` also puts it on the board, and `draw` on a sheet. */
+  'component.add': PartBundle & { reference?: string; value?: string; parameters?: Record<string, string>; packageId?: string; place?: Spot; draw?: SymbolSpot };
   'component.update': { componentId: string } & Partial<Pick<ComponentInstance, 'reference' | 'value' | 'parameters' | 'doNotPopulate' | 'packageId'>>;
   /** Also removes its symbols, footprint, connections and firmware pin mappings. */
   'component.remove': { componentId: string };
@@ -181,6 +183,8 @@ function usesOfNet(doc: ProjectDocument, netId: string): string[] {
   const counts: [string, number][] = [
     ['schematic wires', doc.schematic.sheets.reduce((n, s) => n + uses(s.wires), 0)],
     ['schematic labels', doc.schematic.sheets.reduce((n, s) => n + uses(s.labels), 0)],
+    ['power signs', doc.schematic.sheets.reduce((n, s) => n + uses(s.powers ?? []), 0)],
+    ['junctions', doc.schematic.sheets.reduce((n, s) => n + uses(s.junctions ?? []), 0)],
     ['tracks', uses(doc.pcb.tracks)],
     ['vias', uses(doc.pcb.vias)],
     ['zones', uses(doc.pcb.zones)],
@@ -193,10 +197,11 @@ function usesOfNet(doc: ProjectDocument, netId: string): string[] {
 }
 
 export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
+  ...SCHEMATIC_COMMANDS,
   'component.add': {
     label: 'Add part',
     authority: 'components',
-    run(tx, { reference, value = '', parameters = {}, packageId, place, ...bundle }, report, { newId }) {
+    run(tx, { reference, value = '', parameters = {}, packageId, place, draw, ...bundle }, report, { newId }) {
       const { definition } = bundle;
       embedPart(tx, bundle, report);
       const owned = tx.project.definitions.find((d) => d.id === definition.id)!;
@@ -213,6 +218,7 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
       ]);
       report.createdId = id;
       if (place) putOnBoard(tx, id, place, newId);
+      if (draw) drawSymbol(tx, id, draw, newId);
       report.detail = [name, value, definition.name, place && `at ${spotName(place.position)}`].filter(Boolean).join(', ');
     },
   },
@@ -248,7 +254,7 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
   'component.remove': {
     label: 'Delete part',
     authority: 'components',
-    run(tx, { componentId }, report) {
+    run(tx, { componentId }, report, { newId }) {
       const { reference } = findComponent(tx, componentId);
       report.detail = reference;
       const target = tx.project.firmware.targets.find((t) => t.componentId === componentId);
@@ -263,11 +269,10 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
         report.notices.push(`Also removed firmware pin names: ${mapped.map((m) => m.signal).join(', ')}.`);
         tx.update('firmware', (f) => ({ ...f, pinMappings: f.pinMappings.filter((m) => m.pin.componentId !== componentId) }));
       }
-      tx.update('connectivity', (c) => removeComponentPins(c, componentId));
-      tx.update('schematic', (s) => ({
-        ...s,
-        sheets: s.sheets.map((sheet) => ({ ...sheet, symbols: sheet.symbols.filter((x) => x.componentId !== componentId) })),
-      }));
+      const nets = new Set(tx.project.connectivity.nets.filter((n) => n.pins.some((p) => p.componentId === componentId)).map((n) => n.id));
+      const routed = [...tx.project.pcb.tracks, ...tx.project.pcb.vias].some((t) => nets.has(t.netId));
+      eraseComponent(tx, componentId, report, newId);
+      if (routed && tx.project.pcb.footprints.some((x) => x.componentId === componentId)) report.notices.push(`${reference} also came off the board. Any tracks to it are still there.`);
       tx.update('pcb', (p) => ({ ...p, footprints: p.footprints.filter((x) => x.componentId !== componentId) }));
       tx.update('components', (list) => list.filter((c) => c.id !== componentId));
     },
@@ -279,6 +284,7 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
       const from = tx.project.definitions.find((d) => d.id === definition.id)?.version;
       updateProjectDefinition(definition, pinMap).run(tx);
       embedShapes(tx, definition, symbols, footprints);
+      redrawDefinition(tx, definition.id, (pinId) => (pinMap && Object.hasOwn(pinMap, pinId) ? pinMap[pinId]! : pinId));
       report.detail = `${definition.name}, version ${from} to ${definition.version}`;
     },
   },
@@ -324,7 +330,10 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
       const current = findNet(tx, netId);
       const others = tx.project.connectivity.nets.filter((n) => n.id !== netId).map((n) => n.name);
       const next: Record<string, unknown> = { ...current };
-      if (name !== undefined) next.name = cleanName(tx, 'A net', name, others);
+      if (name !== undefined) {
+        next.name = cleanName(tx, 'A net', name, others);
+        delete next.autoNamed;
+      }
       for (const key of ['kind', 'netClassId', 'nominalVoltage', 'voltageRange', 'domainId'] as const) {
         if (changes[key] === null) delete next[key];
         else if (changes[key] !== undefined) next[key] = changes[key];
@@ -364,12 +373,15 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
   'pin.connect': {
     label: 'Connect pin',
     authority: 'connectivity',
-    run(tx, { netId, pin, approve }, report) {
+    run(tx, { netId, pin, approve }, report, { newId }) {
       const problems = assessConnection(tx.project, netId, pin, approve);
       report.diagnostics.push(...problems);
       if (problems.length) return tx.abort(problems.map((p) => p.message).join(' '));
       report.detail = `${findPin(tx.project, pin)?.label} to ${findNet(tx, netId).name}`;
       if (findNet(tx, netId).pins.some((p) => p.componentId === pin.componentId && p.pinId === pin.pinId)) return;
+      if (markedOpen(tx.project).has(`${pin.componentId}/${pin.pinId}`)) return tx.abort(`${findPin(tx.project, pin)?.label} is marked no-connect. Take the mark off first.`);
+      // Moving to another net leaves the old wires behind.
+      if (findNetOfPin(tx.project.connectivity, pin)) freePin(tx, pin, report, newId);
       tx.update('connectivity', (c) => {
         const next = connectPin(c, netId, { componentId: pin.componentId, pinId: pin.pinId });
         return next.ok ? next.value : tx.abort(next.error);
@@ -379,9 +391,9 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
   'pin.disconnect': {
     label: 'Disconnect pin',
     authority: 'connectivity',
-    run(tx, { pin }, report) {
+    run(tx, { pin }, report, { newId }) {
       report.detail = [findPin(tx.project, pin)?.label, findNetOfPin(tx.project.connectivity, pin)?.name].filter(Boolean).join(' from ');
-      tx.update('connectivity', (c) => disconnectPin(c, pin));
+      freePin(tx, pin, report, newId);
     },
   },
   'domain.create': {

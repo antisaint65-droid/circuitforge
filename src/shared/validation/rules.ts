@@ -6,6 +6,7 @@ import { formatLength } from '../core/units';
 import { type CopperConflict, findCopperConflicts } from '../pcb/copper';
 import { minimumFor } from '../pcb/designRules';
 import type { ProjectDocument } from '../project/model';
+import { drawingFaults, markedOpen } from '../schematic/graph';
 import type { Rule, Subject } from './model';
 
 /**
@@ -188,7 +189,10 @@ export const CORE_RULES: readonly Rule[] = [
         for (const symbol of sheet.symbols) need(components.has(symbol.componentId), 'symbol', symbol.id, 'part');
         for (const wire of sheet.wires) need(nets.has(wire.netId), 'wire', wire.id, 'net');
         for (const label of sheet.labels) need(nets.has(label.netId), 'label', label.id, 'net');
+        for (const junction of sheet.junctions ?? []) need(nets.has(junction.netId), 'junction', junction.id, 'net');
+        for (const power of sheet.powers ?? []) need(nets.has(power.netId), 'power sign', power.id, 'net');
       }
+      for (const fault of drawingFaults(doc)) broken.push({ message: fault.message, subjects: [ofItem(fault.id, 'drawing')] });
       for (const footprint of pcb.footprints) need(components.has(footprint.componentId), 'footprint', footprint.id, 'part');
       for (const via of pcb.vias) need(nets.has(via.netId), 'via', via.id, 'net');
       for (const [what, items] of [
@@ -259,11 +263,12 @@ export const CORE_RULES: readonly Rule[] = [
     domain: 'erc',
     severity: 'warning',
     assessment: 'definite',
-    explanation: 'Flags pins marked as required that connect to nothing.',
+    explanation: 'Flags pins marked as required that connect to nothing, unless the schematic marks them as left open on purpose.',
     check: (doc) => {
       const { components } = indexOf(doc);
+      const open = markedOpen(doc);
       return findUnconnectedPins(doc)
-        .filter((pin) => pin.required)
+        .filter((pin) => pin.required && !open.has(`${pin.componentId}/${pin.pinId}`))
         .map((pin) => ({ message: `${pin.label} is not connected.`, subjects: [ofPart(components.get(pin.componentId)!)] }));
     },
   },

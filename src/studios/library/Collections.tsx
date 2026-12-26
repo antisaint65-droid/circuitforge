@@ -3,7 +3,7 @@ import type { ComponentLibrary } from '@/shared/library/library';
 import type { ShapeSummary } from '@/shared/library/model';
 import type { Footprint, SymbolShape } from '@/shared/shapes/model';
 import { Button, Choice, ConfirmDialog, Dialog, PlainInput, Section, Select } from '@/shared/ui/controls';
-import { FootprintDrawing, SymbolDrawing } from './drawings';
+import { FootprintDrawing, SymbolDrawing } from '@/shared/ui/drawings';
 import { BackToList, CARD, categoryOptions, Origin, plural, Problem, Source } from './pieces';
 import { PAGE } from './state';
 

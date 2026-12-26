@@ -7,7 +7,7 @@ import { findNetOfPin } from './operations';
  * can see a schematic or a board, so parts that touch are still not connected.
  */
 
-export type ConnectionDecision = 'move' | 'second_driver' | 'voltage';
+export type ConnectionDecision = 'move' | 'second_driver' | 'voltage' | 'merge';
 
 export interface ConnectionDiagnostic {
   code:
@@ -17,11 +17,14 @@ export interface ConnectionDiagnostic {
     | 'power-ground-short'
     | 'already-connected-elsewhere'
     | 'second-driver'
-    | 'voltage-outside-pin-limits';
+    | 'voltage-outside-pin-limits'
+    | 'joins-two-nets';
   /** `blocking` cannot be approved. `needs_decision` proceeds once `decision` is approved. */
   level: 'blocking' | 'needs_decision';
   message: string;
   decision?: ConnectionDecision;
+  /** For `joins-two-nets`: either name may be kept. */
+  netIds?: string[];
 }
 
 export interface ConnectionContext {
