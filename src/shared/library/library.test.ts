@@ -6,7 +6,7 @@ import { mm } from '../core/units';
 import type { StorageDriver } from '../persistence/driver';
 import { createMemoryDriver } from '../persistence/memoryDriver';
 import type { Footprint } from '../shapes/model';
-import { type ImportFile, readLibraryFiles } from './exchange';
+import { IMPORT_LIMITS, type ImportFile, readLibraryFiles, toBase64 } from './exchange';
 import { type ComponentLibrary, createComponentLibrary } from './library';
 import { makeBoxSymbol, makeFootprint } from './makers';
 import type { PartDraft } from './model';
@@ -191,9 +191,17 @@ describe('deleting', () => {
     const { id } = await make();
     const draft = must(await library.startDraft({ id, as: 'copy' }));
     must(await library.remove(id));
+    // Read back from storage, since publishing the copy would quietly write a lost shape again.
+    expect((await createLibraryRepository(driver).shapes(['sym-four@1'], ['fp-four@1'])).footprints).toHaveLength(1);
     expect(why(await library.removeShape('footprint', 'fp-four'))).toContain('uses this');
     must(await library.publish((await library.draft(draft))!, ''));
     expect(library.search('copy').matches).toHaveLength(1);
+  });
+  it('is refused when a version cannot be read, because it may still name shapes', async () => {
+    const { id } = await make();
+    await driver.transaction(['library'], 'write', (tx) => tx.put('library', `component/${id}/000009`, { from: 'a newer app' }));
+    expect(why(await library.remove(id))).toContain('cannot read');
+    expect(await library.bundle(id)).not.toBeNull();
   });
   it('keeps a 3D file that a project still names', async () => {
     const { sha256 } = must(await library.addModel('body.glb', makeGlb()));
@@ -336,6 +344,13 @@ describe('import and export', () => {
       expect((await library.acceptImport(plan, all(plan))).ok).toBe(false);
     }
     expect(library.store.getState().components).toEqual(before);
+  });
+  it('refuses a file that is too large, and a 3D file that is not the one it claims', async () => {
+    const large = await library.planImport([file('big.json', ' '.repeat(IMPORT_LIMITS.fileBytes + 1))]);
+    expect(large.notes).toEqual([{ level: 'refused', item: 'big.json', message: 'Larger than 25 MB.' }]);
+    const swapped = JSON.stringify({ kind: 'circuitforge-library', formatVersion: 1, models: [{ sha256: 'a'.repeat(64), name: 'body.glb', base64: toBase64(makeGlb()) }] });
+    const plan = await library.planImport([file('x.json', swapped)]);
+    expect([plan.models, plan.notes.map((n) => n.message)]).toEqual([[], ['The 3D file does not match its fingerprint, so it was left out.']]);
   });
   it('will not add a part that has errors, even when asked to', async () => {
     const { id } = await make();

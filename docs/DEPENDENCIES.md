@@ -28,6 +28,7 @@ No package has been added, removed or upgraded since Phase 1.
 | An IndexedDB wrapper | The storage port needs four methods |
 | A schema library such as Zod | About 100 lines cover what the models use. Switch if they need unions, transforms or richer errors; only `core/schema.ts` and the `model.ts` files would change. |
 | A PWA plugin | One script lists the built files |
+| A KiCad or glTF library | The parts of each format in use are small, and reading untrusted files in our own strict code keeps the limits ours |
 | Web fonts, icon set | Nothing extra to download or to be missing offline |
 
 ## Deferred

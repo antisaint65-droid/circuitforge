@@ -2,7 +2,7 @@
 
 A mobile-first electronics engineering platform: one Hub, six studios, one shared project.
 
-**Status: Phase 3, Hub and workspace.** The Hub, search, revisions, project workspace, settings and the engineering core work. All six studios are labelled placeholders. See [docs/STATUS.md](docs/STATUS.md).
+**Status: Phase 4, Component Library.** The Hub, project workspace, engineering core and Component Library work. The other five studios are labelled placeholders. See [docs/STATUS.md](docs/STATUS.md).
 
 ## Run it
 
@@ -33,4 +33,4 @@ GitHub runs every check and publishes the app at <https://antisaint65-droid.gith
 | `src/studios/*` | One self-contained module per studio, each with a README |
 | `src/shared` | Data models and services every studio uses |
 | `tests` | Architecture and browser tests; unit tests sit beside the code |
-| `docs` | [Architecture](docs/ARCHITECTURE.md), [engineering API](docs/ENGINEERING_API.md), [data model](docs/DATA_MODEL.md), [electrical rules](docs/ELECTRICAL_RULES.md), [build and deploy](docs/BUILD_AND_DEPLOY.md), [dependencies](docs/DEPENDENCIES.md), [status and roadmap](docs/STATUS.md) |
+| `docs` | [Architecture](docs/ARCHITECTURE.md), [engineering API](docs/ENGINEERING_API.md), [data model](docs/DATA_MODEL.md), [component library](docs/COMPONENT_LIBRARY.md), [electrical rules](docs/ELECTRICAL_RULES.md), [build and deploy](docs/BUILD_AND_DEPLOY.md), [dependencies](docs/DEPENDENCIES.md), [status and roadmap](docs/STATUS.md) |

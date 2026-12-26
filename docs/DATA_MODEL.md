@@ -79,23 +79,26 @@ Component ids and pin ids are permanent. Pin numbers and names may change betwee
 
 Each entry in `specifications` states its `basis`: `manufacturer`, `user` or `estimated`. Manufacturer figures should name a source, and a check warns when one does not. The app cannot confirm that a figure matches its datasheet. A placed part's `value` and `parameters` are always what the designer typed.
 
-**Planned:** a versioned library store, showing that an update exists, a screen for reviewing one, two versions of the same part in one project, and marking withdrawn versions.
+The library itself, its versions, sources and files are described in [COMPONENT_LIBRARY.md](COMPONENT_LIBRARY.md).
+
+**Planned:** two versions of the same part in one project, and marking withdrawn versions.
 
 ## Changing the format
 
-The current format is 3.
+The current format is 4.
 
 | Version | Change |
 |---|---|
 | 1 | Phase 1 |
 | 2 | Net kind, voltage limits, domains, differential pairs; definition versions and specifications. Old nets become `unspecified`; nothing is guessed. |
 | 3 | Shapes, extra design rules, faults, manufacturing jobs. All start empty. |
+| 4 | Library parts: packages, ratings, sources, drawings, 3D models. Every new field is optional, so nothing in the project changes. |
 
 Raise `PROJECT_FORMAT_VERSION`, then add a step to `project/migrations.ts` that turns the old version into the new one, with a test. A new optional field needs the bump too, because older apps refuse fields they do not know.
 
 ## Storage
 
-IndexedDB database `circuitforge`, version 2:
+IndexedDB database `circuitforge`, version 3:
 
 | Store | Key | Value |
 |---|---|---|
@@ -105,5 +108,6 @@ IndexedDB database `circuitforge`, version 2:
 | `settings` | `app`, `education-progress` | App settings; lessons read on this device |
 | `revisions` | project id / revision | What each save changed |
 | `records` | project id / kind / id | Simulation results, firmware images |
+| `library`, `library_index`, `models` | See COMPONENT_LIBRARY.md | The component library |
 
 localStorage briefly holds unsaved work and settings; see ARCHITECTURE.md.

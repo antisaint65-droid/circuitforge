@@ -9,6 +9,7 @@ How studios read and change a project. A studio receives `api` in its props, alr
 | Listen | `api.events` |
 | Undo | `api.undo()`, `api.redo()` |
 | Store results and firmware | `api.records` |
+| Find parts | `api.library`, see [COMPONENT_LIBRARY.md](COMPONENT_LIBRARY.md) |
 
 Import model types from `@/shared/engineering/models`.
 
@@ -59,7 +60,7 @@ On failure the project is exactly as it was, and `error` holds:
 | Command | Needs write access to |
 |---|---|
 | `component.add`, `component.update`, `component.remove` | `components` |
-| `definition.update` | `definitions` |
+| `definition.update`, `definition.add`, `definition.remove` | `definitions` |
 | `net.create`, `net.update`, `net.remove`, `net.merge` | `connectivity` |
 | `pin.connect`, `pin.disconnect`, `domain.create` | `connectivity` |
 | `footprint.add`, `symbol.add` | `shapes` |
@@ -96,7 +97,7 @@ const result = api.executeAll('Auto-place', commands, { basedOn });
 
 ## Asking
 
-`project()`, `component(id)`, `componentByReference('R1')`, `definitionOf(componentId)`, `pin(ref)`, `net(id)`, `netByName('GND')`, `netOfPin(ref)`, `connectedPins(ref)`, `unconnectedPins()`, `netlist()` answer at once. `diagnostics()` and `revisions()` return promises.
+`project()`, `component(id)`, `componentByReference('R1')`, `definitionOf(componentId)`, `partView(componentId)`, `pin(ref)`, `net(id)`, `netByName('GND')`, `netOfPin(ref)`, `connectedPins(ref)`, `unconnectedPins()`, `netlist()` answer at once. `diagnostics()` and `revisions()` return promises.
 
 Answers are live, frozen data. Changing one throws. With no project open they are null or empty.
 

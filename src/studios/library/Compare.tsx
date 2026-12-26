@@ -69,7 +69,7 @@ export function Compare({ library }: { library: ComponentLibrary }) {
         <table className="w-full border-collapse text-left">
           <thead>
             <tr>
-              <td className="w-32" />
+              <td />
               {parts.map((d) => (
                 <th key={d.id} scope="col" className="min-w-40 p-2 align-bottom">
                   <a href={href(`part-${d.id}`)} className={LINK}>
@@ -93,7 +93,7 @@ export function Compare({ library }: { library: ComponentLibrary }) {
                 const differs = new Set(r.values).size > 1;
                 return (
                   <tr key={r.label} className="border-t border-line">
-                    <th scope="row" className="py-2 pr-3 align-top font-normal text-muted">
+                    <th scope="row" className="min-w-28 py-2 pr-3 align-top font-normal text-muted">
                       {r.label}
                     </th>
                     {r.values.map((v, i) => (

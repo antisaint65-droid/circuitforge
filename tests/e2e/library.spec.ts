@@ -318,6 +318,51 @@ test('the library works without internet', async ({ page, context }) => {
   await context.setOffline(false);
 });
 
+test('every form fits the narrowest phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const dialog = page.getByRole('dialog');
+  const fits = async (what: string) => {
+    await expect(dialog).toBeVisible();
+    const over = await dialog.evaluate((d) => {
+      const right = d.getBoundingClientRect().right;
+      return { sideways: d.scrollWidth - d.clientWidth, outside: [...d.querySelectorAll<HTMLElement>('input:not(.sr-only), select, button, textarea')].filter((e) => e.offsetParent !== null && e.getBoundingClientRect().right > right + 0.5).length };
+    });
+    expect([what, over]).toEqual([what, { sideways: 0, outside: 0 }]);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  };
+  await makePart(page);
+  await page.getByRole('button', { name: 'Make a footprint' }).click();
+  await fits('footprint maker');
+  await page.getByRole('button', { name: 'Use one from the library' }).click();
+  await fits('shape list');
+  await page.getByRole('button', { name: 'Match pins to pads' }).click();
+  await fits('pin to pad');
+  await main(page).getByRole('button', { name: /^1.*mm/ }).click();
+  await dialog.getByLabel('Kind', { exact: true }).selectOption('through_hole');
+  await fits('pad');
+  await page.getByRole('button', { name: 'Add shape' }).click();
+  await fits('shape');
+  await tab(page, 'Pins');
+  await main(page).getByRole('button', { name: /^1/ }).click();
+  await fits('pin');
+  await tab(page, 'Ratings');
+  await page.getByRole('button', { name: 'Add a rating' }).click();
+  await dialog.getByLabel('Source', { exact: true }).selectOption('manufacturer');
+  await fits('rating');
+  await go(page, '#studio-library');
+  await page.getByRole('button', { name: 'Filters' }).click();
+  await dialog.getByLabel('Property', { exact: true }).selectOption('thermal_resistance_ja');
+  await fits('filters');
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  await dialog.getByRole('button', { name: 'Clear filters' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Compare NE555').check();
+  await page.getByLabel('Compare SN74HC00').check();
+  await page.getByRole('button', { name: 'Compare', exact: true }).click();
+  expect((await page.getByRole('rowheader', { name: 'Maker' }).boundingBox())!.width).toBeGreaterThan(100);
+});
+
 test('every library page fits every screen, and every control can be tapped @layout', async ({ page }) => {
   await makePart(page, 'A part with a name long enough to cause trouble on a phone');
   const draft = new URL(page.url()).hash;

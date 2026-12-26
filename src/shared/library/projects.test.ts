@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { makeGlb } from '../../../tests/fixtures/library';
 import type { ComponentDefinition } from '../components/model';
+import { pinsByPad } from '../components/packages';
 import { mm } from '../core/units';
 import { createEngineeringCore, type EngineeringApi, type EngineeringCore } from '../engineering/api';
 import { createMemoryDriver } from '../persistence/memoryDriver';
@@ -153,6 +154,12 @@ describe('packages', () => {
       doc.pcb.tracks = [{ id: 't', netId: net, layerId: 'f-cu', width: mm(0.25), start: { x: mm(-0.975), y: 0 }, end: { x: mm(-5), y: 0 } }];
       expect([packageId, findCopperConflicts(doc).length]).toEqual([packageId, shorts]);
     }
+  });
+  it('let a stated mapping win over a number that happens to match', async () => {
+    const { definition } = await twoWay();
+    // Pin 2 is said to reach pad 1, and pin 1 says nothing, so its own number would claim the same pad.
+    const chosen = { ...definition.packages![0]!, pads: { p2: ['1'] } };
+    expect(pinsByPad(definition, chosen).get('1')!.id).toBe('p2');
   });
   it('that do not exist are refused', async () => {
     const bundle = await twoWay();

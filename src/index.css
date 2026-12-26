@@ -88,6 +88,10 @@
     overflow-wrap: anywhere;
     -webkit-tap-highlight-color: transparent;
   }
+  /* Browsers keep a fieldset as wide as its widest control, which pushes it off a narrow screen. */
+  fieldset {
+    min-width: 0;
+  }
   button,
   select,
   summary {

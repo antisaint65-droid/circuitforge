@@ -1,6 +1,6 @@
 # Status
 
-Version 0.4.0: Phase 3, Hub integration and workspace. No studio has been built.
+Version 0.5.0: Phase 4, the Component Library engine. It is the first working studio.
 
 Test results belong to a commit, so they are not copied here. See the [CI runs](https://github.com/antisaint65-droid/circuitforge/actions/workflows/ci.yml).
 
@@ -11,21 +11,26 @@ Test results belong to a commit, so they are not copied here. See the [CI runs](
 - **Revisions:** what each save changed, from which studio, and when
 - **Workspace:** the same header and panel on every project page and studio
 - **Settings:** learning (with studio overrides), theme, motion, rendering, performance, offline copy, units, what each studio shows first
-- **Search:** projects, studios, settings, templates and built-in parts, and the parts and nets of the open project
+- **Search:** projects, studios, settings, templates and library parts, and the parts and nets of the open project
+- **Component Library:** search, categories, filters, compare, make and edit parts with symbols, footprints and ratings, versions, sources, checks, KiCad and CircuitForge import and export, 3D model files. See COMPONENT_LIBRARY.md.
 - **Engineering core:** models, connectivity, transactions, commands, events, recovery, migrations, 23 checks. See ENGINEERING_API.md and ELECTRICAL_RULES.md.
 
 ## Placeholders
 
-All six studios. Each says so, lists what is planned, and shows real counts from the project. None has working tools.
+Schematic, 3D, Test Bench, Firmware and Mechanical. Each says so, lists what is planned, and shows real counts from the project. None has working tools.
+
+Inside the library, one thing is a port with nothing behind it: STEP conversion.
 
 ## Works, with limits
 
-- **Rendering quality** controls interface animation. Nothing draws in 3D yet.
+- **Rendering quality** controls interface animation. It also limits the library's 3D preview.
 - **Battery saver** limits heavy jobs and holds background work. The app has little of either so far. Its thresholds have not been tuned on a phone.
 - **Per-studio settings** cover lessons and the first view, because there is nothing else to set yet.
 - **Search** does not look inside projects that are not open.
 - **The revision log** cannot restore a revision; checkpoints do that. Saves made before 0.3 are not in it, and those made with 0.3 say less.
-- **KiCad** files are read and recognised, not converted.
+- **KiCad** symbols and footprints convert both ways. Boards, schematics and projects do not.
+- **Library parts in a project** are listed and versioned. Placing them on a drawing waits for the Schematic Studio.
+- **3D preview** is a simple check view. STEP files are stored and not shown.
 - **Undo history** is lost when the app closes.
 
 ## Not implemented
@@ -34,4 +39,4 @@ Studio tools, simulation, firmware building, manufacturing files, native builds,
 
 ## Next
 
-Schematic Studio with a small part picker, then 3D Studio.
+To be decided with the project owner.

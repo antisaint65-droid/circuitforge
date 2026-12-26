@@ -54,7 +54,8 @@ src/
   shared/
     engineering/           the API studios use: commands, queries, events, model names
     core/                  ids, units, geometry, Result, runtime schema
-    components/            part definitions, placed parts, ownership rules
+    components/            part definitions, packages, ratings, sources, placed parts, ownership rules
+    library/               the component library: storage, versions, search, checks, import, 3D files
     connectivity/          nets, net classes, merge rules, net operations, netlist
     schematic/ pcb/ simulation/ firmware/ mechanical/ shapes/ manufacturing/
     records/               simulation results and firmware images, stored beside projects
@@ -64,7 +65,7 @@ src/
     validation/            rules, engine, worker, service
     education/             lessons and the Learning Engine
     settings/              app settings
-    kicad/                 S-expression reader/writer, file recognition, adapter port
+    kicad/                 S-expression reader/writer, symbol and footprint import and export, adapter port for whole projects
     workers/               typed worker messaging
     resources/             device resource manager and job queue
     studio/                studio contract, ids, gateway
@@ -87,6 +88,8 @@ tests/fixtures/            a real Phase 1 project file; never regenerate it
 7. Three.js and React Three Fiber are imported only by the 3D Studio.
 8. Only `app/services.ts` starts workers, so nothing bypasses the resource manager.
 9. No text in the app calls a design safe or certified.
+10. Nothing runs text as code or writes raw HTML.
+11. Only the Component Library may edit the library.
 
 ## Decisions
 
@@ -227,4 +230,5 @@ A failed download and a crash are told apart. Both leave the project, the header
 - **Whole-document saves.** Splitting storage by slice would make saves of large boards cheaper but atomic writes harder. Decide with real boards and phone measurements.
 - **Net classes when merging.** A merge asks whenever classes differ, even if one is Default. Phase 2 may show that Default should simply give way.
 - **Undo after a restart.** History is lost when the app closes; checkpoints cover that today.
-- **Library storage.** Where published versions live, and whether they sync, belongs to the Component Library phase.
+- **Library sync.** The library lives on one device. Whether and how it syncs is undecided.
+- **STEP conversion.** The port exists. A converter is a large WebAssembly download, so it needs a decision about size and licence.
