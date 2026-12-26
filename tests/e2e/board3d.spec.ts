@@ -9,7 +9,10 @@ import { makeGlb } from '../fixtures/library';
  */
 const FORMAT_4 = readFileSync('tests/fixtures/format4-project.cforge.json', 'utf8');
 
+let refused = false;
 test.beforeEach(({ page }) => {
+  refused = false;
+  test.setTimeout(120_000);
   page.on('pageerror', (error) => {
     throw error;
   });
@@ -17,6 +20,8 @@ test.beforeEach(({ page }) => {
     // Three.js reports misuse, removed features and shader faults on the console and carries on.
     // The one it may say: a context that is already lost cannot be handed back a second time.
     if (/WEBGL_lose_context extension not supported/.test(message.text())) return;
+    // Expected only in the test that takes WebGL away, which then checks what the person is told.
+    if (refused && /Error creating WebGL context/.test(message.text())) return;
     // React Three Fiber 9.8.2 still makes a THREE.Clock for itself. This app does not use one.
     if (message.text().includes('THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.')) return;
     if (/THREE\.|R3F|shader/i.test(message.text()) && ['error', 'warning'].includes(message.type())) throw new Error(message.text());
@@ -32,6 +37,8 @@ const fill = async (field: Locator, value: string) => {
   await field.fill(value);
   await field.press('Enter');
 };
+/** The first picture. Drawing in software, the test machine can need many seconds for what a phone's graphics chip does at once. */
+const drawn = (page: Page) => expect(board(page)).toHaveAttribute('data-camera', /\d/, { timeout: 25_000 });
 const camera = async (page: Page) => (await board(page).getAttribute('data-camera'))!.split(' ').map(Number) as [number, number, number];
 /** The camera glides between views, so wait until it has arrived. */
 const settled = async (page: Page) => {
@@ -62,7 +69,7 @@ async function newProject(page: Page, name: string, template = 'Routed 4-layer e
 }
 async function openBoard(page: Page, id: string) {
   await go(page, `#p-${id}-board3d`);
-  await expect(board(page)).toHaveAttribute('data-camera', /\d/);
+  await drawn(page);
   await settled(page);
 }
 const stored = (page: Page, id: string) =>
@@ -441,6 +448,7 @@ test('losing the graphics context is explained and can be recovered', async ({ p
 });
 
 test('without WebGL the board can still be read and edited', async ({ page }) => {
+  refused = true;
   await page.addInitScript(() => {
     const real = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
@@ -495,7 +503,6 @@ test('Hub settings steer the renderer', async ({ page }) => {
 });
 
 test('graphics memory is returned after edits and after leaving', async ({ page }) => {
-  test.slow();
   const id = await newProject(page, 'Memory');
   await openBoard(page, id);
   await tab(page, 'Parts');
@@ -518,7 +525,7 @@ test('graphics memory is returned after edits and after leaving', async ({ page 
     await go(page, `#p-${id}`);
     await expect(board(page)).toHaveCount(0);
     await go(page, `#p-${id}-board3d`);
-    await expect(board(page)).toHaveAttribute('data-camera', /\d/);
+    await drawn(page);
   }
   expect(seen.filter((text) => /too many active webgl/i.test(text))).toEqual([]);
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -542,11 +549,11 @@ test('3D stays out of the first download, then works offline', async ({ page, co
   await expect(button(page, /^R1/)).toBeVisible();
   await context.setOffline(false);
   await page.reload();
-  await expect(board(page)).toHaveAttribute('data-camera', /\d/);
+  await drawn(page);
   await expect.poll(kept).toBe(1);
   await context.setOffline(true);
   await page.reload();
-  await expect(board(page)).toHaveAttribute('data-camera', /\d/);
+  await drawn(page);
   await context.setOffline(false);
 });
 

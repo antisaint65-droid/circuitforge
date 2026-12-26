@@ -232,20 +232,12 @@ function QuickEdit({ placement, edit }: { placement: ProjectDocument['pcb']['foo
 
 type ViewerProps = Omit<Parameters<typeof import('./View3D').default>[0], 'resources' | 'quality' | 'paused' | 'still' | 'onLost' | 'onRestored' | 'onReady'> & { fallback: ReactNode };
 
-let supported: boolean | null = null;
-/** Asked once. The trial context is given straight back, because phones allow only a few at a time. */
-function hasWebGl(): boolean {
-  if (supported === null) {
-    try {
-      const context = document.createElement('canvas').getContext('webgl2');
-      supported = context !== null;
-      context?.getExtension('WEBGL_lose_context')?.loseContext();
-    } catch {
-      supported = false;
-    }
-  }
-  return supported;
-}
+/**
+ * Rules out browsers that have never heard of WebGL 2. One that has may still
+ * refuse, and only asking tells. The renderer asks for itself, because a trial
+ * context would cost a phone about a second and one of the few it allows.
+ */
+const knowsWebGl = () => 'WebGL2RenderingContext' in window;
 
 function useStill(): boolean {
   const motion = useSettings((s) => preference(s.settings, 'motion'));
@@ -276,7 +268,7 @@ function Viewer({ fallback, ...props }: ViewerProps) {
     setLost(false);
     setAttempt((n) => n + 1);
   };
-  if (!hasWebGl()) return <Stopped title="3D is not available in this browser" fallback={fallback}>The board is still here, and every tool below still works.</Stopped>;
+  if (!knowsWebGl()) return <Unavailable fallback={fallback} />;
   return (
     <ViewerBoundary
       key={attempt}
@@ -306,21 +298,32 @@ function Viewer({ fallback, ...props }: ViewerProps) {
   );
 }
 
-class ViewerBoundary extends Component<{ children: ReactNode; onRetry: () => void; fallback: ReactNode }, { problem: 'load' | 'crash' | null }> {
-  override state: { problem: 'load' | 'crash' | null } = { problem: null };
+class ViewerBoundary extends Component<{ children: ReactNode; onRetry: () => void; fallback: ReactNode }, { problem: 'load' | 'refused' | 'crash' | null }> {
+  override state: { problem: 'load' | 'refused' | 'crash' | null } = { problem: null };
   static getDerivedStateFromError(error: unknown) {
+    if (error instanceof Error && /webgl/i.test(error.message)) return { problem: 'refused' as const };
     // Browsers word a failed download differently, but always as a TypeError about the module.
     return { problem: error instanceof TypeError && /import|module|fetch/i.test(error.message) ? ('load' as const) : ('crash' as const) };
   }
   override render() {
     const { problem } = this.state;
     if (!problem) return this.props.children;
+    if (problem === 'refused') return <Unavailable fallback={this.props.fallback} onRetry={this.props.onRetry} />;
     return (
       <Stopped title={problem === 'load' ? 'The 3D view is not downloaded yet' : 'The 3D view stopped'} fallback={this.props.fallback} onRetry={this.props.onRetry}>
         {problem === 'load' ? 'It downloads the first time you open a board, then works offline. Connect and try again. Every tool below works without it.' : 'Your project was not changed by this. Every tool below still works.'}
       </Stopped>
     );
   }
+}
+
+/** Also reached when too many tabs hold a 3D view, so trying again can help. */
+function Unavailable({ fallback, onRetry }: { fallback: ReactNode; onRetry?: () => void }) {
+  return (
+    <Stopped title="3D is not available in this browser" fallback={fallback} onRetry={onRetry}>
+      The board is still here, and every tool below still works.
+    </Stopped>
+  );
 }
 
 function Stopped({ title, children, fallback, onRetry }: { title: string; children: ReactNode; fallback: ReactNode; onRetry?: () => void }) {

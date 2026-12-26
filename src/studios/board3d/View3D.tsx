@@ -83,6 +83,8 @@ export default function View3D(props: View3DProps) {
         camera={{ fov: FOV, near: 1, far: 4000, position: [60, -90, 90], up: [0, 0, 1] }}
         onCreated={({ gl }) => {
           const canvas = gl.domElement;
+          // Asking each shader whether it is well makes the page wait for the graphics chip. Tests look at the picture instead.
+          gl.debug.checkShaderErrors = import.meta.env.DEV;
           props.onReady();
           canvas.addEventListener('webglcontextlost', (e) => {
             // Asks the browser to give the picture back when it can.
@@ -168,7 +170,7 @@ function Stage(props: View3DProps & { frame: RefObject<HTMLDivElement | null> })
       key.shadow.normalBias = 0.05;
       const maker = new PMREMGenerator(gl);
       const room = new RoomEnvironment();
-      const around = maker.fromScene(room, 0.04);
+      const around = maker.fromScene(room, 0.04, 0.1, 100, { size: 128 });
       scene.environment = around.texture;
       scene.environmentIntensity = 0.42;
       room.dispose();

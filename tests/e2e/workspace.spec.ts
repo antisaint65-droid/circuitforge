@@ -199,7 +199,8 @@ test('moving around starts one worker and checks an unchanged design once', asyn
   const start = await asked();
   for (const studio of STUDIO_IDS) {
     await go(page, `#p-${id}-${studio}`);
-    await expect(studio === 'library' ? page.getByRole('link', { name: /^NE555/ }) : page.getByText('Placeholder: this studio is not built yet')).toBeVisible();
+    const sign = studio === 'library' ? page.getByRole('link', { name: /^NE555/ }) : studio === 'board3d' ? page.getByRole('tablist', { name: 'Board tools' }) : page.getByText('Placeholder: this studio is not built yet');
+    await expect(sign).toBeVisible();
   }
   await go(page, `#p-${id}`);
   await rename(page, 'Quiet, renamed');

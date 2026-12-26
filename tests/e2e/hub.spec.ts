@@ -43,6 +43,11 @@ test('every studio opens with the same project, and those not built yet say so',
       await expect(page.getByRole('button', { name: 'New part' })).toBeVisible();
       await expect(page.getByText('In this project').first()).toBeVisible();
       await expect(page.getByText('Placeholder')).toBeHidden();
+    } else if (name === '3D Studio') {
+      // The example's three parts, waiting to be placed.
+      await expect(page.getByRole('heading', { name: 'Not on the board yet' })).toBeVisible();
+      await expect(page.getByText('330 Ω')).toBeVisible();
+      await expect(page.getByText('Placeholder')).toBeHidden();
     } else {
       await expect(page.getByText('Placeholder: this studio is not built yet')).toBeVisible();
       await page.getByText('Project data').click();

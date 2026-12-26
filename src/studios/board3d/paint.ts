@@ -16,25 +16,37 @@ export interface Sheet {
 }
 type Pen = CanvasRenderingContext2D;
 
+/** One canvas, used again for every sheet. A fresh one each time costs a phone a second of tidying up. */
+let scratch: HTMLCanvasElement | null = null;
+/** Hands the canvas's memory back once a view closes. */
+export function dropScratch(): void {
+  if (scratch) scratch.width = scratch.height = 0;
+  scratch = null;
+}
+const STRIP = 64;
+
 export function paintSheet({ box, dots }: Sheet, draw: (pen: Pen, dotsPerNm: number) => void): DataTexture | null {
   // Tests without a browser have no canvas. The scene then simply has no sheets.
   if (typeof document === 'undefined') return null;
   const [w, h] = [box.maxX - box.minX, box.maxY - box.minY];
   const scale = Math.min(dots / Math.max(w, h), 40 / 1e6);
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(2, Math.ceil(w * scale));
-  canvas.height = Math.max(2, Math.ceil(h * scale));
+  const canvas = (scratch ??= document.createElement('canvas'));
+  const [across, down] = [Math.max(2, Math.ceil(w * scale)), Math.max(2, Math.ceil(h * scale))];
+  // Setting a size also clears the canvas and everything set on its pen.
+  canvas.width = across;
+  canvas.height = down;
   const pen = canvas.getContext('2d', { willReadFrequently: true });
   if (!pen) return null;
-  pen.setTransform(canvas.width / w, 0, 0, canvas.height / h, (-box.minX * canvas.width) / w, (-box.minY * canvas.height) / h);
+  pen.setTransform(across / w, 0, 0, down / h, (-box.minX * across) / w, (-box.minY * down) / h);
   pen.fillStyle = pen.strokeStyle = '#fff';
   pen.lineJoin = pen.lineCap = 'round';
   draw(pen, scale);
-  const { data } = pen.getImageData(0, 0, canvas.width, canvas.height);
-  const solid = new Uint8Array(canvas.width * canvas.height);
-  for (let i = 0; i < solid.length; i++) solid[i] = data[i * 4 + 3]!;
-  canvas.width = canvas.height = 0;
-  const texture = new DataTexture(solid, Math.max(2, Math.ceil(w * scale)), Math.max(2, Math.ceil(h * scale)), RedFormat, UnsignedByteType);
+  const solid = new Uint8Array(across * down);
+  for (let top = 0; top < down; top += STRIP) {
+    const { data } = pen.getImageData(0, top, across, Math.min(STRIP, down - top));
+    for (let i = 3, at = top * across; i < data.length; i += 4) solid[at++] = data[i]!;
+  }
+  const texture = new DataTexture(solid, across, down, RedFormat, UnsignedByteType);
   texture.unpackAlignment = 1;
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;

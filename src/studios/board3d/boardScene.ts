@@ -35,7 +35,7 @@ import type { ProjectDocument } from '@/shared/project/model';
 import { type BoardItems, collectItems, contentBox, type PlacedPart } from './boardItems';
 import { buildPackage, type PartMaterial } from './packageGeometry';
 import { describePackage, ledColor, type PackageShape } from './packageShape';
-import { clipTo, dab, erase, fillShape, paintPrint, paintSheet, type Sheet } from './paint';
+import { clipTo, dab, dropScratch, erase, fillShape, paintPrint, paintSheet, type Sheet } from './paint';
 import { Triangles, type XY } from './solids';
 
 /**
@@ -812,6 +812,7 @@ export class BoardScene {
     this.packages.clear();
     this.partMaterials.clear();
     this.doc = null;
+    dropScratch();
   }
 }
 
