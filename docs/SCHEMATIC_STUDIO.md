@@ -35,7 +35,7 @@ One finger slides the paper, or moves what is selected. Two fingers zoom. Below 
 | Sheets | Sheets, and sheets inside sheets |
 | Nets | Names, types and voltages |
 | Board | What the board has yet to catch up with |
-| Checks | Findings from the shared rules |
+| Checks | Findings from the shared [guardrails](GUARDRAILS.md) |
 
 A sheet inside another shows as a block. A label inside it that is marked for the block shows there as a connection.
 
@@ -56,4 +56,4 @@ A board that was never updated this way has no earlier state to compare with, an
 
 ## Not here yet
 
-Drawing buses, copying and pasting, text and drawn notes, and moving a wire's corners by hand. Checks beyond the shared rules belong to the Guardrail Engine.
+Drawing buses, copying and pasting, text and drawn notes, and moving a wire's corners by hand. 

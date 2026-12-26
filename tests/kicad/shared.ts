@@ -48,7 +48,7 @@ const tidy = (pins: string[]): string[] => (new Set(pins).size > 1 ? [[...new Se
 /** KiCad's netlist leaves out parts that are not for the board, and an export can add ones only the board had. */
 export const onlyParts = (groups: string[], references: ReadonlySet<string>): string[] => groups.flatMap((g) => tidy(g.split(' ').filter((p) => references.has(p.slice(0, p.lastIndexOf('.')))))).sort();
 
-/** Which of KiCad's checks looks for the same thing as each of these. */
+/** Which of KiCad's checks looks for the same thing as each of these. The first is its closest match; the others can say it too. */
 export const KICAD_SAYS: Record<string, readonly string[]> = {
   'track-too-narrow': ['track_width'],
   'via-too-small': ['via_diameter'],
@@ -67,7 +67,7 @@ export interface Judged {
   ids: string[];
 }
 /** This app's findings on a board, in terms KiCad's report can be held against. */
-export function judge(project: ProjectDocument): Judged[] {
+export function judge(project: ProjectDocument): { findings: Judged[]; unfitted: string[] } {
   const padIds = new Map<string, string>();
   const placementOf = new Map(project.pcb.footprints.map((f) => [f.componentId, f.id]));
   for (const placed of project.pcb.footprints) {
@@ -77,5 +77,8 @@ export function judge(project: ProjectDocument): Judged[] {
   }
   const idOf = (s: { kind: string; id: string }) =>
     s.kind === 'pad' ? (padIds.get(s.id) ?? '') : s.kind === 'component' ? uuidFor(`footprint ${placementOf.get(s.id)}`) : s.kind === 'item' ? uuidFor(`hole ${s.id}`) : uuidFor(`${s.kind} ${s.id}`);
-  return validateProject(project).findings.filter((f) => KICAD_SAYS[f.ruleId]).map((f) => ({ rule: f.ruleId, message: f.message, ids: f.subjects.map(idOf) }));
+  return {
+    findings: validateProject(project).findings.filter((f) => KICAD_SAYS[f.ruleId]).map((f) => ({ rule: f.ruleId, message: f.message, ids: f.subjects.map(idOf) })),
+    unfitted: project.components.filter((c) => c.doNotPopulate).map((c) => idOf({ kind: 'component', id: c.id })),
+  };
 }

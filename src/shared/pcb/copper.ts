@@ -191,6 +191,8 @@ export function collectCopper(doc: ProjectDocument): Copper[] {
   return items;
 }
 
+/** A distance this close to its limit counts as meeting it: half a thousandth of a millimetre, as in KiCad, and far finer than any factory. */
+export const MET = 500;
 const results = new WeakMap<ProjectDocument, CopperConflict[]>();
 
 /** Touching or too-close pairs of different nets, on a shared layer. Zones are not included. */
@@ -219,8 +221,10 @@ export function findCopperConflicts(doc: ProjectDocument): CopperConflict[] {
       const { minimum: required, setBy } = one.minimum >= two.minimum ? one : two;
       // Pads of one part are spaced by its footprint, so only real contact counts there.
       const samePart = a.kind === 'pad' && b.kind === 'pad' && a.id.split('/')[0] === b.id.split('/')[0];
+      // A pad with no connection that meets another pad of its own part is one piece of metal, drawn as two.
+      if (samePart && (a.netId === null || b.netId === null)) continue;
       // One nanometre of slack absorbs rounding from rotation.
-      if (gap <= 1 || (!samePart && gap < required - 1)) {
+      if (gap <= 1 || (!samePart && gap < required - MET)) {
         const pick = ({ id, kind, label, netId }: Copper) => ({ id, kind, label, netId });
         conflicts.push({ a: pick(a), b: pick(b), gap: Math.round(gap), required, setBy, at: closestSpot(a.outline, b.outline), layerId });
       }

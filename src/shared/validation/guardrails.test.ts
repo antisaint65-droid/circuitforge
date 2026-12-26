@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { board, chip, circuit, PAIRS, rating, resistor } from '../../../tests/fixtures/circuits';
+import { board, chip, circuit, led, PAIRS, rating, resistor } from '../../../tests/fixtures/circuits';
 import { type Bench, openBench } from '../../../tests/fixtures/studio';
 import { deepFreeze } from '../core/immutable';
 import { mm } from '../core/units';
@@ -64,6 +64,9 @@ describe('every finding', () => {
     const library = (await import('../library/builtin')).BUILTIN_PARTS.find((p) => p.definition.id === 'cf-ti-ne555')!;
     bench.run({ type: 'component.add', definition: library.definition, symbols: library.symbols, footprints: library.footprints, draw: { sheetId, position: { x: mm(50), y: mm(40) } } });
     const symbol = bench.project().schematic.sheets[0]!.symbols[0]!;
+    // A finding about the part's definition leads to where the part is.
+    const lost = { ...bench.project(), shapes: { ...bench.project().shapes, footprints: bench.project().shapes.footprints.map((f) => ({ ...f, pads: [] })) } };
+    expect(found(lost, 'pin-without-pad')[0]!.places).toMatchObject([{ view: 'schematic', symbolId: symbol.id }]);
     expect(found(bench.project(), 'supply-pin-open')[0]!.places).toEqual([{ view: 'schematic', sheetId, sheet: 'Main', at: symbol.position, symbolId: symbol.id }]);
   });
 });
@@ -109,6 +112,8 @@ describe('what is certain and what is not', () => {
     // An output that switches one colour of an LED in a shared case, and one that pulls down a relay or a gate.
     quiet('missing-pull-up', circuit({ U1: chip([['LED0', 'open_drain']]), D1: { kind: 'RGB LED', prefix: 'D', pins: [['A', 'passive'], ['R', 'passive'], ['G', 'passive'], ['B', 'passive']] } }, { X: { pins: 'U1.3 D1.2' } }));
     quiet('missing-pull-up', circuit({ Q1: { kind: 'NPN', prefix: 'Q', pins: [['C', 'open_collector'], ['B', 'input'], ['E', 'open_emitter']] }, C1: { kind: 'Capacitor', prefix: 'C', pins: [['1', 'passive'], ['2', 'passive']] } }, { X: { pins: 'Q1.1 C1.1' } }));
+    // Many legs do not make the output its own load.
+    expect(found(circuit({ K1: { kind: 'Module', prefix: 'A', pins: [['ALERT', 'open_drain'], ['X', 'input'], ['Y', 'input']] }, U1: chip([['IN', 'input']]) }, { X: { pins: 'K1.1 U1.3' } }), 'missing-pull-up')).toHaveLength(1);
     // One input on two legs, and a power input that is really a reference resistor's pin.
     quiet('undriven-input', circuit({ U1: chip([['PHASE', 'input'], ['PHASE', 'input']]) }, { X: { pins: 'U1.3 U1.4' } }));
     quiet('missing-decoupling', circuit({ U1: { kind: 'RAM', prefix: 'U', pins: [['ZQ', 'power_in']] }, R1: resistor('240 Ω') }, { ZQ: { pins: 'U1.1 R1.1' } }));
@@ -118,6 +123,45 @@ describe('what is certain and what is not', () => {
     quiet('output-conflict', circuit({ U1: chip([['SW', 'output'], ['SW', 'output']]) }, { X: { pins: 'U1.3 U1.4' } }));
     // A test point under a connector.
     quiet('parts-overlap', board({ X1: { x: 10, y: 10, body: [8, 5] }, TP1: { x: 10, y: 10, pads: [{ x: 0, y: 0 }] } }));
+  });
+  it('follows an LED through other LEDs to a resistor, or to none', () => {
+    const chain = (last: string) => circuit({ D1: led(), D2: led(), R1: resistor('100 Ω') }, { V: { pins: 'D1.2', kind: 'power', nominalVoltage: 12 }, M: { pins: 'D1.1 D2.2' }, ...(last === 'R1' ? { N: { pins: 'D2.1 R1.1' }, G: { pins: 'R1.2', kind: 'ground' as const } } : { G: { pins: 'D2.1', kind: 'ground' as const } }) });
+    expect(found(chain('R1'), 'led-without-resistor')).toEqual([]);
+    expect(found(chain('none'), 'led-without-resistor').map((f) => f.subjects[0]!.label)).toEqual(['D1', 'D2']);
+  });
+  it('takes the LED’s own voltage off before working out its current', () => {
+    const lamp = (ohms: string) => circuit({ R1: resistor(ohms), D1: led([rating('forward_voltage', 'characteristic', 'V', { typ: 2 }), rating('forward_current', 'absolute_maximum', 'A', { max: 0.025 })]) }, { V: { pins: 'R1.1', kind: 'power', nominalVoltage: 5 }, M: { pins: 'R1.2 D1.2' }, G: { pins: 'D1.1', kind: 'ground' } });
+    // 20 mA. Without the LED's 2 V it would look like 33 mA.
+    expect(found(lamp('150 Ω'), 'over-absolute-maximum')).toEqual([]);
+    expect(found(lamp('100 Ω'), 'over-absolute-maximum')[0]).toMatchObject({ assessment: 'heuristic', message: expect.stringContaining('about 30 mA') });
+  });
+  it('reports one figure once, and nothing for a part that is not fitted', () => {
+    const { bad } = PAIRS.find((p) => p.fault === 'a 5.5 V chip on 12 V')!;
+    expect(found(bad, 'over-absolute-maximum')).toHaveLength(1);
+    expect(found(bad, 'outside-recommended')).toEqual([]);
+    const absent = structuredClone(bad);
+    absent.components.find((c) => c.id === 'U1')!.doNotPopulate = true;
+    expect(found(absent, 'over-absolute-maximum')).toEqual([]);
+  });
+  it('sees copper that is nowhere near the board, and close holes within one footprint', () => {
+    const far = board({}, (d) => d.pcb.tracks.push({ id: 't', netId: 'A', layerId: 'f-cu', width: 250_000, start: { x: mm(80), y: mm(5) }, end: { x: mm(90), y: mm(5) } }));
+    expect(found(far, 'copper-near-edge')[0]!.message).toBe('A A track is outside the board.');
+    const hole = { y: 0, mount: 'through_hole' as const, width: mm(0.6), height: mm(0.6), drill: mm(0.4) };
+    const close = (gap: number) => board({ X1: { x: 10, y: 10, pads: [{ x: 0, ...hole }, { x: 0.4 + gap, ...hole }] } }, (d) => void (d.guardrails.profile = structuredClone(FAB_PROFILES[0]!)));
+    expect(found(close(0.05), 'holes-too-close')).toHaveLength(1);
+    // Overlapping ones are how some footprints draw a slot.
+    expect(found(close(-0.1), 'holes-too-close')).toEqual([]);
+  });
+  it('takes a gap within half a thousandth of a millimetre of its limit as met', () => {
+    const apart = (gap: number) => board({}, (d) => [10e6, 10e6 + 250_000 + gap].forEach((y, i) => d.pcb.tracks.push({ id: `t${i}`, netId: 'AB'[i]!, layerId: 'f-cu', width: 250_000, start: { x: mm(5), y }, end: { x: mm(9), y } })));
+    expect(found(apart(199_600), 'copper-clearance')).toEqual([]);
+    expect(found(apart(199_400), 'copper-clearance')).toHaveLength(1);
+  });
+  it('does not call an unconnected thermal pad under its own chip a short', () => {
+    const pads = [{ x: 0, y: 0 }, { x: 0.5, y: 0 }];
+    const joined = (nets: [string, string][]) => board({ X1: { x: 10, y: 10, pads } }, (d) => nets.forEach(([n, pinId]) => d.connectivity.nets.find((x) => x.name === n)!.pins.push({ componentId: 'X1', pinId })));
+    expect(found(joined([['A', 'p1']]), 'copper-short')).toEqual([]);
+    expect(found(joined([['A', 'p1'], ['B', 'p2']]), 'copper-short')).toHaveLength(1);
   });
   it('tells joined outputs of one chip from two chips fighting', () => {
     const gates = (second: string) => circuit({ U1: chip([['1Y', 'output'], ['2Y', 'output']]), U2: chip([['1Y', 'output'], ['2Y', 'output']]) }, { X: { pins: `U1.3 ${second}` } });
@@ -216,6 +260,9 @@ describe('the commands', () => {
 
     bench.run({ type: 'guardrails.profile', profile: 'oshpark-2' });
     expect(bench.project().guardrails.profile).toEqual(FAB_PROFILES[0]);
+    bench.run({ type: 'guardrails.profile', profile: 'oshpark-4' });
+    expect(bench.project().guardrails.profile).toEqual(FAB_PROFILES[1]);
+    bench.run({ type: 'guardrails.profile', profile: 'oshpark-2' });
     expect(bench.refusal({ type: 'guardrails.profile', profile: { name: 'Mine', limits: {} } })).toContain('at least one limit');
     expect(bench.refusal({ type: 'guardrails.profile', profile: { name: 'Mine', limits: { clearance: -1 } } })).not.toBe('accepted');
     bench.run({ type: 'guardrails.profile', profile: { name: 'Mine', limits: { clearance: mm(0.5) } } });

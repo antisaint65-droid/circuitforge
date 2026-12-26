@@ -62,13 +62,14 @@ On failure the project is exactly as it was, and `error` holds:
 | `component.add`, `component.update`, `component.remove` | `components` |
 | `definition.update`, `definition.add`, `definition.remove` | `definitions` |
 | `net.create`, `net.update`, `net.remove`, `net.merge` | `connectivity` |
-| `pin.connect`, `pin.disconnect`, `domain.create` | `connectivity` |
+| `pin.connect`, `pin.disconnect`, `domain.create`, `domain.update`, `domain.remove` | `connectivity` |
 | `wire.add`, `label.add`, `power.add`, `no_connect.add`, `drawing.remove` | `connectivity` |
 | `symbol.place`, `symbol.remove`, `symbol.turn`, `drawing.move`, `sheet.add`, `sheet.update`, `sheet.remove` | `schematic` |
 | `footprint.add`, `symbol.add` | `shapes` |
 | `placement.add`, `placement.update`, `placement.remove`, `board.update`, `board.sync` | `pcb` |
 | `mounting_hole.add`, `mounting_hole.update`, `mounting_hole.remove` | `mechanical` |
-| `design_rule.create`, `design_rule.remove` | `designRules` |
+| `design_rule.create`, `design_rule.update`, `design_rule.remove` | `designRules` |
+| `guardrails.profile`, `guardrails.severity` | `guardrails` |
 | `fault.create`, `fault.remove` | `faults` |
 | `manufacturing_job.create` | `manufacturing` |
 

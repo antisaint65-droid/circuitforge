@@ -115,7 +115,8 @@ describe.skipIf(VERSION < 8)('board checks, held against KiCad’s own', () => {
   // The small designs made to have one fault each, and their mended twins.
   PAIRS.forEach((pair, i) => {
     const types = KICAD_SAYS[pair.rule];
-    if (!types) return;
+    // KiCad knows bodies only by their courtyards.
+    if (!types || pair.fault === 'two bodies in one place') return;
     it(`${pair.rule}: KiCad agrees about ${pair.fault}`, () => {
       const said = (side: string) => violationsOf(boardIn(`pair_${i}_${side}`)!).filter((v) => types.includes(v.type));
       const [bad, good] = [said('bad'), said('good')];
@@ -125,23 +126,53 @@ describe.skipIf(VERSION < 8)('board checks, held against KiCad’s own', () => {
     });
   });
 
-  // Whole boards: the same objects, one by one.
+  // Whole boards: the same objects, one by one. What the two are known to see differently is written down here,
+  // and in docs/GUARDRAILS.md. Anything else fails.
+  const partOf = (text: string) => / of (\S+?)(?: on .*)?$/.exec(text)?.[1];
+  const differently: Record<string, (v: Violation, unfitted: string[]) => boolean> = {
+    // KiCad counts a bare hole as an edge. Here a hole has a check of its own.
+    'copper-near-edge': (v) => v.items.some((x) => x.description.startsWith('NPTH pad')),
+    // Spacing inside one footprint is the footprint's own business here.
+    'copper-near-hole': (v) => partOf(v.items[0]!.description) === partOf(v.items[1]!.description) || !v.items.some((x) => x.description.startsWith('NPTH pad')),
+    'copper-clearance': (v) => v.items.every((x) => /^(Pad|PTH pad)/.test(x.description)) && partOf(v.items[0]!.description) === partOf(v.items[1]!.description),
+    // A part that is not fitted takes up no room here.
+    'parts-overlap': (v, unfitted) => v.items.some((x) => unfitted.includes(x.uuid)),
+  };
+  /** Found only here, and rightly so. */
+  const beyondKicad = (f: Judged) =>
+    // KiCad does not compare two bare holes, and compares courtyards only, by their exact shape.
+    (f.rule === 'holes-too-close' && f.message.includes('run into each other')) || (f.rule === 'parts-overlap' && !f.message.startsWith('The courtyards'));
+  // KiCad stops counting at some point. After that a missing one says nothing.
+  const full = (n: number) => n === 199 || n === 499;
+  let agreed = 0;
   for (const folder of readdirSync(join(WORK, 'exports')).filter((f) => !f.startsWith('pair_'))) {
     const board = boardIn(folder);
     if (!board) continue;
     it(`both find the same faults on ${folder}`, () => {
-      const ours = JSON.parse(readFileSync(join(WORK, `${board}.ours.json`), 'utf8')) as Judged[];
+      const { findings: ours, unfitted } = JSON.parse(readFileSync(join(WORK, `${board}.ours.json`), 'utf8')) as { findings: Judged[]; unfitted: string[] };
       const theirs = violationsOf(board);
+      const shared = (f: Judged, v: Violation) => f.ids.some((id) => v.items.some((x) => x.uuid === id));
+      const missedAll: string[] = [];
+      const extraAll: string[] = [];
       for (const [rule, types] of Object.entries(KICAD_SAYS)) {
         const mine = ours.filter((f) => f.rule === rule || (rule === 'copper-clearance' && f.rule === 'copper-short'));
         const kicad = theirs.filter((v) => v.type === types[0]);
+        const any = theirs.filter((v) => types.includes(v.type));
         if (!mine.length && !kicad.length) continue;
-        const missed = kicad.filter((v) => !mine.some((f) => f.ids.some((id) => v.items.some((x) => x.uuid === id))));
-        const extra = mine.filter((f) => !kicad.some((v) => f.ids.some((id) => v.items.some((x) => x.uuid === id))));
-        console.log(`  ${folder} ${rule}: here ${mine.length}, KiCad ${kicad.length}, only KiCad ${missed.length}, only here ${extra.length}`);
-        for (const v of missed.slice(0, 4)) console.log(`      only KiCad: ${v.description} · ${v.items.map((x) => x.description).join(' · ')}`);
-        for (const f of extra.slice(0, 4)) console.log(`      only here: ${f.message}`);
+        const missed = kicad.filter((v) => !mine.some((f) => shared(f, v)) && !differently[rule]?.(v, unfitted));
+        const capped = types.some((t) => full(theirs.filter((v) => v.type === t).length));
+        const extra = capped ? [] : ours.filter((f) => f.rule === rule && !beyondKicad(f) && !any.some((v) => shared(f, v)));
+        const both = kicad.filter((v) => mine.some((f) => shared(f, v))).length;
+        agreed += both;
+        console.log(`  ${folder} ${rule}: here ${mine.length}, KiCad ${kicad.length}${capped ? ' (stopped counting)' : ''}, agreed ${both}`);
+        missedAll.push(...missed.map((v) => `${rule}: ${v.description} · ${v.items.map((x) => x.description).join(' · ')}`));
+        extraAll.push(...extra.map((f) => `${rule}: ${f.message}`));
       }
+      expect({ onlyKicad: missedAll.slice(0, 8), onlyHere: extraAll.slice(0, 8) }).toEqual({ onlyKicad: [], onlyHere: [] });
     });
   }
+  it('had something to compare', () => {
+    console.log(`  agreed on ${agreed} faults in all`);
+    expect(agreed).toBeGreaterThan(100);
+  });
 });

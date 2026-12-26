@@ -3,7 +3,7 @@ import { formatLength } from '../core/units';
 import type { NetClass } from '../connectivity/model';
 import { areasOverlap, type Body, collectBodies, middleOf, overlapDepth } from '../pcb/bodies';
 import { boxOf, cutOutline, isInside, stackupOf } from '../pcb/board';
-import { closestSpot, collectCopper, type Copper, outlineDistance } from '../pcb/copper';
+import { closestSpot, collectCopper, type Copper, MET, outlineDistance } from '../pcb/copper';
 import { limitFor } from '../pcb/designRules';
 import { collectHoles, type Hole } from '../pcb/holes';
 import { countCopperLayers } from '../pcb/model';
@@ -17,7 +17,6 @@ import type { Hit, ProjectRule, Subject } from './model';
 const mmOf = (nm: number) => formatLength(Math.max(0, nm), 'mm');
 const by = (setBy: string | null) => (setBy ? `, set by ${setBy}` : '');
 const start = (label: string) => label.replace(/^a /, 'A ');
-const ROUNDING = 1;
 
 function memo<T>(make: (doc: ProjectDocument) => T): (doc: ProjectDocument) => T {
   const kept = new WeakMap<ProjectDocument, T>();
@@ -93,7 +92,7 @@ export const BOARD_RULES: readonly ProjectRule[] = [
       doc.pcb.vias.flatMap((via): Hit[] => {
         const limit = limitFor(doc, 'via_diameter', targetOf(doc, via));
         const name = doc.connectivity.nets.find((n) => n.id === via.netId)?.name ?? 'via';
-        return limit && via.diameter < limit.minimum - ROUNDING
+        return limit && via.diameter < limit.minimum - MET
           ? [{ message: `A ${name} via is ${mmOf(via.diameter)} across; the minimum is ${mmOf(limit.minimum)}${by(limit.setBy)}.`, subjects: [{ kind: 'via', id: via.id, label: name }] }]
           : [];
       }),
@@ -114,7 +113,7 @@ export const BOARD_RULES: readonly ProjectRule[] = [
         .filter((h) => h.kind !== 'via')
         .flatMap((h): Hit[] => {
           const limit = limitFor(own, 'via_drill', { ...targetOf(doc, h), netClass: undefined });
-          return limit && h.size < limit.minimum - ROUNDING
+          return limit && h.size < limit.minimum - MET
             ? [{ message: `The hole in ${h.label} is ${mmOf(h.size)}; the minimum is ${mmOf(limit.minimum)}${by(limit.setBy)}.`, subjects: [ofHole(h)], at: { point: middleOf(h.outline) } }]
             : [];
         });
@@ -135,7 +134,7 @@ export const BOARD_RULES: readonly ProjectRule[] = [
         const limit = limitFor(doc, 'annular_ring', targetOf(doc, h));
         const at = { point: middleOf(h.outline) };
         if (h.kind === 'via' && h.ring <= 0) return [{ message: `${start(h.label)} has a hole as wide as its copper, so no ring is left.`, subjects: [ofHole(h)], at }];
-        return limit && h.ring < limit.minimum - ROUNDING ? [{ message: `The copper ring of ${h.label} is ${mmOf(h.ring)}; the minimum is ${mmOf(limit.minimum)}${by(limit.setBy)}.`, subjects: [ofHole(h)], at }] : [];
+        return limit && h.ring < limit.minimum - MET ? [{ message: `The copper ring of ${h.label} is ${mmOf(h.ring)}; the minimum is ${mmOf(limit.minimum)}${by(limit.setBy)}.`, subjects: [ofHole(h)], at }] : [];
       }),
   },
   {
@@ -154,7 +153,7 @@ export const BOARD_RULES: readonly ProjectRule[] = [
       const hits: Hit[] = [];
       pairs(holesOf(doc), rowOfHole, least, (a, b) => {
         const gap = outlineDistance(a.outline, b.outline) - a.radius - b.radius;
-        if (gap > 0 && gap >= least - ROUNDING) return;
+        if (gap > 0 && gap >= least - MET) return;
         const samePart = a.placementId !== null && a.placementId === b.placementId;
         if (gap <= 0 && samePart) return;
         const at = { point: closestSpot(a.outline, b.outline) };
@@ -186,7 +185,7 @@ export const BOARD_RULES: readonly ProjectRule[] = [
           const row = rowOfHole(h);
           if (c.box.minX - least > row.maxX || c.box.maxX + least < row.minX || (h.placementId !== null && c.id.startsWith(`${h.placementId}/`))) continue;
           const gap = outlineDistance(c.outline, h.outline) - c.radius - h.radius;
-          if (gap >= 0 && gap >= least - ROUNDING) continue;
+          if (gap >= 0 && gap >= least - MET) continue;
           const at = { point: closestSpot(c.outline, h.outline), ...(c.layerIds.length === 1 && { layerId: c.layerIds[0]! }) };
           hits.push({
             message: gap < 0 ? `${h.kind === 'mounting' ? 'A mounting hole' : `The bare hole of ${h.label}`} cuts into ${c.label}.` : `${start(c.label)} is ${mmOf(gap)} from ${h.kind === 'mounting' ? h.label : `the bare hole of ${h.label}`}; the minimum is ${mmOf(least)}${by(limit!.setBy)}.`,
@@ -227,7 +226,7 @@ export const BOARD_RULES: readonly ProjectRule[] = [
           if (far < gap) [gap, point] = [far, closestSpot(c.outline, line)];
         }
         const outside = !isInside(c.outline[0]!, edge);
-        if (!outside && gap >= limit.minimum - ROUNDING) return [];
+        if (!outside && gap >= limit.minimum - MET) return [];
         const layer = c.layerIds.length === 1 ? { layerId: c.layerIds[0]! } : {};
         const subjects = [ofCopper(c)];
         if (outside || gap <= 0) return [{ message: `${start(c.label)} ${outside && gap > 0 ? 'is outside the board' : 'crosses the board edge'}.`, subjects, at: { point: point ?? middleOf(c.outline), ...layer } }];

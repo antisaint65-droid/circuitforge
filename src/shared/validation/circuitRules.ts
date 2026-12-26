@@ -71,24 +71,20 @@ export function polarity(part: Pick<Joined, 'definition' | 'kind'>): { high: str
   return null;
 }
 
-/** What an LED meets on one side: something that limits its current, something that does not, or something this cannot judge. */
-function ledSide(facts: Facts, net: Net, from: Joined, seen = new Set<string>()): 'limited' | 'hard' | 'unknown' {
-  if (seen.has(net.id)) return 'unknown';
+/** True when all an LED meets on one side is supplies, ground and plain outputs, straight or through other diodes. Anything else might limit its current. */
+function nothingLimits(facts: Facts, net: Net, from: Joined, seen = new Set<string>()): boolean {
+  if (seen.has(net.id)) return false;
   seen.add(net.id);
-  if (net.kind === 'power' || net.kind === 'ground' || facts.volts(net) !== undefined) return 'hard';
+  if (net.kind === 'power' || net.kind === 'ground' || facts.volts(net) !== undefined) return true;
   const others = facts.pinsOf(net).filter((p) => p.component !== from.component && fitted(p));
-  if (!others.length) return 'unknown';
-  let result: 'hard' | 'unknown' = 'hard';
-  for (const p of others) {
-    if (p.kind === 'resistor') return 'limited';
-    if (p.kind === 'led' || p.kind === 'diode') {
+  return (
+    others.length > 0 &&
+    others.every((p) => {
+      if (p.kind !== 'led' && p.kind !== 'diode') return p.kind === 'ic' && p.pin.type === 'output';
       const next = across(facts, p, net);
-      const beyond = next ? ledSide(facts, next, p, seen) : 'unknown';
-      if (beyond === 'limited') return 'limited';
-      if (beyond === 'unknown') result = 'unknown';
-    } else if (!(p.kind === 'ic' && p.pin.type === 'output')) result = 'unknown';
-  }
-  return result;
+      return next !== undefined && nothingLimits(facts, next, p, seen);
+    })
+  );
 }
 
 const BUS = /(^|[^A-Z])(SDA|SCL)([^A-Z]|$)/i;
@@ -255,7 +251,7 @@ export const CIRCUIT_RULES: readonly ProjectRule[] = [
         const nets = part.definition.pins.map((p) => facts.netOf(part.component.id, p.id));
         if (!nets[0] || !nets[1] || nets[0] === nets[1]) return [];
         const from = { ...part, pin: part.definition.pins[0]! };
-        return nets.every((n) => ledSide(facts, n!, from) === 'hard') ? [{ message: `${part.component.reference} has no resistor between ${nets[0].name} and ${nets[1].name}.`, subjects: [ofPart(part), ofNet(nets[0]), ofNet(nets[1])] }] : [];
+        return nets.every((n) => nothingLimits(facts, n!, from)) ? [{ message: `${part.component.reference} has no resistor between ${nets[0].name} and ${nets[1].name}.`, subjects: [ofPart(part), ofNet(nets[0]), ofNet(nets[1])] }] : [];
       });
     },
   },
@@ -278,7 +274,7 @@ export const CIRCUIT_RULES: readonly ProjectRule[] = [
         if (pins.length < 2 || net.kind === 'power' || net.kind === 'ground' || (!open.length && !bus) || pins.some((p) => p.pin.type === 'output')) return [];
         // A relay, LED or other load between the output and a supply does the pull-up's work.
         const pulled = pins.some((p) => {
-          if (p.kind === 'ic' || p.kind === 'capacitor') return false;
+          if (p.kind === 'ic' || p.kind === 'capacitor' || open.includes(p)) return false;
           if (p.definition.pins.length !== 2) return p.kind !== 'connector';
           const far = across(facts, p, net);
           return far !== undefined && far.kind !== 'ground' && facts.volts(far) !== 0 && p.kind !== 'connector';

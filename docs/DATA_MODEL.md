@@ -37,6 +37,7 @@ erDiagram
 | `designRules` | Extra limits for a net, class, layer or the board | 3D Studio |
 | `faults` | Faults to imagine in a simulation | Test Bench |
 | `manufacturing` | Manufacturing jobs | 3D Studio |
+| `guardrails` | Manufacturing profile, and how each check is reported | 3D Studio, Hub rules page |
 
 ## Names and where they are
 
@@ -85,7 +86,7 @@ The library itself, its versions, sources and files are described in [COMPONENT_
 
 ## Changing the format
 
-The current format is 6.
+The current format is 7.
 
 | Version | Change |
 |---|---|
@@ -95,6 +96,7 @@ The current format is 6.
 | 4 | Library parts: packages, ratings, sources, drawings, 3D models. Every new field is optional, so nothing in the project changes. |
 | 5 | Boards: corners, thicknesses, colours. All optional. |
 | 6 | Schematics: wire ends, junctions, power signs, no-connect marks, bus lines, sheets inside sheets, connections on a sheet's block. Nets: whether the app made up the name. Boards: what the last update from the schematic saw. Parts: not for the board. All optional. |
+| 7 | A `guardrails` section: the manufacturing profile and changed severities. It starts empty. Nets: expected current. Domains: voltage and limits. Design rules: more kinds. All optional. |
 
 Raise `PROJECT_FORMAT_VERSION`, then add a step to `project/migrations.ts` that turns the old version into the new one, with a test. A new optional field needs the bump too, because older apps refuse fields they do not know.
 
