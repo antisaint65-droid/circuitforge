@@ -12,11 +12,14 @@ export type Route =
   | { page: 'search' }
   | { page: 'project'; projectId: string }
   | { page: 'revisions'; projectId: string }
-  | { page: 'studio'; studio: StudioId; projectId: string | null };
+  /** `item` is a place inside the Component Library, such as `part-cf-led`. */
+  | { page: 'studio'; studio: StudioId; projectId: string | null; item?: string };
 
 const isStudio = (value: string | undefined): value is StudioId => (STUDIO_IDS as readonly string[]).includes(value ?? '');
 
 export function parseRoute(hash: string): Route {
+  const inLibrary = /^#(?:studio|p-([a-z0-9]+))-library-([a-z0-9-]+)$/.exec(hash);
+  if (inLibrary) return { page: 'studio', studio: 'library', projectId: inLibrary[1] ?? null, item: inLibrary[2]! };
   const [head, first, second, ...rest] = hash.replace(/^#/, '').split('-');
   if (rest.length === 0) {
     if (head === 'projects' && !first) return { page: 'projects' };
@@ -43,7 +46,7 @@ export function routeHref(route: Route): string {
     case 'revisions':
       return `#p-${route.projectId}-revisions`;
     case 'studio':
-      return route.projectId ? `#p-${route.projectId}-${route.studio}` : `#studio-${route.studio}`;
+      return `${route.projectId ? `#p-${route.projectId}-${route.studio}` : `#studio-${route.studio}`}${route.item ? `-${route.item}` : ''}`;
   }
 }
 

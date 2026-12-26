@@ -3,6 +3,9 @@ import { STUDIOS } from '@/app/studios';
 import { BUILTIN_COMPONENTS } from '../components/catalog';
 import type { ComponentDefinition } from '../components/model';
 import { mm } from '../core/units';
+import { readLibraryFiles } from '../library/exchange';
+import { createComponentLibrary } from '../library/library';
+import { createLibraryRepository } from '../library/repository';
 import { createMemoryDriver } from '../persistence/memoryDriver';
 import { createProjectDocument } from '../project/model';
 import { createProjectRepository, type ProjectRepository } from '../project/repository';
@@ -48,6 +51,7 @@ beforeEach(async () => {
     projects: store,
     repository,
     records: createRecordRepository(driver),
+    library: createComponentLibrary(createLibraryRepository(driver), async (files) => readLibraryFiles(files, 1)),
     validation: createValidationService(() => {
       throw new Error('no worker here');
     }),
@@ -340,7 +344,7 @@ describe('studios', () => {
     };
     expect(allowed('testbench')).toEqual(['fault.create', 'fault.remove']);
     expect(allowed('board3d')).toEqual(['design_rule.create', 'design_rule.remove', 'manufacturing_job.create']);
-    expect(allowed('library')).toEqual(['definition.update', 'footprint.add', 'symbol.add']);
+    expect(allowed('library')).toEqual(['definition.update', 'definition.add', 'definition.remove', 'footprint.add', 'symbol.add']);
     expect(allowed('mechanical')).toEqual([]);
     expect(allowed('schematic')).toContain('pin.connect');
   });

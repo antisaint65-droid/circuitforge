@@ -14,7 +14,7 @@ import { faultSchema } from '../simulation/fault';
 import { simulationSchema } from '../simulation/model';
 
 /** Raise this with every breaking change, and add a step to migrations.ts. */
-export const PROJECT_FORMAT_VERSION = 3;
+export const PROJECT_FORMAT_VERSION = 4;
 
 /**
  * The project document: one identity and one set of data that every studio

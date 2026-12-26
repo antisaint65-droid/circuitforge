@@ -29,6 +29,8 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
     faults: [],
     manufacturing: { jobs: [] },
   }),
+  // 4: library parts. Every new field is optional and absent means not stated, so nothing is added.
+  3: (doc) => doc,
 };
 
 // Damaged input passes through unchanged, so the schema check can name the fault.

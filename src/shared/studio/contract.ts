@@ -23,6 +23,8 @@ export interface StudioManifest {
   reads: readonly DesignSlice[];
   /** Writes to any other slice are rejected by the gateway. */
   writes: readonly DesignSlice[];
+  /** True for the one studio that may change the component library. */
+  editsLibrary?: boolean;
   /** False when the studio is useful without an open project. */
   needsProject: boolean;
   planned: readonly string[];
@@ -36,6 +38,8 @@ export interface StudioProps {
    * raises the revision. For the current revision ask `api.query.project()`.
    */
   project: ProjectDocument | null;
+  /** What the address names inside this studio, such as `part-cf-led`. Only the Component Library uses it. */
+  item?: string;
   /** The engineering API, limited to what this studio may change. Use this first. */
   api: EngineeringApi;
   /** Direct slice access, for data that has no command yet. */

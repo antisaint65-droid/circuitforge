@@ -59,13 +59,25 @@ describe('module boundaries', () => {
   });
 
   it('domain code is free of React and the DOM-facing UI', () => {
-    const domain = /^shared\/(core|components|connectivity|schematic|pcb|simulation|firmware|mechanical|project|persistence|validation|kicad|education|workers|settings|resources|engineering|records|shapes|manufacturing)\//;
+    const domain = /^shared\/(core|components|connectivity|schematic|pcb|simulation|firmware|mechanical|project|persistence|validation|kicad|education|workers|settings|resources|engineering|records|shapes|manufacturing|library)\//;
     expect(violations((from, to) => domain.test(from) && (/^npm:react/.test(to) || to.startsWith('shared/ui/')))).toEqual([]);
   });
 
   it('only the composition root and its worker factory start workers', () => {
     const starters = files.filter((file) => /new Worker\(/.test(readFileSync(join(SRC, file), 'utf8')));
     expect(starters).toEqual(['app/services.ts']);
+  });
+
+  it('nothing runs text as code or writes raw HTML', () => {
+    const unsafe = files.filter((file) => /\beval\(|new Function\(|dangerouslySetInnerHTML|\.innerHTML|document\.write|insertAdjacentHTML/.test(readFileSync(join(SRC, file), 'utf8')));
+    expect(unsafe).toEqual([]);
+  });
+
+  it('only the Component Library may edit the library', () => {
+    const editors = files.filter((file) => /editsLibrary: true/.test(readFileSync(join(SRC, file), 'utf8')));
+    expect(editors).toEqual(['studios/library/index.ts']);
+    const users = files.filter((file) => file.startsWith('studios/') && /libraryEditor|useServices\(\)\.library/.test(readFileSync(join(SRC, file), 'utf8')));
+    expect(users.filter((file) => !file.startsWith('studios/library/'))).toEqual([]);
   });
 
   it('no text claims that a design is safe or certified', () => {

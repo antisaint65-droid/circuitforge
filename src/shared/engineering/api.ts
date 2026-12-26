@@ -1,8 +1,10 @@
 import { findPin, findUnconnectedPins, type UnconnectedPin } from '../connectivity/connection';
 import type { PinRef } from '../connectivity/model';
 import { buildNetlist, findNetOfPin, type NetlistEntry } from '../connectivity/operations';
+import { firmwarePins, footprintRefOf, packageOf, padNumbersOf } from '../components/packages';
 import { newId } from '../core/id';
 import { err, ok, type Result } from '../core/result';
+import type { ComponentLibrary, LibraryReader } from '../library/library';
 import type { DesignSlice } from '../project/model';
 import type { ProjectRepository } from '../project/repository';
 import type { ProjectStore } from '../project/store';
@@ -13,7 +15,7 @@ import { toDiagnostics } from '../validation/diagnostic';
 import type { ValidationService } from '../validation/service';
 import { COMMANDS, type CommandDiagnostic, type CommandPayloads, type CommandReport, type CommandType, type EngineeringCommand } from './commands';
 import { createEventStream, type EventStream } from './events';
-import type { Component, ComponentDefinition, GuardrailDiagnostic, Net, Pin, Project, ProjectRevision } from './models';
+import type { Component, ComponentDefinition, Footprint, GuardrailDiagnostic, Net, PartModel, PartPackage, PartSymbol, Pin, Project, ProjectRevision } from './models';
 
 /**
  * The engineering API: how a studio reads and changes the open project.
@@ -29,6 +31,10 @@ export interface EngineeringApi {
   readonly events: EventStream;
   /** Simulation results and firmware images. */
   readonly records: RecordRepository;
+  /** Search the component library and fetch parts from it. `library.bundle` gives what `component.add` takes. */
+  readonly library: LibraryReader;
+  /** Editing the library itself. Null for every studio but the Component Library. */
+  readonly libraryEditor: ComponentLibrary | null;
   execute(command: EngineeringCommand, options?: ExecuteOptions): Result<CommandReceipt, CommandFailure>;
   /** Runs several commands as one change with one undo step. Later ones see earlier ones. If any fails, none apply. */
   executeAll(label: string, commands: readonly EngineeringCommand[], options?: ExecuteOptions): Result<BatchReceipt, CommandFailure>;
@@ -63,6 +69,8 @@ export interface EngineeringQueries {
   component(id: string): Component | null;
   componentByReference(reference: string): Component | null;
   definitionOf(componentId: string): ComponentDefinition | null;
+  /** One placed part from every side: its definition, symbols, chosen package, footprint, 3D models and pins firmware can use. */
+  partView(componentId: string): PartView | null;
   pin(ref: PinRef): Pin | null;
   net(id: string): Net | null;
   netByName(name: string): Net | null;
@@ -77,11 +85,24 @@ export interface EngineeringQueries {
   revisions(): Promise<ProjectRevision[]>;
 }
 
+export interface PartView {
+  component: Component;
+  definition: ComponentDefinition;
+  symbols: PartSymbol[];
+  /** Null for parts saved before packages existed. */
+  package: PartPackage | null;
+  footprint: Footprint | null;
+  /** The pads each pin reaches in this package, by pin id. */
+  padsOfPin: Record<string, readonly string[]>;
+  models: readonly PartModel[];
+  firmwarePins: ReturnType<typeof firmwarePins>;
+}
+
 export interface EngineeringCore {
   /** For the app itself, which may run any command. */
   readonly api: EngineeringApi;
   /** Limited to commands whose `authority` slice the studio may write. */
-  forStudio(studio: { id: string; writes: readonly DesignSlice[] }): EngineeringApi;
+  forStudio(studio: { id: string; writes: readonly DesignSlice[]; editsLibrary?: boolean }): EngineeringApi;
 }
 
 export interface EngineeringDependencies {
@@ -89,6 +110,7 @@ export interface EngineeringDependencies {
   repository: Pick<ProjectRepository, 'listRevisions'>;
   records: RecordRepository;
   validation: ValidationService;
+  library: ComponentLibrary;
   now?: () => number;
 }
 
@@ -99,7 +121,7 @@ function describeAll(reports: readonly CommandReport[]): string | undefined {
   return details.length > 3 ? `${shown}; and ${details.length - 3} more` : shown || undefined;
 }
 
-export function createEngineeringCore({ projects, repository, records, validation, now = Date.now }: EngineeringDependencies): EngineeringCore {
+export function createEngineeringCore({ projects, repository, records, validation, library, now = Date.now }: EngineeringDependencies): EngineeringCore {
   const events = createEventStream(projects);
   const current = () => projects.getState().current;
 
@@ -110,6 +132,24 @@ export function createEngineeringCore({ projects, repository, records, validatio
     definitionOf(componentId) {
       const component = query.component(componentId);
       return current()?.definitions.find((d) => d.id === component?.definitionId) ?? null;
+    },
+    partView(componentId) {
+      const project = current();
+      const component = query.component(componentId);
+      const definition = query.definitionOf(componentId);
+      if (!project || !component || !definition) return null;
+      const chosen = packageOf(definition, component.packageId);
+      const names = new Set([definition.symbolRef, ...(definition.symbols ?? []).map((s) => s.ref)]);
+      return {
+        component,
+        definition,
+        symbols: project.shapes.symbols.filter((s) => names.has(s.id)),
+        package: chosen ?? null,
+        footprint: project.shapes.footprints.find((f) => f.id === footprintRefOf(definition, component)) ?? null,
+        padsOfPin: Object.fromEntries(definition.pins.map((p) => [p.id, padNumbersOf(p, chosen)])),
+        models: chosen?.models ?? [],
+        firmwarePins: firmwarePins(definition),
+      };
     },
     pin(ref) {
       const project = current();
@@ -141,7 +181,10 @@ export function createEngineeringCore({ projects, repository, records, validatio
     },
   };
 
-  const createApi = (source: string, writes: readonly DesignSlice[] | null): EngineeringApi => {
+  // Only the asking half, so a studio cannot reach the rest through it.
+  const reader: LibraryReader = { start: library.start, search: library.search, bundle: library.bundle, versions: library.versions, model: library.model };
+
+  const createApi = (source: string, writes: readonly DesignSlice[] | null, libraryEditor: ComponentLibrary | null): EngineeringApi => {
     const executeAll = (label: string, commands: readonly EngineeringCommand[], options: ExecuteOptions = {}): Result<BatchReceipt, CommandFailure> => {
       const reports: CommandReport[] = [];
       const fail = (failure: TransactionFailure): Result<BatchReceipt, CommandFailure> => {
@@ -180,6 +223,8 @@ export function createEngineeringCore({ projects, repository, records, validatio
       query,
       events,
       records,
+      library: reader,
+      libraryEditor,
       executeAll,
       execute(command, options) {
         const label = Object.hasOwn(COMMANDS, command.type) ? COMMANDS[command.type].label : command.type;
@@ -192,5 +237,5 @@ export function createEngineeringCore({ projects, repository, records, validatio
     };
   };
 
-  return { api: createApi('app', null), forStudio: ({ id, writes }) => createApi(id, writes) };
+  return { api: createApi('app', null, library), forStudio: ({ id, writes, editsLibrary }) => createApi(id, writes, editsLibrary ? library : null) };
 }

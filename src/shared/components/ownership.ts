@@ -12,6 +12,15 @@ import type { ComponentDefinition, ComponentInstance, Pin } from './model';
  *   effect on connected pins is known. Nothing here runs by itself.
  */
 
+/**
+ * A library symbol or footprint is named by its permanent id and its version:
+ * `fp-abc@2`. Version 3 is therefore a different shape, and nothing that
+ * names version 2 can change by surprise.
+ */
+export const shapeRef = (base: string, version: number): string => `${base}@${version}`;
+export const isLibraryRef = (ref: string | undefined): boolean => ref !== undefined && /@\d+$/.test(ref);
+export const shapeBase = (ref: string): string => ref.replace(/@\d+$/, '');
+
 /** Adds a library definition to a project's copies, or keeps the copy already there. */
 export function embedDefinition(
   owned: readonly ComponentDefinition[],
@@ -62,7 +71,8 @@ export interface DefinitionUpdatePlan {
 /** Old pin id to new pin id, for pins the new version renamed. */
 export type PinMap = Readonly<Record<string, string>>;
 
-const samePin = (a: Pin, b: Pin) => a.number === b.number && a.name === b.name && a.type === b.type;
+/** Anything about a pin that could change what it may be wired to. */
+const samePin = (a: Pin, b: Pin) => (['number', 'name', 'type', 'role', 'active', 'unit', 'voltageRange'] as const).every((key) => sameData(a[key], b[key]));
 
 export function planDefinitionUpdate(
   project: { definitions: readonly ComponentDefinition[]; components: readonly ComponentInstance[]; connectivity: Connectivity },
@@ -106,6 +116,8 @@ export function applyDefinitionUpdate(
   if (lost.length) return err(`Connected pins are missing from version ${published.version}: ${lost.join(', ')}. Say where each one goes.`);
 
   const affected = new Set(plan.value.affectedInstanceIds);
+  const stranded = project.components.filter((c) => affected.has(c.id) && c.packageId !== undefined && !published.packages?.some((p) => p.id === c.packageId));
+  if (stranded.length) return err(`Version ${published.version} no longer has the package used by ${stranded.map((c) => c.reference).join(', ')}.`);
   const movePin = (ref: PinRef): PinRef => (affected.has(ref.componentId) ? { ...ref, pinId: target(ref.pinId) } : ref);
   const used = project.connectivity.nets.flatMap((net) => net.pins).map(movePin).map((p) => `${p.componentId}/${p.pinId}`);
   if (new Set(used).size !== used.length) return err('The pin map sends two connected pins to the same place.');

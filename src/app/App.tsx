@@ -132,7 +132,7 @@ function Screen({ route }: { route: Route }) {
     case 'project':
       return current && <ProjectScreen key={current.id} project={current} />;
     case 'studio':
-      return <StudioScreen studioId={route.studio} project={projectId ? current : null} />;
+      return <StudioScreen studioId={route.studio} project={projectId ? current : null} item={route.item} />;
   }
 }
 

@@ -1,5 +1,7 @@
+import { footprintRefOf, packageOf, pinsByPad } from '../components/packages';
 import type { Point } from '../core/geometry';
 import type { ProjectDocument } from '../project/model';
+import type { Pad } from '../shapes/model';
 import { minimumFor } from './designRules';
 
 /**
@@ -44,7 +46,8 @@ const crosses = (a: Point, b: Point, c: Point, d: Point) =>
 function inside(p: Point, outline: readonly Point[]): boolean {
   if (outline.length < 3) return false;
   const sides = outline.map((a, i) => cross(a, outline[(i + 1) % outline.length]!, p));
-  return sides.every((s) => s >= 0) || sides.every((s) => s <= 0);
+  // A fully rounded pad shrinks to a point or a line, which has no inside.
+  return sides.some((s) => s !== 0) && (sides.every((s) => s >= 0) || sides.every((s) => s <= 0));
 }
 
 /** Distance between two convex outlines. Zero when they meet or one contains the other. */
@@ -63,9 +66,27 @@ export function outlineDistance(a: readonly Point[], b: readonly Point[]): numbe
 }
 
 /** Degrees, counter-clockwise on screen, where Y grows down. */
-function rotate({ x, y }: Point, degrees: number): Point {
+export function rotate({ x, y }: Point, degrees: number): Point {
   const angle = (degrees * Math.PI) / 180;
   return { x: x * Math.cos(angle) + y * Math.sin(angle), y: y * Math.cos(angle) - x * Math.sin(angle) };
+}
+
+/** A pad in its footprint's own coordinates: a convex outline grown by a radius. */
+export function padOutline(pad: Pad): { points: Point[]; radius: number } {
+  const w = pad.width / 2;
+  const h = pad.height / 2;
+  const cornered = pad.shape === 'rect' || pad.shape === 'roundrect';
+  const radius = pad.shape === 'rect' ? 0 : pad.shape === 'roundrect' ? 2 * Math.min(w, h) * (pad.cornerRatio ?? 0) : Math.min(w, h);
+  const corners: Point[] = cornered
+    ? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => ({ x: x! * (w - radius), y: y! * (h - radius) }))
+    : [{ x: -(w - radius), y: -(h - radius) }, { x: w - radius, y: h - radius }];
+  return {
+    radius,
+    points: corners.map((corner) => {
+      const local = rotate(corner, pad.rotation);
+      return { x: local.x + pad.position.x, y: local.y + pad.position.y };
+    }),
+  };
 }
 
 function collectCopper(doc: ProjectDocument): Copper[] {
@@ -101,21 +122,19 @@ function collectCopper(doc: ProjectDocument): Copper[] {
   for (const placed of doc.pcb.footprints) {
     const component = components.get(placed.componentId);
     const definition = component && definitions.get(component.definitionId);
-    const footprint = definition?.footprintRef === undefined ? undefined : footprints.get(definition.footprintRef);
+    const footprint = definition && footprints.get(footprintRefOf(definition, component) ?? '');
     if (!component || !definition || !footprint) continue;
+    const pins = pinsByPad(definition, packageOf(definition, component.packageId));
     // A part on the back is seen mirrored from the front.
     const flip = placed.side === 'back' ? -1 : 1;
-    const outer = placed.side === 'back' ? copperLayers.at(-1) : copperLayers[0];
+    const [front, back] = [copperLayers[0], copperLayers.at(-1)];
     for (const pad of footprint.pads) {
-      const pin = definition.pins.find((p) => p.number === pad.number);
+      // Bare holes and paste openings carry no copper.
+      if (pad.plated === false || pad.copper === false) continue;
+      const outer = (placed.side === 'back') !== (pad.side === 'opposite') ? back : front;
+      const pin = pins.get(pad.number);
       const netId = (pin && netOfPin.get(`${component.id}/${pin.id}`)) ?? null;
-      const w = pad.width / 2;
-      const h = pad.height / 2;
-      const round = Math.min(w, h);
-      const corners: Point[] =
-        pad.shape === 'rect'
-          ? [{ x: -w, y: -h }, { x: w, y: -h }, { x: w, y: h }, { x: -w, y: h }]
-          : [{ x: -(w - round), y: -(h - round) }, { x: w - round, y: h - round }];
+      const { points, radius } = padOutline(pad);
       add({
         id: `${placed.id}/${pad.id}`,
         kind: 'pad',
@@ -123,12 +142,11 @@ function collectCopper(doc: ProjectDocument): Copper[] {
         group: netId ?? `unconnected:${component.id}/${pad.number}`,
         netId,
         layerIds: pad.mount === 'through_hole' ? copperLayers : outer ? [outer] : [],
-        outline: corners.map((corner) => {
-          const local = rotate(corner, pad.rotation);
-          const turned = rotate({ x: flip * (local.x + pad.position.x), y: local.y + pad.position.y }, placed.rotation);
+        outline: points.map((point) => {
+          const turned = rotate({ x: flip * point.x, y: point.y }, placed.rotation);
           return { x: turned.x + placed.position.x, y: turned.y + placed.position.y };
         }),
-        radius: pad.shape === 'rect' ? 0 : round,
+        radius,
       });
     }
   }

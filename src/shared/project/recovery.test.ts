@@ -177,7 +177,7 @@ describe('projects from version 0.2.0', () => {
     const doc = must(importProject(FILE));
     expect(doc).toEqual({
       ...old,
-      formatVersion: 3,
+      formatVersion: 4,
       shapes: { symbols: [], footprints: [] },
       designRules: [],
       faults: [],

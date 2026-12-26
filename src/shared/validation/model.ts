@@ -31,18 +31,21 @@ export interface Finding {
   message: string;
   /** What the rule tests and where it stops. Part of the diagnostic, so learning modes never hide it. */
   explanation: string;
+  /** What to do about it, for rules that can say. */
+  remedy?: string;
   /** What is affected, so a studio can highlight it. */
   subjects: Subject[];
 }
 
-export interface Rule extends Pick<Finding, 'domain' | 'severity' | 'assessment' | 'explanation'> {
+/** A rule about one kind of document. Projects use it as it is; library parts supply their own type. */
+export interface Rule<Doc = ProjectDocument> extends Pick<Finding, 'domain' | 'severity' | 'assessment' | 'explanation' | 'remedy'> {
   id: string;
   /**
    * True for structural faults that no edit may introduce. Transactions run
    * these before a commit. Everything else is advice about a sound document.
    */
   guard?: boolean;
-  check(doc: ProjectDocument): Pick<Finding, 'message' | 'subjects'>[];
+  check(doc: Doc): Pick<Finding, 'message' | 'subjects'>[];
 }
 
 /** There is deliberately no "passed" or "safe" field: an empty list means only that these rules found nothing. */

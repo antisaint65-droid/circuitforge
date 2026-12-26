@@ -1,5 +1,8 @@
 import { createProgressStore } from '@/shared/education/progress';
 import { createEngineeringCore } from '@/shared/engineering/api';
+import { type ImportBatch, type ImportFile, readLibraryFiles } from '@/shared/library/exchange';
+import { createComponentLibrary } from '@/shared/library/library';
+import { createLibraryRepository } from '@/shared/library/repository';
 import { StorageBusyError, type StorageDriver } from '@/shared/persistence/driver';
 import { createIndexedDbDriver } from '@/shared/persistence/indexedDbDriver';
 import { createMemoryDriver } from '@/shared/persistence/memoryDriver';
@@ -12,6 +15,7 @@ import type { Services } from '@/shared/services/context';
 import { preference } from '@/shared/settings/model';
 import { createSettingsStore } from '@/shared/settings/store';
 import { createValidationService } from '@/shared/validation/service';
+import { connectRpc } from '@/shared/workers/rpc';
 import { applyAppearance } from './appearance';
 import { createOfflineSupport } from './offline';
 import { saveFile } from './platform';
@@ -20,6 +24,21 @@ import { STUDIOS } from './studios';
 
 const createValidationWorker = () =>
   new Worker(new URL('../shared/validation/validation.worker.ts', import.meta.url), { type: 'module' });
+
+/** Started for each import and stopped after it, so a large library leaves no memory behind. */
+async function readImportFiles(files: readonly ImportFile[], signal: AbortSignal): Promise<ImportBatch> {
+  let worker: Worker | null = null;
+  try {
+    worker = new Worker(new URL('../shared/library/import.worker.ts', import.meta.url), { type: 'module' });
+    signal.addEventListener('abort', () => worker?.terminate(), { once: true });
+    return (await connectRpc(worker).call('read', { files, now: Date.now() })) as ImportBatch;
+  } catch {
+    // The worker could not start or stopped. Reading here is slower but gives the same answer.
+    return readLibraryFiles(files, Date.now());
+  } finally {
+    worker?.terminate();
+  }
+}
 
 /** The composition root: the one place where interfaces meet implementations. */
 export async function createServices(): Promise<Services> {
@@ -54,13 +73,15 @@ export async function createServices(): Promise<Services> {
   const repository = createProjectRepository(driver);
   const projects = createProjectStore(repository, createBrowserJournal());
   const validation = createValidationService(createValidationWorker, resources);
+  const library = createComponentLibrary(createLibraryRepository(driver), (files) => resources.run({ kind: 'import', priority: 'normal' }, (signal) => readImportFiles(files, signal)));
   const services: Services = {
     projects,
     settings,
     offline: createOfflineSupport(settings),
     progress: createProgressStore(driver),
     validation,
-    engineering: createEngineeringCore({ projects, repository, records: createRecordRepository(driver), validation }),
+    engineering: createEngineeringCore({ projects, repository, records: createRecordRepository(driver), validation, library }),
+    library,
     resources,
     studios: STUDIOS,
     storageDurable: driver.durable,

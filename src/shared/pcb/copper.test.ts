@@ -26,6 +26,8 @@ describe('distance between outlines', () => {
     expect(outlineDistance(square, [p(1, 1)])).toBe(0);
     expect(outlineDistance([p(0.5, 0.5), p(1, 0.5), p(1, 1), p(0.5, 1)], square)).toBe(0);
     expect(outlineDistance([p(0, 0), p(4, 0)], [p(0, 3), p(4, 3)])).toBe(mm(3));
+    // A round pad has no area once its radius is taken away.
+    expect(outlineDistance([p(0, 0), p(0, 0), p(0, 0), p(0, 0)], [p(2, 0), p(2, 0), p(2, 0), p(2, 0)])).toBe(mm(2));
   });
 });
 

@@ -9,6 +9,8 @@ const ROOT_KINDS: Record<string, KicadFileKind> = {
   kicad_sch: 'schematic',
   kicad_symbol_lib: 'symbol_library',
   footprint: 'footprint',
+  // KiCad 5 and earlier.
+  module: 'footprint',
 };
 
 export interface KicadFile {

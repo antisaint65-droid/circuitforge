@@ -29,6 +29,10 @@ export interface SettingsState {
   setStudioOverride(studio: StudioId, mode: EducationMode | null): void;
   dismissLesson(id: string): void;
   resetLessons(): void;
+  toggleFavorite(partId: string): void;
+  /** Newest first. The last 30 are kept. */
+  noteRecentPart(partId: string): void;
+  forgetPart(partId: string): void;
 }
 
 export function createSettingsStore(driver: StorageDriver, pending?: PendingStorage) {
@@ -57,6 +61,12 @@ export function createSettingsStore(driver: StorageDriver, pending?: PendingStor
       const { settings } = get();
       update({ ...settings, education: { ...settings.education, ...change } });
     };
+    type Marks = NonNullable<AppSettings['library']>;
+    const updateLibrary = (change: (marks: Marks) => Partial<Marks>) => {
+      const { settings } = get();
+      const marks = settings.library ?? { favorites: [], recent: [] };
+      update({ ...settings, library: { ...marks, ...change(marks) } });
+    };
     return {
       settings: DEFAULT_SETTINGS,
       saveFailed: false,
@@ -82,6 +92,11 @@ export function createSettingsStore(driver: StorageDriver, pending?: PendingStor
         if (!dismissed.includes(id)) updateEducation({ dismissed: [...dismissed, id] });
       },
       resetLessons: () => updateEducation({ dismissed: [] }),
+      toggleFavorite: (id) => updateLibrary(({ favorites }) => ({ favorites: favorites.includes(id) ? favorites.filter((f) => f !== id) : [...favorites, id] })),
+      noteRecentPart: (id) => {
+        if (get().settings.library?.recent[0] !== id) updateLibrary(({ recent }) => ({ recent: [id, ...recent.filter((r) => r !== id)].slice(0, 30) }));
+      },
+      forgetPart: (id) => updateLibrary(({ favorites, recent }) => ({ favorites: favorites.filter((f) => f !== id), recent: recent.filter((r) => r !== id) })),
     };
   });
 }

@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BUILTIN_COMPONENTS } from '../components/catalog';
 import { createEngineeringCore, type EngineeringApi } from '../engineering/api';
+import { readLibraryFiles } from '../library/exchange';
+import { createComponentLibrary } from '../library/library';
+import { createLibraryRepository } from '../library/repository';
 import { createMemoryDriver } from '../persistence/memoryDriver';
 import { createRecordRepository } from '../records/repository';
 import { createStudioGateway } from '../studio/contract';
@@ -31,6 +34,7 @@ beforeEach(async () => {
     projects: store,
     repository,
     records: createRecordRepository(driver),
+    library: createComponentLibrary(createLibraryRepository(driver), async (files) => readLibraryFiles(files, 1)),
     validation: createValidationService(() => {
       throw new Error('no worker');
     }),

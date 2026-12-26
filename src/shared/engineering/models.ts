@@ -22,7 +22,9 @@ export type Component = ComponentInstance;
 export type BoardLayer = Layer;
 /** Named for the drawing, not JavaScript's built-in Symbol. */
 export type PartSymbol = SymbolShape;
-export type { ComponentDefinition, Pin, Specification } from '../components/model';
+export type { ComponentDefinition, PartModel, PartPackage, Pin, Specification } from '../components/model';
+export type { Characteristic } from '../components/characteristics';
+export type { Provenance } from '../components/provenance';
 export type { Connectivity, DifferentialPair, ElectricalDomain, Net, NetClass, NetKind, PinRef } from '../connectivity/model';
 export type { EducationalProgress } from '../education/progress';
 export type { ManufacturingJob } from '../manufacturing/model';

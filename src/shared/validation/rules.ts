@@ -1,4 +1,5 @@
 import type { ComponentDefinition, ComponentInstance, Pin } from '../components/model';
+import { footprintRefOf, packageOf, padNumbersOf } from '../components/packages';
 import type { Net, PinRef } from '../connectivity/model';
 import { findUnconnectedPins } from '../connectivity/connection';
 import { formatLength } from '../core/units';
@@ -172,6 +173,10 @@ export const CORE_RULES: readonly Rule[] = [
       const need = (exists: boolean, what: string, id: string, missing: string) => {
         if (!exists) broken.push({ message: `A ${what} refers to a ${missing} that does not exist.`, subjects: [ofItem(id, what)] });
       };
+      for (const part of doc.components) {
+        const definition = indexOf(doc).definitions.get(part.definitionId);
+        need(part.packageId === undefined || !definition || packageOf(definition, part.packageId) !== undefined, 'part', part.id, 'package');
+      }
       for (const net of c.nets) {
         need(classes.has(net.netClassId), 'net', net.id, 'net class');
         need(net.domainId === undefined || domains.has(net.domainId), 'net', net.id, 'domain');
@@ -422,7 +427,8 @@ export const CORE_RULES: readonly Rule[] = [
       const shapes = new Set(doc.shapes.footprints.map((f) => f.id));
       const missing = doc.pcb.footprints.flatMap((placed) => {
         const part = components.get(placed.componentId);
-        const ref = part && definitions.get(part.definitionId)?.footprintRef;
+        const definition = part && definitions.get(part.definitionId);
+        const ref = definition && footprintRefOf(definition, part);
         return part && (ref === undefined || !shapes.has(ref)) ? [part] : [];
       });
       return [
@@ -439,9 +445,16 @@ export const CORE_RULES: readonly Rule[] = [
     explanation: "Matches pin numbers with pad numbers. It cannot tell whether the footprint is the right one for the part.",
     check: (doc) => {
       const shapes = new Map(doc.shapes.footprints.map((f) => [f.id, new Set(f.pads.map((p) => p.number))]));
+      const used = Map.groupBy(doc.components, (c) => c.definitionId);
       return doc.definitions.flatMap((d) => {
-        const pads = d.footprintRef === undefined ? undefined : shapes.get(d.footprintRef);
-        const lost = pads ? d.pins.filter((pin) => !pads.has(pin.number)) : [];
+        // Every package in use, or the default when nothing is placed yet.
+        const chosen = new Set((used.get(d.id) ?? [{ packageId: undefined }]).map((c) => c.packageId));
+        const lost = d.pins.filter((pin) =>
+          [...chosen].some((packageId) => {
+            const pads = shapes.get(footprintRefOf(d, { packageId }) ?? '');
+            return pads && !padNumbersOf(pin, packageOf(d, packageId)).some((pad) => pads.has(pad));
+          }),
+        );
         return lost.length
           ? [
               {

@@ -2,7 +2,7 @@
  * The storage port. Everything above it is unaware of IndexedDB, so a native
  * SQLite or cloud driver can be added without touching repositories.
  */
-export const STORES = ['projects', 'summaries', 'checkpoints', 'settings', 'revisions', 'records'] as const;
+export const STORES = ['projects', 'summaries', 'checkpoints', 'settings', 'revisions', 'records', 'library', 'library_index', 'models'] as const;
 export type StoreName = (typeof STORES)[number];
 
 export interface StorageTransaction {

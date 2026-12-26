@@ -1,6 +1,6 @@
 import { StorageBusyError, STORES, type StorageDriver, type StorageTransaction } from './driver';
 
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 const settle = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {

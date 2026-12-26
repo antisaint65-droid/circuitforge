@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import type { ProgressStore } from '../education/progress';
 import type { EngineeringCore } from '../engineering/api';
 import type { ProjectState, ProjectStore } from '../project/store';
+import type { ComponentLibrary } from '../library/library';
 import type { DeviceResourceManager } from '../resources/manager';
 import type { SettingsState, SettingsStore } from '../settings/store';
 import type { StudioManifest } from '../studio/contract';
@@ -18,6 +19,8 @@ export interface Services {
   validation: ValidationService;
   /** How studios read and change projects. */
   engineering: EngineeringCore;
+  /** Parts kept on this device, shared by every project. */
+  library: ComponentLibrary;
   /** Heavy work and 3D quality go through this. */
   resources: DeviceResourceManager;
   studios: readonly StudioManifest[];

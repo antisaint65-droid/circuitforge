@@ -1,5 +1,6 @@
 import type { ComponentDefinition, ComponentInstance } from '../components/model';
-import { embedDefinition, embedVersioned, type PinMap } from '../components/ownership';
+import { embedDefinition, embedVersioned, isLibraryRef, type PinMap } from '../components/ownership';
+import { packageOf } from '../components/packages';
 import { assessConnection, findPin, type ConnectionDecision, type ConnectionDiagnostic } from '../connectivity/connection';
 import type { Net, PinRef } from '../connectivity/model';
 import type { MergeDiagnostic, MergeResolution } from '../connectivity/netMerge';
@@ -16,12 +17,16 @@ import { validateProject } from '../validation/engine';
 /** What each command needs. A command's `type` picks its payload, so a mismatch does not compile. */
 export interface CommandPayloads {
   /** Copies the definition into the project if needed. Without `reference`, the next free one is used. */
-  'component.add': { definition: ComponentDefinition; reference?: string; value?: string; parameters?: Record<string, string> };
-  'component.update': { componentId: string } & Partial<Pick<ComponentInstance, 'reference' | 'value' | 'parameters' | 'doNotPopulate'>>;
+  'component.add': PartBundle & { reference?: string; value?: string; parameters?: Record<string, string>; packageId?: string };
+  'component.update': { componentId: string } & Partial<Pick<ComponentInstance, 'reference' | 'value' | 'parameters' | 'doNotPopulate' | 'packageId'>>;
   /** Also removes its symbols, footprint, connections and firmware pin mappings. */
   'component.remove': { componentId: string };
   /** Moves the project to another published version of a part. */
-  'definition.update': { definition: ComponentDefinition; pinMap?: PinMap };
+  'definition.update': PartBundle & { pinMap?: PinMap };
+  /** Puts a part in the project's own list, ready to place. */
+  'definition.add': PartBundle;
+  /** Refused while a placed part uses it. */
+  'definition.remove': { definitionId: string };
   'net.create': { name: string } & Partial<NetSettings>;
   /** `null` clears a setting back to "not stated". */
   'net.update': { netId: string; name?: string } & NetChanges;
@@ -39,6 +44,12 @@ export interface CommandPayloads {
   'fault.remove': { faultId: string };
   /** Records an intended run. Its status is `blocked` if checks find errors. */
   'manufacturing_job.create': Pick<ManufacturingJob, 'name' | 'outputs' | 'boardQuantity' | 'finish'> & { notes?: string };
+}
+/** A part with the symbols and footprints it names. The library's `bundle` returns exactly this. */
+export interface PartBundle {
+  definition: ComponentDefinition;
+  symbols?: SymbolShape[];
+  footprints?: Footprint[];
 }
 type NetSettings = Required<Pick<Net, 'kind' | 'netClassId' | 'nominalVoltage' | 'voltageRange' | 'domainId'>>;
 type NetChanges = Partial<Pick<NetSettings, 'kind' | 'netClassId'>> & {
@@ -91,6 +102,35 @@ export function nextReference(components: readonly ComponentInstance[], prefix: 
   return `${prefix}${number}`;
 }
 
+/** Copies a part and its shapes in together, or keeps the project's own version of the part. */
+function embedPart(tx: Transaction, { definition, symbols = [], footprints = [] }: PartBundle, report: CommandReport): void {
+  const embedded = embedDefinition(tx.project.definitions, definition);
+  if (!embedded.ok) return tx.abort(embedded.error);
+  if (embedded.value.keptVersion !== null) {
+    // The shapes offered belong to the version that was not used.
+    report.notices.push(`This project keeps version ${embedded.value.keptVersion} of ${definition.name}. Update the part to use version ${definition.version}.`);
+    return;
+  }
+  embedShapes(tx, definition, symbols, footprints);
+  tx.update('definitions', () => embedded.value.definitions);
+}
+
+/** Library shapes have a new id for each version, so adding one never changes a shape another part uses. */
+function embedShapes(tx: Transaction, definition: ComponentDefinition, symbols: SymbolShape[], footprints: Footprint[]): void {
+  const add = <T extends SymbolShape | Footprint>(owned: T[], offered: T[]): T[] =>
+    offered.reduce((list, shape) => {
+      const next = embedVersioned(list, shape);
+      return next.ok ? next.value.items : tx.abort(next.error);
+    }, owned);
+  const shapes = { symbols: add(tx.project.shapes.symbols, symbols), footprints: add(tx.project.shapes.footprints, footprints) };
+  const missing = [
+    ...(definition.symbols ?? []).filter((s) => isLibraryRef(s.ref) && !shapes.symbols.some((x) => x.id === s.ref)).map((s) => `symbol "${s.name}"`),
+    ...(definition.packages ?? []).filter((p) => isLibraryRef(p.footprintRef) && !shapes.footprints.some((x) => x.id === p.footprintRef)).map((p) => `footprint for "${p.name}"`),
+  ];
+  if (missing.length) return tx.abort(`${definition.name} came without its ${missing.join(' and ')}.`);
+  if (shapes.symbols !== tx.project.shapes.symbols || shapes.footprints !== tx.project.shapes.footprints) tx.update('shapes', () => shapes);
+}
+
 /** Where a net is still used, in plain words. */
 function usesOfNet(doc: ProjectDocument, netId: string): string[] {
   const uses = (items: readonly { netId: string }[]) => items.filter((item) => item.netId === netId).length;
@@ -112,22 +152,20 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
   'component.add': {
     label: 'Add part',
     authority: 'components',
-    run(tx, { definition, reference, value = '', parameters = {} }, report, { newId }) {
-      const embedded = embedDefinition(tx.project.definitions, definition);
-      if (!embedded.ok) return tx.abort(embedded.error);
-      if (embedded.value.keptVersion !== null) {
-        report.notices.push(`This project keeps version ${embedded.value.keptVersion} of ${definition.name}. Update the part to use version ${definition.version}.`);
-      }
+    run(tx, { reference, value = '', parameters = {}, packageId, ...bundle }, report, { newId }) {
+      const { definition } = bundle;
+      embedPart(tx, bundle, report);
+      const owned = tx.project.definitions.find((d) => d.id === definition.id)!;
+      if (packageId !== undefined && !packageOf(owned, packageId)) return tx.abort(`${owned.name} version ${owned.version} has no such package.`);
       const { components } = tx.project;
       const name =
         reference === undefined
           ? nextReference(components, definition.referencePrefix)
           : cleanName(tx, 'A part', reference, components.map((c) => c.reference));
       const id = newId('cmp');
-      tx.update('definitions', () => embedded.value.definitions);
       tx.update('components', (list) => [
         ...list,
-        { id, definitionId: definition.id, reference: name, value, parameters, doNotPopulate: false },
+        { id, definitionId: definition.id, reference: name, value, parameters, doNotPopulate: false, ...(packageId !== undefined && { packageId }) },
       ]);
       report.createdId = id;
       report.detail = [name, value, definition.name].filter(Boolean).join(', ');
@@ -136,7 +174,7 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
   'component.update': {
     label: 'Edit part',
     authority: 'components',
-    run(tx, { componentId, reference, value, parameters, doNotPopulate }, report) {
+    run(tx, { componentId, reference, value, parameters, doNotPopulate, packageId }, report) {
       const current = findComponent(tx, componentId);
       const others = tx.project.components.filter((c) => c.id !== componentId).map((c) => c.reference);
       const next: ComponentInstance = {
@@ -145,13 +183,17 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
         ...(value !== undefined && { value }),
         ...(parameters !== undefined && { parameters }),
         ...(doNotPopulate !== undefined && { doNotPopulate }),
+        ...(packageId !== undefined && { packageId }),
       };
+      const definition = tx.project.definitions.find((d) => d.id === current.definitionId);
+      if (packageId !== undefined && definition && !packageOf(definition, packageId)) return tx.abort(`${definition.name} has no such package.`);
       tx.update('components', (list) => list.map((c) => (c.id === componentId ? next : c)));
       report.detail = [
         current.reference,
         next.reference !== current.reference && `renamed to ${next.reference}`,
         next.value !== current.value && `value ${next.value || 'cleared'}`,
         parameters !== undefined && 'parameters changed',
+        packageId !== undefined && definition && `package ${packageOf(definition, packageId)?.name}`,
         next.doNotPopulate !== current.doNotPopulate && (next.doNotPopulate ? 'marked do not fit' : 'marked to fit'),
       ]
         .filter(Boolean)
@@ -188,10 +230,31 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
   'definition.update': {
     label: 'Update part version',
     authority: 'definitions',
-    run(tx, { definition, pinMap }, report) {
+    run(tx, { definition, symbols = [], footprints = [], pinMap }, report) {
       const from = tx.project.definitions.find((d) => d.id === definition.id)?.version;
       updateProjectDefinition(definition, pinMap).run(tx);
+      embedShapes(tx, definition, symbols, footprints);
       report.detail = `${definition.name}, version ${from} to ${definition.version}`;
+    },
+  },
+  'definition.add': {
+    label: 'Add part to project',
+    authority: 'definitions',
+    run(tx, bundle, report) {
+      embedPart(tx, bundle, report);
+      report.createdId = bundle.definition.id;
+      report.detail = `${bundle.definition.name}, version ${tx.project.definitions.find((d) => d.id === bundle.definition.id)!.version}`;
+    },
+  },
+  'definition.remove': {
+    label: 'Remove part from project',
+    authority: 'definitions',
+    run(tx, { definitionId }, report) {
+      const definition = tx.project.definitions.find((d) => d.id === definitionId) ?? tx.abort('This project does not have that part.');
+      const placed = tx.project.components.filter((c) => c.definitionId === definitionId).map((c) => c.reference);
+      if (placed.length) return tx.abort(`${definition.name} is placed as ${placed.join(', ')}. Delete those first.`);
+      tx.update('definitions', (list) => list.filter((d) => d.id !== definitionId));
+      report.detail = definition.name;
     },
   },
   'net.create': {

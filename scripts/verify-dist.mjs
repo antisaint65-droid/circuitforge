@@ -32,6 +32,7 @@ const files = readdirSync(dist, { recursive: true })
   .filter((file) => statSync(join(dist, file)).isFile() && file !== 'sw.js' && !file.endsWith('.map'));
 const cached = new Set(JSON.parse(/const FILES = (\[.*?\]);/.exec(read('sw.js'))?.[1] ?? '[]'));
 for (const file of files) need(cached.has(`./${file}`), `sw.js does not cache ${file}`);
+need(files.some((file) => /import\.worker/.test(file)), 'the import worker was not built as its own file');
 need(files.some((file) => /validation\.worker/.test(file)), 'the checks worker was not built as its own file');
 
 if (problems.length) {

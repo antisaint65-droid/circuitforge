@@ -12,7 +12,9 @@ const RANK: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
  * Takes a project and nothing else. There is deliberately no settings or
  * education argument: no preference can switch an engineering warning off.
  */
-export function validateProject(doc: ProjectDocument, rules: readonly Rule[] = CORE_RULES): ValidationReport {
+export const validateProject = (doc: ProjectDocument, rules: readonly Rule[] = CORE_RULES): ValidationReport => runRules(doc, rules);
+
+export function runRules<Doc>(doc: Doc, rules: readonly Rule<Doc>[]): ValidationReport {
   const findings: Finding[] = [];
   const failedRules: string[] = [];
   for (const rule of rules) {
@@ -24,6 +26,7 @@ export function validateProject(doc: ProjectDocument, rules: readonly Rule[] = C
           severity: rule.severity,
           assessment: rule.assessment,
           explanation: rule.explanation,
+          ...(rule.remedy !== undefined && { remedy: rule.remedy }),
           ...hit,
         });
       }

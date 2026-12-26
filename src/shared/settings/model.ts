@@ -32,6 +32,8 @@ export const appSettingsSchema = object({
       mechanical: optional(studioSettingsSchema),
     }),
   ),
+  /** Library part ids. Kept here because they are about the person, not the parts. */
+  library: optional(object({ favorites: list(str), recent: list(str) })),
   education: object({
     mode: educationModeSchema,
     /** Studios without an entry follow `mode`. */

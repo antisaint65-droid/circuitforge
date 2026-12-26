@@ -51,7 +51,7 @@ class StudioBoundary extends Component<{ children: ReactNode; onRetry: () => voi
 
 /** Everything inside the frame. It redraws when the design changes, and not for saves, checks or the header. */
 const StudioStage = memo(
-  function StudioStage({ manifest, project }: { manifest: StudioManifest; project: ProjectDocument | null }) {
+  function StudioStage({ manifest, project, item }: { manifest: StudioManifest; project: ProjectDocument | null; item?: string }) {
     const { engineering } = useServices();
     const edit = useProjects((s) => s.edit);
     const transact = useProjects((s) => s.transact);
@@ -75,15 +75,15 @@ const StudioStage = memo(
             </p>
           }
         >
-          <Studio manifest={manifest} project={project} api={api} gateway={gateway} />
+          <Studio manifest={manifest} project={project} item={item} api={api} gateway={gateway} />
         </Suspense>
       </StudioBoundary>
     );
   },
-  (a, b) => a.manifest === b.manifest && sameForStudio(a.project, b.project),
+  (a, b) => a.manifest === b.manifest && a.item === b.item && sameForStudio(a.project, b.project),
 );
 
-export function StudioScreen({ studioId, project }: { studioId: StudioId; project: ProjectDocument | null }) {
+export function StudioScreen({ studioId, project, item }: { studioId: StudioId; project: ProjectDocument | null; item?: string }) {
   const { studios } = useServices();
   const manifest = studios.find((s) => s.id === studioId)!;
   const projectId = project?.id ?? null;
@@ -113,7 +113,7 @@ export function StudioScreen({ studioId, project }: { studioId: StudioId; projec
           to use this studio.
         </p>
       )}
-      <StudioStage key={studioId} manifest={manifest} project={project} />
+      <StudioStage key={studioId} manifest={manifest} project={project} item={item} />
     </div>
   );
 }
