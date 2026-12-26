@@ -111,7 +111,7 @@ describe('wires', () => {
     honest();
     bench.run({ type: 'power.add', sheetId: main, name: '+5V', style: 'power', position: at(0, -10), on: pin(a, 'p2') });
     bench.run({ type: 'power.add', sheetId: main, name: 'GND', style: 'ground', position: at(20, 10), on: pin(b, 'p2') });
-    expect(bench.refusal({ type: 'wire.add', sheetId: main, from: pin(a, 'p2'), to: pin(b, 'p2'), approve: ['merge'] })).toContain('short circuit');
+    expect(bench.refusal({ type: 'wire.add', sheetId: main, from: pin(a, 'p2'), to: pin(b, 'p2') })).toContain('short circuit');
   });
   it('refuse to join a thing to itself, twice, or to nothing', () => {
     const [a, b] = [draw('cf-resistor', at(0, 0)), draw('cf-resistor', at(20, 0))];

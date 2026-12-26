@@ -160,7 +160,7 @@ test('studios load one at a time, only when opened', async ({ page }) => {
   const id = await createProject(page, 'Lazy');
   const before = scripts.length;
   await go(page, `#p-${id}-schematic`);
-  await expect(page.getByText('Placeholder: this studio is not built yet')).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Schematic tools' })).toBeVisible();
   const afterFirst = scripts.length;
   expect(afterFirst).toBeGreaterThan(before);
   await go(page, `#p-${id}-firmware`);

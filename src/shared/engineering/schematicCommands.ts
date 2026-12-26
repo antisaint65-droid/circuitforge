@@ -1,6 +1,6 @@
 import { assessConnection, type ConnectionDecision, findPin } from '../connectivity/connection';
 import type { Net, NetKind, PinRef } from '../connectivity/model';
-import type { MergeResolution } from '../connectivity/netMerge';
+import { assessNetMerge, type MergeResolution } from '../connectivity/netMerge';
 import { connectPin, disconnectPin, findNetOfPin } from '../connectivity/operations';
 import type { Point } from '../core/geometry';
 import { mm } from '../core/units';
@@ -149,6 +149,12 @@ function join(tx: Transaction, a: Node, b: Node, answers: JoinAnswers, report: C
     if (first.autoNamed && !second.autoNamed) [into, from] = [second, first];
     else if (!first.autoNamed && !second.autoNamed) {
       if (keep === second.id) [into, from] = [second, first];
+      // What can never be joined is said before anything is asked.
+      const never = assessNetMerge(tx.project.connectivity, into.id, from.id, resolution).diagnostics.filter((d) => d.level === 'blocking');
+      if (never.length) {
+        report.diagnostics.push(...never);
+        return tx.abort(never.map((d) => d.message).join(' '));
+      }
       if (!approve.includes('merge')) {
         const message = `${first.name} and ${second.name} are two different nets. This joins them into one, everywhere.`;
         report.diagnostics.push({ code: 'joins-two-nets', level: 'needs_decision', message, decision: 'merge', netIds: [first.id, second.id] });

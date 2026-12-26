@@ -106,7 +106,7 @@ test('learning modes change lessons and never hide engineering findings', async 
   await page.getByRole('link', { name: /Firmware/ }).click();
   await expect(page.getByText('Firmware meets the schematic')).toBeVisible();
   await page.getByRole('navigation', { name: 'Switch studio' }).getByText('Schematic').click();
-  await expect(page.getByText('Placeholder')).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Schematic tools' })).toBeVisible();
   await expect(page.getByText('What a schematic is for')).toBeHidden();
 });
 
