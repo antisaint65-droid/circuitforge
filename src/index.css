@@ -1,21 +1,29 @@
 @import "tailwindcss";
 
+/* Phones held sideways and wide screens: navigation moves to the side, leaving the height for work. */
+@custom-variant rail {
+  @media (orientation: landscape) and (max-height: 520px), (min-width: 64rem) {
+    @slot;
+  }
+}
+
 /*
- * Colours come from a circuit board: green-black laminate, solder-mask green
- * for the Hub's board, ENIG gold for actions, silkscreen white for text.
- * System fonts only, so the first offline start looks the same as the last.
- * `static` keeps colours that only SVG attributes use, which Tailwind would drop.
+ * Neutral charcoal surfaces, so colour is left for meaning: gold (a board's
+ * plated contacts) for actions, solder-mask green for the board itself, and
+ * red, amber and blue only for findings. System fonts only, so the first
+ * offline start looks the same as the last. `static` keeps colours that only
+ * SVG attributes use, which Tailwind would drop.
  */
 @theme static {
-  --color-ground: #0f1412;
-  --color-panel: #18201d;
-  --color-raised: #26312c;
-  --color-line: #3a4943;
+  --color-ground: #121415;
+  --color-panel: #1a1d1f;
+  --color-raised: #282c2f;
+  --color-line: #3d4347;
   --color-mask: #0a4335;
   --color-trace: #2a8a6c;
-  --color-chip: #121614;
-  --color-ink: #eef3ef;
-  --color-muted: #a9b8b0;
+  --color-chip: #141617;
+  --color-ink: #eef1f2;
+  --color-muted: #aab3b8;
   --color-gold: #e2b966;
   --color-gold-bright: #f0cd85;
   --color-danger: #ff9384;
@@ -28,6 +36,42 @@
 @layer base {
   :root {
     color-scheme: dark;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --color-ground: #eceeef;
+    --color-panel: #ffffff;
+    --color-raised: #dde1e4;
+    --color-line: #a9b1b6;
+    --color-ink: #14181a;
+    --color-muted: #485158;
+    --color-gold: #6f4a00;
+    --color-gold-bright: #553800;
+    --color-danger: #a51d14;
+    --color-warn: #7a4d00;
+    --color-note: #17527a;
+    --color-learn: #35429c;
+    --color-learn-ground: #e0e4fa;
+  }
+  :root[data-theme="contrast"] {
+    --color-ground: #000000;
+    --color-panel: #000000;
+    --color-raised: #1f1f1f;
+    --color-line: #a0a6aa;
+    --color-ink: #ffffff;
+    --color-muted: #e0e4e6;
+    --color-gold: #ffd87a;
+    --color-gold-bright: #ffe9b0;
+  }
+  /* The board is a drawing of a real thing, so it keeps its colours in every theme. */
+  .board {
+    --color-raised: #282c2f;
+    --color-ink: #eef1f2;
+    --color-muted: #aab3b8;
+    --color-gold: #e2b966;
+    --color-gold-bright: #f0cd85;
+    --color-ground: #121415;
+    color: var(--color-ink);
   }
   html,
   body,
@@ -52,11 +96,61 @@
     outline: 2px solid var(--color-gold);
     outline-offset: 2px;
   }
+  .drawer {
+    inset: auto 0 0;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    max-height: 88dvh;
+    border-top-width: 1px;
+    border-radius: 14px 14px 0 0;
+    padding: 1.25rem;
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+    animation: drawer-up 180ms ease-out;
+  }
+  @media (orientation: landscape) and (max-height: 520px), (min-width: 48rem) {
+    .drawer {
+      inset: 0 0 0 auto;
+      width: min(26rem, 80vw);
+      height: 100dvh;
+      max-height: none;
+      border-top-width: 0;
+      border-left-width: 1px;
+      border-radius: 0;
+      padding-right: calc(1.25rem + env(safe-area-inset-right));
+      animation-name: drawer-left;
+    }
+  }
+  a,
+  button {
+    transition: background-color 120ms, color 120ms;
+  }
+  /* The system's request, the person's own setting, or a device easing off: any of them stops movement. */
+  :root:is([data-motion="reduced"], [data-quality="reduced"], [data-quality="paused"]) *,
+  :root:is([data-motion="reduced"], [data-quality="reduced"], [data-quality="paused"]) *::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
   @media (prefers-reduced-motion: reduce) {
     * {
+      animation: none !important;
       transition: none !important;
       scroll-behavior: auto !important;
     }
+  }
+}
+
+@keyframes drawer-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@keyframes drawer-left {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
   }
 }
 

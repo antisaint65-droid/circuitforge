@@ -119,6 +119,8 @@ const stop = api.events.on('project.changed', ({ slices, source }) => {
 | `project.saved` | The database has it. Quick edits may share one save. |
 | `project.save_failed` | `conflict` or `failed`, with a message |
 
+`detail` on a change names what was affected, such as "R1, 330 Ω, Resistor". The revision log shows it.
+
 Listeners run after the change is in place, one event at a time and in order. A listener may send commands; their events wait their turn. A listener that throws does not stop the others. Refused changes and changes with no effect send nothing.
 
 Events cover this tab only. Another tab's changes are noticed when this one next saves.
@@ -144,4 +146,5 @@ If `projectRevision` is older than the project's, say the result is out of date.
 2. Choose `authority`: the slice whose owner should be allowed to run it.
 3. Change data only with `tx.update`. Refuse with `tx.abort('Plain reason.')`.
 4. Repair every reference the change would break, and add a notice for anything removed.
-5. Test success, refusal and undo.
+5. Set `report.detail` to name what changed. It is what people read in the revision log.
+6. Test success, refusal, undo and the logged detail.

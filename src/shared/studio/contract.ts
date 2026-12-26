@@ -1,7 +1,8 @@
 import type { ComponentType } from 'react';
 import type { EngineeringApi } from '../engineering/api';
 import type { ProjectCommand } from '../project/commands';
-import type { DesignSlice, ProjectDocument } from '../project/model';
+import { SLICES } from '../project/describe';
+import { DESIGN_SLICES, type DesignSlice, type ProjectDocument } from '../project/model';
 import type { EditResult } from '../project/store';
 import type { TransactionRequest } from '../project/transaction';
 import { err } from '../core/result';
@@ -30,6 +31,10 @@ export interface StudioManifest {
 
 export interface StudioProps {
   manifest: StudioManifest;
+  /**
+   * Updates when the design, name or project settings change, not when a save only
+   * raises the revision. For the current revision ask `api.query.project()`.
+   */
   project: ProjectDocument | null;
   /** The engineering API, limited to what this studio may change. Use this first. */
   api: EngineeringApi;
@@ -48,14 +53,14 @@ export interface StudioGateway {
 
 export function createStudioGateway(
   manifest: Pick<StudioManifest, 'id' | 'writes'>,
-  edit: (change: (doc: ProjectDocument) => ProjectDocument) => void,
+  edit: (change: (doc: ProjectDocument) => ProjectDocument, label?: string, detail?: string, source?: string) => void,
   transact: (request: TransactionRequest) => EditResult = () =>
     err({ code: 'no_project', message: 'Open a project first.', details: [] }),
 ): StudioGateway {
   return {
-    transact: (request) => transact({ ...request, writes: manifest.writes }),
+    transact: (request) => transact({ ...request, source: manifest.id, writes: manifest.writes }),
     execute(command) {
-      if (manifest.writes.includes(command.authority)) return transact({ label: command.label, run: command.run });
+      if (manifest.writes.includes(command.authority)) return transact({ label: command.label, source: manifest.id, run: command.run });
       return err({
         code: 'not_permitted',
         message: `Studio "${manifest.id}" may not run "${command.label}".`,
@@ -66,7 +71,12 @@ export function createStudioGateway(
       if (!manifest.writes.includes(slice)) {
         throw new Error(`Studio "${manifest.id}" has not declared write access to "${slice}"`);
       }
-      edit((doc) => ({ ...doc, [slice]: change(doc[slice]) }));
+      edit((doc) => ({ ...doc, [slice]: change(doc[slice]) }), 'Edit', SLICES[slice].label, manifest.id);
     },
   };
 }
+
+const SHOWN = ['id', 'name', 'description', 'settings', ...DESIGN_SLICES] as const;
+/** A save changes only the revision and its time. That is no reason to redraw a whole studio. */
+export const sameForStudio = (a: ProjectDocument | null, b: ProjectDocument | null): boolean =>
+  a === b || (a !== null && b !== null && SHOWN.every((key) => a[key] === b[key]));

@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
 import { lessonIdForRule, type LearningPlace } from '../education/engine';
 import type { ProjectDocument } from '../project/model';
-import { useServices } from '../services/context';
 import { COVERAGE_NOTE } from '../validation/engine';
-import type { Severity, ValidationReport } from '../validation/model';
+import type { Severity } from '../validation/model';
 import { Icon } from './Icon';
 import { LessonCard } from './LessonCard';
+import { useChecks } from './useChecks';
 
 const LOOK: Record<Severity, { icon: 'error' | 'warning' | 'info'; color: string; word: string }> = {
   error: { icon: 'error', color: 'text-danger', word: 'Error' },
@@ -21,18 +20,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
  * only the optional explanation under each one follows it.
  */
 export function ChecksPanel({ project, place }: { project: ProjectDocument; place: LearningPlace }) {
-  const { validation } = useServices();
-  const [report, setReport] = useState<ValidationReport | null>(null);
-  useEffect(() => {
-    let current = true;
-    validation.run(project).then((next) => {
-      if (current) setReport(next);
-    });
-    return () => {
-      current = false;
-    };
-  }, [project, validation]);
-
+  const report = useChecks(project);
   if (!report) return <p className="text-muted">Running checks…</p>;
   const { counts, findings, failedRules } = report;
   return (

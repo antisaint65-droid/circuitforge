@@ -1,7 +1,15 @@
 import { create } from 'zustand';
 import type { StorageDriver } from '../persistence/driver';
 import type { StudioId } from '../studio/ids';
-import { type AppSettings, DEFAULT_SETTINGS, type EducationMode, readSettings } from './model';
+import {
+  type AppSettings,
+  DEFAULT_SETTINGS,
+  type EducationMode,
+  type PreferenceKey,
+  type PreferenceValue,
+  readSettings,
+  type StudioSettings,
+} from './model';
 
 const KEY = 'app';
 const PENDING_KEY = 'circuitforge:settings';
@@ -14,6 +22,8 @@ export interface SettingsState {
   saveFailed: boolean;
   start(): Promise<void>;
   setUnits(units: AppSettings['units']): void;
+  setPreference<K extends PreferenceKey>(key: K, value: PreferenceValue<K>): void;
+  setStudioSetting(studio: StudioId, change: StudioSettings): void;
   setEducationMode(mode: EducationMode): void;
   /** `null` removes the override, so the studio follows the global mode again. */
   setStudioOverride(studio: StudioId, mode: EducationMode | null): void;
@@ -57,6 +67,11 @@ export function createSettingsStore(driver: StorageDriver, pending?: PendingStor
         else set({ settings: readSettings(stored) });
       },
       setUnits: (units) => update({ ...get().settings, units }),
+      setPreference: (key, value) => update({ ...get().settings, [key]: value }),
+      setStudioSetting: (studio, change) => {
+        const { settings } = get();
+        update({ ...settings, studios: { ...settings.studios, [studio]: { ...settings.studios?.[studio], ...change } } });
+      },
       setEducationMode: (mode) => updateEducation({ mode }),
       setStudioOverride: (studio, mode) => {
         const { [studio]: _previous, ...others } = get().settings.education.overrides;

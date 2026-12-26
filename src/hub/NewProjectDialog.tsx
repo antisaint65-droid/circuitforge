@@ -4,19 +4,19 @@ import { createFromTemplate, PROJECT_TEMPLATES, type TemplateId } from '@/shared
 import { useProjects } from '@/shared/services/context';
 import { Button, Dialog, PlainInput } from '@/shared/ui/controls';
 
-export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function NewProjectDialog({ open, onClose, template }: { open: boolean; onClose: () => void; template?: TemplateId }) {
   return (
     <Dialog title="New project" open={open} onClose={onClose}>
-      <NewProjectForm onDone={onClose} />
+      <NewProjectForm onDone={onClose} initial={template ?? 'blank'} />
     </Dialog>
   );
 }
 
-function NewProjectForm({ onDone }: { onDone: () => void }) {
+function NewProjectForm({ onDone, initial }: { onDone: () => void; initial: TemplateId }) {
   const add = useProjects((s) => s.add);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [template, setTemplate] = useState<TemplateId>('blank');
+  const [template, setTemplate] = useState<TemplateId>(initial);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 

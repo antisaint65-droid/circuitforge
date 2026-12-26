@@ -1,7 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
-import { registerServiceWorker } from './app/platform';
 import { createServices } from './app/services';
 import { StorageBusyError } from './shared/persistence/driver';
 import { ServicesProvider } from './shared/services/context';
@@ -29,5 +28,3 @@ createServices().then(
     );
   },
 );
-
-registerServiceWorker();

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fromNm, type LengthUnit, toNm } from '@/shared/core/units';
+import { formatLength, fromNm, type LengthUnit, toNm } from '@/shared/core/units';
 import { navigate, routeHref } from '@/shared/navigation/routes';
 import { type CopperLayerCount, countCopperLayers, type DesignRules, setCopperLayerCount } from '@/shared/pcb/model';
 import { exportProject, projectFileName } from '@/shared/project/exchange';
@@ -10,7 +10,8 @@ import { ChecksPanel } from '@/shared/ui/ChecksPanel';
 import { Button, Choice, ConfirmDialog, Section, Select, TextField } from '@/shared/ui/controls';
 import { Icon } from '@/shared/ui/Icon';
 import { LessonCard } from '@/shared/ui/LessonCard';
-import { timeAgo } from './ProjectRow';
+import { timeAgo } from '@/shared/ui/time';
+import { Contents } from './Contents';
 
 export function ProjectScreen({ project }: { project: ProjectDocument }) {
   const { studios, saveFile } = useServices();
@@ -24,7 +25,7 @@ export function ProjectScreen({ project }: { project: ProjectDocument }) {
     setMessage(saved ? 'Backup file created.' : 'No backup was saved.');
   };
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6">
+    <div className="mx-auto max-w-3xl px-4 py-6">
       <h1 className="text-3xl font-semibold">{project.name}</h1>
       {project.description && <p className="mt-1 text-muted">{project.description}</p>}
 
@@ -52,6 +53,7 @@ export function ProjectScreen({ project }: { project: ProjectDocument }) {
         </ul>
       </Section>
 
+      <Contents project={project} />
       <Checkpoints />
       <ProjectSettings project={project} />
 
@@ -172,10 +174,14 @@ function ProjectSettings({ project }: { project: ProjectDocument }) {
       value={String(Number(fromNm(project.pcb.designRules[key], units).toFixed(4)))}
       validate={(text) => (toNm(Number(text), units) > 0 ? null : `Enter a number above zero, in ${units}.`)}
       onCommit={(text) =>
-        edit((doc) => ({
-          ...doc,
-          pcb: { ...doc.pcb, designRules: { ...doc.pcb.designRules, [key]: toNm(Number(text), units) } },
-        }))
+        edit(
+          (doc) => ({
+            ...doc,
+            pcb: { ...doc.pcb, designRules: { ...doc.pcb.designRules, [key]: toNm(Number(text), units) } },
+          }),
+          'Change board limit',
+          `${label}: ${formatLength(project.pcb.designRules[key], units)} to ${formatLength(toNm(Number(text), units), units)}`,
+        )
       }
     />
   );
@@ -186,12 +192,12 @@ function ProjectSettings({ project }: { project: ProjectDocument }) {
           label="Name"
           value={project.name}
           validate={(text) => (text.trim() ? null : 'A project needs a name.')}
-          onCommit={(text) => edit((doc) => ({ ...doc, name: text.trim() }))}
+          onCommit={(text) => edit((doc) => ({ ...doc, name: text.trim() }), 'Rename project', `${project.name} to ${text.trim()}`)}
         />
         <TextField
           label="Description"
           value={project.description}
-          onCommit={(text) => edit((doc) => ({ ...doc, description: text.trim() }))}
+          onCommit={(text) => edit((doc) => ({ ...doc, description: text.trim() }), 'Edit description')}
         />
         <Select
           label="Units"
@@ -202,7 +208,11 @@ function ProjectSettings({ project }: { project: ProjectDocument }) {
             { value: 'mil', label: 'Mils (mil)' },
           ]}
           onChange={(value) =>
-            edit((doc) => ({ ...doc, settings: { ...doc.settings, units: value === 'app' ? undefined : value } }))
+            edit(
+              (doc) => ({ ...doc, settings: { ...doc.settings, units: value === 'app' ? undefined : value } }),
+              'Change project units',
+              value === 'app' ? 'same as app' : value,
+            )
           }
         />
         <Choice
@@ -215,7 +225,7 @@ function ProjectSettings({ project }: { project: ProjectDocument }) {
           onChange={(value) => {
             const pcb = setCopperLayerCount(project.pcb, Number(value) as CopperLayerCount);
             setProblem(pcb.ok ? null : pcb.error);
-            if (pcb.ok) edit((doc) => ({ ...doc, pcb: pcb.value }));
+            if (pcb.ok) edit((doc) => ({ ...doc, pcb: pcb.value }), 'Change copper layers', `${countCopperLayers(project.pcb)} to ${value}`);
           }}
         />
         {problem && (

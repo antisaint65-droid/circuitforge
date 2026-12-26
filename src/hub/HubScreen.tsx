@@ -1,21 +1,43 @@
 import { useState } from 'react';
+import { BUILTIN_COMPONENTS } from '@/shared/components/catalog';
 import { routeHref } from '@/shared/navigation/routes';
+import { PROJECT_TEMPLATES, type TemplateId } from '@/shared/project/templates';
 import { useProjects } from '@/shared/services/context';
-import { Button, Section } from '@/shared/ui/controls';
+import { ChangeList } from '@/shared/ui/ChangeList';
+import { Section } from '@/shared/ui/controls';
+import { Icon, type IconName } from '@/shared/ui/Icon';
 import { LessonCard } from '@/shared/ui/LessonCard';
+import { useRevisions } from '@/shared/ui/useRevisions';
 import { NewProjectDialog } from './NewProjectDialog';
 import { ProjectRow } from './ProjectRow';
 import { StudioBoard } from './StudioBoard';
+
+const LINK = 'inline-flex min-h-11 items-center text-gold underline underline-offset-4';
 
 export function HubScreen() {
   const current = useProjects((s) => s.current);
   const summaries = useProjects((s) => s.summaries);
   const startProblem = useProjects((s) => s.startProblem);
-  const [creating, setCreating] = useState(false);
+  // The dialog is one form; a template card opens it with that template chosen.
+  const [creating, setCreating] = useState<TemplateId | null>(null);
+  const create = () => setCreating('blank');
   return (
-    <div className="mx-auto max-w-6xl md:grid md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-8 md:p-6">
+    <div className="mx-auto max-w-6xl md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:items-start md:gap-8 md:p-6">
       <h1 className="sr-only">CircuitForge Hub</h1>
-      <StudioBoard project={current} onNew={() => setCreating(true)} />
+      <div>
+        <StudioBoard project={current} onNew={create} />
+        <div className="grid grid-cols-2 gap-2 px-4 pt-4 md:px-0">
+          <Action icon="add" label="New project" onClick={create} />
+          <Action icon="projects" label="Open project" href={routeHref({ page: 'projects' })} />
+          <Action icon="search" label="Search" href={routeHref({ page: 'search' })} />
+          <Action
+            icon="revisions"
+            label="Revisions"
+            href={current ? routeHref({ page: 'revisions', projectId: current.id }) : null}
+            unavailable="Open a project first"
+          />
+        </div>
+      </div>
       <div className="px-4 pt-5 pb-8 md:p-0">
         {startProblem && (
           <p role="alert" className="mb-4 text-danger">
@@ -29,18 +51,9 @@ export function HubScreen() {
           </p>
         )}
         <LessonCard place="hub" lessonId="hub:one-project" />
-        <Section
-          title="Recent projects"
-          action={
-            <Button look="primary" onClick={() => setCreating(true)}>
-              New project
-            </Button>
-          }
-        >
+        <Section title="Recent projects">
           {summaries.length === 0 ? (
-            <p className="text-muted">
-              Your projects appear here. To look around first, start one from the LED indicator example.
-            </p>
+            <p className="text-muted">Your projects appear here. To look around first, start from an example below.</p>
           ) : (
             <>
               <ul className="-mx-3">
@@ -50,17 +63,89 @@ export function HubScreen() {
                   </li>
                 ))}
               </ul>
-              <a
-                href={routeHref({ page: 'projects' })}
-                className="mt-2 inline-flex min-h-11 items-center text-gold underline underline-offset-4"
-              >
+              <a href={routeHref({ page: 'projects' })} className={`mt-2 ${LINK}`}>
                 Manage all projects
               </a>
             </>
           )}
         </Section>
+        {current && <Activity projectId={current.id} />}
+        <Section title="Start from a template">
+          <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel">
+            {PROJECT_TEMPLATES.map((template) => (
+              <li key={template.id}>
+                <button
+                  type="button"
+                  onClick={() => setCreating(template.id)}
+                  className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-raised"
+                >
+                  <Icon name="template" className="size-5 text-gold" />
+                  <span>
+                    <span className="block font-semibold">{template.name}</span>
+                    <span className="block text-sm text-muted">{template.description}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+        <Section title="Component library">
+          <p className="text-muted">
+            {BUILTIN_COMPONENTS.length} built-in parts: {BUILTIN_COMPONENTS.map((d) => d.name).join('; ')}. The studio for
+            browsing and making parts is not built yet.
+          </p>
+          <a href={routeHref({ page: 'studio', studio: 'library', projectId: current?.id ?? null })} className={LINK}>
+            See what is planned
+          </a>
+        </Section>
       </div>
-      <NewProjectDialog open={creating} onClose={() => setCreating(false)} />
+      <NewProjectDialog open={creating !== null} template={creating ?? undefined} onClose={() => setCreating(null)} />
+    </div>
+  );
+}
+
+function Activity({ projectId }: { projectId: string }) {
+  const revisions = useRevisions();
+  if (!revisions?.length) return null;
+  return (
+    <Section title="Recent activity">
+      <ChangeList revisions={revisions} limit={3} />
+      <a href={routeHref({ page: 'revisions', projectId })} className={LINK}>
+        All revisions
+      </a>
+    </Section>
+  );
+}
+
+function Action(props: { icon: IconName; label: string; href?: string | null; onClick?: () => void; unavailable?: string }) {
+  const look = 'flex min-h-14 items-center gap-3 rounded-lg border border-line bg-panel px-4 text-left font-semibold';
+  const content = (
+    <>
+      <Icon name={props.icon} className="size-5 text-gold" />
+      {props.label}
+    </>
+  );
+  if (props.onClick) {
+    return (
+      <button type="button" onClick={props.onClick} className={`${look} hover:bg-raised`}>
+        {content}
+      </button>
+    );
+  }
+  if (props.href) {
+    return (
+      <a href={props.href} className={`${look} hover:bg-raised`}>
+        {content}
+      </a>
+    );
+  }
+  return (
+    <div aria-disabled="true" className={`${look} text-muted`}>
+      <Icon name={props.icon} className="size-5" />
+      <span>
+        {props.label}
+        <span className="block text-sm font-normal">{props.unavailable}</span>
+      </span>
     </div>
   );
 }

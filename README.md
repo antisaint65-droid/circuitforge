@@ -2,7 +2,7 @@
 
 A mobile-first electronics engineering platform: one Hub, six studios, one shared project.
 
-**Status: Phase 2, shared engineering core.** The Hub, projects, settings and the engineering core that studios build on work. All six studios are labelled placeholders. See [docs/STATUS.md](docs/STATUS.md).
+**Status: Phase 3, Hub and workspace.** The Hub, search, revisions, project workspace, settings and the engineering core work. All six studios are labelled placeholders. See [docs/STATUS.md](docs/STATUS.md).
 
 ## Run it
 

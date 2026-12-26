@@ -3,11 +3,14 @@ import { HubScreen } from '@/hub/HubScreen';
 import { PreferencesScreen } from '@/hub/PreferencesScreen';
 import { ProjectScreen } from '@/hub/ProjectScreen';
 import { ProjectsScreen } from '@/hub/ProjectsScreen';
+import { RevisionsScreen } from '@/hub/RevisionsScreen';
+import { SearchScreen } from '@/hub/SearchScreen';
 import { navigate, parseRoute, type Route, routeHref } from '@/shared/navigation/routes';
 import { useProjects, useServices } from '@/shared/services/context';
 import { Button } from '@/shared/ui/controls';
 import { Icon } from '@/shared/ui/Icon';
 import { StudioScreen } from './StudioScreen';
+import { WorkspaceBar } from './WorkspaceBar';
 
 function subscribeToHash(onChange: () => void) {
   window.addEventListener('hashchange', onChange);
@@ -17,6 +20,7 @@ function subscribeToHash(onChange: () => void) {
 const TABS = [
   { page: 'hub', label: 'Hub' },
   { page: 'projects', label: 'Projects' },
+  { page: 'search', label: 'Search' },
   { page: 'preferences', label: 'Settings' },
 ] as const;
 
@@ -28,33 +32,43 @@ export function App() {
     main.current?.scrollTo(0, 0);
   }, [hash]);
 
-  const activeTab = route.page === 'project' ? 'projects' : route.page === 'studio' ? 'hub' : route.page;
+  const activeTab =
+    route.page === 'project' || route.page === 'revisions' ? 'projects' : route.page === 'studio' ? 'hub' : route.page;
+  const currentId = useProjects((s) => s.current?.id);
+  // Shown only when the project on screen is the one that is open, never over another's page.
+  const inWorkspace = 'projectId' in route && route.projectId !== null && route.projectId === currentId;
   return (
-    <div className="flex h-dvh flex-col">
-      <header className="flex min-h-14 items-center justify-between gap-4 border-b border-line px-4 pt-[env(safe-area-inset-top)]">
-        <a href={routeHref({ page: 'hub' })} className="flex min-h-11 items-center gap-2 text-lg font-semibold">
-          <Icon name="hub" className="size-6 text-gold" />
-          CircuitForge
-        </a>
-        <SaveStatus />
-      </header>
-      <StorageWarning />
-      <SaveProblem />
-      <EditProblem />
-      <RecoveredWork />
-      <main ref={main} className="min-h-0 flex-1 overflow-y-auto">
-        <Screen route={route} />
-      </main>
+    // The navigation is at the bottom on an upright phone, and at the side when height is short or width is plentiful.
+    <div className="flex h-dvh flex-col rail:flex-row-reverse">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] rail:pl-0">
+        <header className="flex min-h-14 items-center justify-between gap-4 border-b border-line px-4 pt-[env(safe-area-inset-top)] rail:min-h-11">
+          <a href={routeHref({ page: 'hub' })} className="flex min-h-11 items-center gap-2 text-lg font-semibold">
+            <Icon name="hub" className="size-6 text-gold" />
+            CircuitForge
+          </a>
+          <SaveStatus />
+        </header>
+        <StorageWarning />
+        <SaveProblem />
+        <EditProblem />
+        <RecoveredWork />
+        {inWorkspace && (
+          <WorkspaceBar place={route.page === 'studio' ? route.studio : route.page === 'revisions' ? 'revisions' : 'overview'} />
+        )}
+        <main ref={main} className="min-h-0 flex-1 overflow-y-auto rail:pb-[env(safe-area-inset-bottom)]">
+          <Screen route={route} />
+        </main>
+      </div>
       <nav
         aria-label="Main"
-        className="flex border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] md:justify-center"
+        className="flex border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] rail:flex-col rail:overflow-y-auto rail:border-t-0 rail:border-r rail:pt-[env(safe-area-inset-top)] rail:pl-[env(safe-area-inset-left)]"
       >
         {TABS.map((tab) => (
           <a
             key={tab.page}
             href={routeHref({ page: tab.page })}
             aria-current={tab.page === activeTab ? 'page' : undefined}
-            className="flex min-h-14 flex-1 flex-col items-center justify-center text-sm text-muted aria-[current=page]:text-gold md:max-w-40"
+            className="flex min-h-14 flex-1 flex-col items-center justify-center text-sm text-muted aria-[current=page]:text-gold rail:min-h-16 rail:w-20 rail:flex-none"
           >
             <Icon name={tab.page} />
             {tab.label}
@@ -110,6 +124,10 @@ function Screen({ route }: { route: Route }) {
       return <ProjectsScreen />;
     case 'preferences':
       return <PreferencesScreen />;
+    case 'search':
+      return <SearchScreen />;
+    case 'revisions':
+      return current && <RevisionsScreen project={current} />;
     case 'project':
       return current && <ProjectScreen key={current.id} project={current} />;
     case 'studio':

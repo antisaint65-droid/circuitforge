@@ -7,10 +7,13 @@ import { createProjectRepository } from '@/shared/project/repository';
 import { createProjectStore } from '@/shared/project/store';
 import { createRecordRepository } from '@/shared/records/repository';
 import { createBrowserConditions } from '@/shared/resources/browserConditions';
-import { createResourceManager } from '@/shared/resources/manager';
+import { budgetFor, createResourceManager } from '@/shared/resources/manager';
 import type { Services } from '@/shared/services/context';
+import { preference } from '@/shared/settings/model';
 import { createSettingsStore } from '@/shared/settings/store';
 import { createValidationService } from '@/shared/validation/service';
+import { applyAppearance } from './appearance';
+import { createOfflineSupport } from './offline';
 import { saveFile } from './platform';
 import { createBrowserJournal, instantStorage, onPageLeaving } from './recovery';
 import { STUDIOS } from './studios';
@@ -29,13 +32,32 @@ export async function createServices(): Promise<Services> {
     // Private windows and locked-down browsers. The UI says so, loudly.
     driver = createMemoryDriver();
   }
-  const resources = createResourceManager(createBrowserConditions());
+  const settings = createSettingsStore(driver, instantStorage());
+  await settings.getState().start();
+  // One manager, deciding from both what the device reports and what the person chose.
+  const device = createBrowserConditions();
+  const chosen = () => {
+    const current = settings.getState().settings;
+    return { rendering: preference(current, 'rendering'), performance: preference(current, 'performance') };
+  };
+  const resources = createResourceManager(
+    {
+      read: device.read,
+      subscribe(onChange) {
+        const stops = [device.subscribe(onChange), settings.subscribe(onChange)];
+        return () => stops.forEach((stop) => stop());
+      },
+    },
+    (conditions) => budgetFor(conditions, chosen()),
+  );
+  applyAppearance(settings, resources);
   const repository = createProjectRepository(driver);
   const projects = createProjectStore(repository, createBrowserJournal());
   const validation = createValidationService(createValidationWorker, resources);
   const services: Services = {
     projects,
-    settings: createSettingsStore(driver, instantStorage()),
+    settings,
+    offline: createOfflineSupport(settings),
     progress: createProgressStore(driver),
     validation,
     engineering: createEngineeringCore({ projects, repository, records: createRecordRepository(driver), validation }),
@@ -45,7 +67,6 @@ export async function createServices(): Promise<Services> {
     saveFile,
   };
   onPageLeaving(() => projects.getState().preserveUnsaved());
-  await services.settings.getState().start();
   await services.progress.getState().start();
   await services.projects.getState().start();
   return services;

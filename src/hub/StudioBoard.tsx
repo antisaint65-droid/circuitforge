@@ -45,14 +45,14 @@ export function StudioBoard({ project, onNew }: { project: ProjectDocument | nul
   }, []);
 
   return (
-    <nav aria-label="Studios" className="bg-mask px-5 py-6 md:rounded-xl">
+    <nav aria-label="Studios" className="board bg-mask px-5 py-6 md:rounded-xl">
       <div className="chip mx-auto max-w-sm p-4">
         {project ? (
           <a href={routeHref({ page: 'project', projectId: project.id })} className="block">
             <span className="block text-sm text-muted">Current project</span>
             <span className="block text-xl font-semibold">{project.name}</span>
             <span className="block text-muted">
-              {project.components.length} parts, {project.connectivity.nets.length} nets
+              {project.components.length} parts, {project.connectivity.nets.length} nets, revision {project.revision}
             </span>
           </a>
         ) : (

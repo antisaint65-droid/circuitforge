@@ -9,7 +9,9 @@ export type Route =
   | { page: 'hub' }
   | { page: 'projects' }
   | { page: 'preferences' }
+  | { page: 'search' }
   | { page: 'project'; projectId: string }
+  | { page: 'revisions'; projectId: string }
   | { page: 'studio'; studio: StudioId; projectId: string | null };
 
 const isStudio = (value: string | undefined): value is StudioId => (STUDIO_IDS as readonly string[]).includes(value ?? '');
@@ -19,8 +21,10 @@ export function parseRoute(hash: string): Route {
   if (rest.length === 0) {
     if (head === 'projects' && !first) return { page: 'projects' };
     if (head === 'preferences' && !first) return { page: 'preferences' };
+    if (head === 'search' && !first) return { page: 'search' };
     if (head === 'studio' && isStudio(first) && !second) return { page: 'studio', studio: first, projectId: null };
     if (head === 'p' && first && !second) return { page: 'project', projectId: first };
+    if (head === 'p' && first && second === 'revisions') return { page: 'revisions', projectId: first };
     if (head === 'p' && first && isStudio(second)) return { page: 'studio', studio: second, projectId: first };
   }
   return { page: 'hub' };
@@ -32,9 +36,12 @@ export function routeHref(route: Route): string {
       return '#hub';
     case 'projects':
     case 'preferences':
+    case 'search':
       return `#${route.page}`;
     case 'project':
       return `#p-${route.projectId}`;
+    case 'revisions':
+      return `#p-${route.projectId}-revisions`;
     case 'studio':
       return route.projectId ? `#p-${route.projectId}-${route.studio}` : `#studio-${route.studio}`;
   }

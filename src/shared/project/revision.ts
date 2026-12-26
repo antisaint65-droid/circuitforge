@@ -1,6 +1,7 @@
-import { type Infer, int, list, nullable, object, positiveInt, str } from '../core/schema';
+import { type Infer, int, list, nullable, object, optional, positiveInt, str } from '../core/schema';
 
-export const REVISION_SCHEMA_VERSION = 1;
+/** 2 added `detail` and `at` to each change. Entries from version 1 stay readable. */
+export const REVISION_SCHEMA_VERSION = 2;
 /** Older entries are dropped. This is a log of what happened, not a backup: checkpoints hold the data. */
 export const REVISION_LOG_LIMIT = 200;
 
@@ -16,7 +17,19 @@ export const projectRevisionSchema = object({
   /** The project's format when it was saved. */
   formatVersion: positiveInt,
   /** Quick edits are saved together, so one revision can hold several. */
-  changes: list(object({ label: str, source: str, slices: list(str) })),
+  changes: list(
+    object({
+      /** What kind of change: "Add net". */
+      label: str,
+      /** What exactly: "+5V". */
+      detail: optional(str),
+      /** A studio id, `hub` or `app`. */
+      source: str,
+      slices: list(str),
+      /** When it was made. The revision's own time is when it was saved. */
+      at: optional(int),
+    }),
+  ),
 });
 export type ProjectRevision = Infer<typeof projectRevisionSchema>;
 export type RevisionChange = ProjectRevision['changes'][number];

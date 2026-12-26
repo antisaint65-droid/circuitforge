@@ -58,7 +58,7 @@ export interface ProjectRepository {
 const MISSING = 'That project is no longer on this device.';
 
 export function createProjectRepository(driver: StorageDriver, now: () => number = Date.now): ProjectRepository {
-  const note = (label: string): RevisionChange[] => [{ label, source: 'app', slices: [] }];
+  const note = (label: string): RevisionChange[] => [{ label, source: 'app', slices: [], at: now() }];
   const write = async (
     tx: StorageTransaction,
     doc: ProjectDocument,

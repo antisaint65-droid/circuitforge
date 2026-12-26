@@ -44,6 +44,8 @@ export interface ProjectState {
   current: ProjectDocument | null;
   checkpoints: Checkpoint[];
   saveState: SaveState;
+  /** Changes made here that the database does not have yet. */
+  unsavedCount: number;
   /** Why the last save failed, in plain words. */
   saveProblem: string | null;
   /** Why the last `edit` was refused. Cleared by the next one that works. */
@@ -64,8 +66,8 @@ export interface ProjectState {
   remove(id: string): Promise<void>;
   /** The stored data exactly as it is, even when it cannot be opened. */
   readRaw(id: string): Promise<unknown>;
-  /** A single-step transaction. Applies at once and saves in the background. */
-  edit(change: ProjectEdit): EditResult;
+  /** A single-step transaction. `label` and `detail` go in the revision log; `source` is the Hub unless given. */
+  edit(change: ProjectEdit, label?: string, detail?: string, source?: string): EditResult;
   /** Applies a change to several slices whole, or not at all. */
   transact(request: TransactionRequest): EditResult;
   /** Marks the state some background work starts from, for `basedOn`. */
@@ -88,7 +90,7 @@ export interface ProjectState {
   removeCheckpoint(id: string): Promise<void>;
 }
 
-const UNSAVED = 'This project has changes that could not be saved. Resolve that first.';
+const UNSAVED = 'The project that is open has changes that could not be saved. Go back to it and resolve that first.';
 const SUPERSEDED = 'Another project was opened instead.';
 
 function describeSaveError(error: unknown): string {
@@ -125,6 +127,7 @@ export function createProjectStore(repository: ProjectRepository, journal: Recov
         current: doc && deepFreeze(doc),
         checkpoints,
         saveState: 'saved',
+        unsavedCount: 0,
         saveProblem: null,
         editProblem: null,
         ...history.labels(),
@@ -172,7 +175,10 @@ export function createProjectStore(repository: ProjectRepository, journal: Recov
           const latest = get().current;
           if (latest?.id === doc.id) {
             const { revision, updatedAt } = saved.value;
-            set({ current: Object.freeze({ ...latest, revision, updatedAt }) });
+            set({
+              current: Object.freeze({ ...latest, revision, updatedAt }),
+              unsavedCount: Math.max(0, get().unsavedCount - changes.length),
+            });
           }
         } catch (error) {
           keep();
@@ -208,17 +214,29 @@ export function createProjectStore(repository: ProjectRepository, journal: Recov
       // Before `set`, so a listener that saves or edits again sees consistent state.
       dirty = true;
       unsavedChanges.push(change);
-      set({ current: project, editProblem: null, lastChange: { ...change, origin, editSequence }, ...history.labels() });
+      set({
+        current: project,
+        unsavedCount: get().unsavedCount + 1,
+        editProblem: null,
+        lastChange: { ...change, origin, editSequence },
+        ...history.labels(),
+      });
       if (get().saveState === 'conflict' || get().saveState === 'failed') preserve();
       if (get().saveState !== 'conflict') void flush();
     };
-    const commit = (label: string, source: string, attempt: (doc: ProjectDocument) => EditResult): EditResult => {
+    const commit = (
+      { label, source = 'app', detail }: Pick<TransactionRequest, 'label' | 'source' | 'detail'>,
+      attempt: (doc: ProjectDocument) => EditResult,
+    ): EditResult => {
       const { current } = get();
       if (!current) return err(NO_PROJECT);
       const result = attempt(current);
       if (result.ok && result.value.changed.length) {
-        history.record(label, result.value.changed, current, result.value.project);
-        adopt(result.value.project, { label, source, slices: result.value.changed }, 'edit');
+        const { project, changed } = result.value;
+        const exactly = typeof detail === 'function' ? detail() : detail;
+        const change = { label, ...(exactly && { detail: exactly }) };
+        history.record(change, changed, current, project);
+        adopt(project, { ...change, source, slices: changed, at: Date.now() }, 'edit');
       }
       return result;
     };
@@ -230,7 +248,13 @@ export function createProjectStore(repository: ProjectRepository, journal: Recov
       // These values were already accepted once. Revision and times stay current, so this saves as a new edit.
       adopt(
         Object.freeze({ ...current, ...target.values }),
-        { label: `${direction === 'undo' ? 'Undo' : 'Redo'}: ${target.label}`, source: 'app', slices: Object.keys(target.values) },
+        {
+          label: `${direction === 'undo' ? 'Undo' : 'Redo'}: ${target.label}`,
+          ...(target.detail && { detail: target.detail }),
+          source: 'app',
+          slices: Object.keys(target.values),
+          at: Date.now(),
+        },
         direction,
       );
       return true;
@@ -248,7 +272,7 @@ export function createProjectStore(repository: ProjectRepository, journal: Recov
             continue;
           }
           if (stored.ok && stored.value.revision === entry.baseRevision) {
-            const change = { label: 'Recovered after closing', source: 'app', slices: [] };
+            const change = { label: 'Recovered after closing', source: 'app', slices: [], at: entry.savedAt };
             const saved = await repository.save({ ...work.value, revision: entry.baseRevision }, [change]).catch(() => null);
             if (saved?.ok) {
               journal.remove(key);
@@ -273,6 +297,7 @@ export function createProjectStore(repository: ProjectRepository, journal: Recov
       current: null,
       checkpoints: [],
       saveState: 'saved',
+      unsavedCount: 0,
       saveProblem: null,
       editProblem: null,
       startProblem: null,
@@ -343,8 +368,8 @@ export function createProjectStore(repository: ProjectRepository, journal: Recov
 
       readRaw: (id) => repository.readRaw(id),
 
-      edit(change) {
-        const result = commit('Edit', 'hub', (doc) => {
+      edit(change, label = 'Edit', detail, source = 'hub') {
+        const result = commit({ label, detail, source }, (doc) => {
           let next: ProjectDocument;
           try {
             next = change(doc);
@@ -362,7 +387,7 @@ export function createProjectStore(repository: ProjectRepository, journal: Recov
       },
 
       transact: (request) =>
-        commit(request.label, request.source ?? 'app', (doc) => {
+        commit(request, (doc) => {
           const { basedOn } = request;
           if (basedOn && (basedOn.projectId !== doc.id || basedOn.editSequence !== editSequence)) {
             return err({

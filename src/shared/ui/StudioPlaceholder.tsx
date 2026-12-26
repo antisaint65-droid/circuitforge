@@ -1,10 +1,14 @@
 import { SLICES } from '../project/describe';
+import { useSettings } from '../services/context';
 import type { StudioProps } from '../studio/contract';
 import type { PlaceholderSession } from '../studio/session';
 import { Choice } from './controls';
 import { LessonCard } from './LessonCard';
 
 export function StudioPlaceholder({ manifest, project, session }: StudioProps & { session: PlaceholderSession }) {
+  const opensOn = useSettings((s) => s.settings.studios?.[manifest.id]?.opensOn) ?? 'plan';
+  // A choice made here lasts while the app is open; until then the setting decides.
+  const view = session.view ?? opensOn;
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-6">
       <div className="rounded-lg border border-dashed border-gold p-4">
@@ -15,14 +19,14 @@ export function StudioPlaceholder({ manifest, project, session }: StudioProps & 
       <Choice
         label="Show"
         hideLabel
-        value={session.view}
+        value={view}
         onChange={session.setView}
         options={[
           { value: 'plan', label: 'Planned tools' },
           { value: 'data', label: 'Project data' },
         ]}
       />
-      {session.view === 'plan' ? (
+      {view === 'plan' ? (
         <ul className="divide-y divide-line">
           {manifest.planned.map((item) => (
             <li key={item} className="py-3">

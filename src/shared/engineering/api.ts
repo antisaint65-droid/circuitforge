@@ -92,6 +92,13 @@ export interface EngineeringDependencies {
   now?: () => number;
 }
 
+/** Names the first few changes in a batch, so the log stays readable. */
+function describeAll(reports: readonly CommandReport[]): string | undefined {
+  const details = reports.flatMap((r) => r.detail ?? []);
+  const shown = details.slice(0, 3).join('; ');
+  return details.length > 3 ? `${shown}; and ${details.length - 3} more` : shown || undefined;
+}
+
 export function createEngineeringCore({ projects, repository, records, validation, now = Date.now }: EngineeringDependencies): EngineeringCore {
   const events = createEventStream(projects);
   const current = () => projects.getState().current;
@@ -154,10 +161,11 @@ export function createEngineeringCore({ projects, repository, records, validatio
       const outcome = projects.getState().transact({
         label,
         source,
+        detail: () => describeAll(reports),
         ...(options.basedOn && { basedOn: options.basedOn }),
         run(tx) {
           for (const { type, ...payload } of commands) {
-            const report: CommandReport = { createdId: null, notices: [], diagnostics: [] };
+            const report: CommandReport = { detail: null, createdId: null, notices: [], diagnostics: [] };
             reports.push(report);
             // The union ties each type to its payload, but TypeScript cannot follow that through a lookup.
             const run = COMMANDS[type].run as (tx: unknown, payload: CommandPayloads[CommandType], report: CommandReport, context: object) => void;

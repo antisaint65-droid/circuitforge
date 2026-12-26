@@ -165,7 +165,14 @@ export function Select<T extends string>(props: {
 }
 
 /** The native dialog element supplies the focus trap, Escape handling and backdrop. */
-export function Dialog(props: { title: string; open: boolean; onClose: () => void; children: ReactNode }) {
+export function Dialog(props: {
+  title: string;
+  open: boolean;
+  onClose: () => void;
+  children: ReactNode;
+  /** A drawer: rises from the bottom on a phone, sits at the side when the screen is wide. */
+  drawer?: boolean;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -178,7 +185,15 @@ export function Dialog(props: { title: string; open: boolean; onClose: () => voi
       ref={ref}
       aria-labelledby={titleId}
       onClose={props.onClose}
-      className="m-auto max-h-[90dvh] w-[min(30rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-line bg-panel p-5 text-ink backdrop:bg-black/70"
+      onClick={(e) => {
+        // A tap on the backdrop lands on the dialog element itself.
+        if (props.drawer && e.target === ref.current) props.onClose();
+      }}
+      className={`overflow-y-auto border-line bg-panel text-ink backdrop:bg-black/70 ${
+        props.drawer
+          ? 'drawer'
+          : 'm-auto max-h-[90dvh] w-[min(30rem,calc(100vw-2rem))] rounded-xl border p-5'
+      }`}
     >
       <div className="mb-4 flex items-start justify-between gap-4">
         <h2 id={titleId} className="text-xl font-semibold">

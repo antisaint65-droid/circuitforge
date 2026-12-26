@@ -8,6 +8,7 @@ export interface EngineeringEvents {
   'project.changed': {
     projectId: string;
     label: string;
+    detail?: string;
     /** The studio id, `hub` or `app`. Compare with your own id to skip your own changes. */
     source: string;
     origin: 'edit' | 'undo' | 'redo';
@@ -45,8 +46,8 @@ function eventsBetween(next: ProjectState, previous: ProjectState): EngineeringE
   }
   if (!now) return events;
   if (next.lastChange && next.lastChange.editSequence !== previous.lastChange?.editSequence) {
-    const { label, source, origin, slices, editSequence } = next.lastChange;
-    events.push({ type: 'project.changed', projectId: now.id, label, source, origin, slices, editSequence });
+    const { label, detail, source, origin, slices, editSequence } = next.lastChange;
+    events.push({ type: 'project.changed', projectId: now.id, label, ...(detail && { detail }), source, origin, slices, editSequence });
   }
   if (before && now.revision !== before.revision) {
     events.push({ type: 'project.saved', projectId: now.id, revision: now.revision });

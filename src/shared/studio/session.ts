@@ -2,8 +2,9 @@ import { create } from 'zustand';
 
 /** What a placeholder studio remembers while the app is open. */
 export interface PlaceholderSession {
-  view: 'plan' | 'data';
-  setView(view: PlaceholderSession['view']): void;
+  /** Null until the person picks one. */
+  view: 'plan' | 'data' | null;
+  setView(view: 'plan' | 'data'): void;
 }
 
 /**
@@ -12,4 +13,4 @@ export interface PlaceholderSession {
  * belongs to the project.
  */
 export const createPlaceholderSession = () =>
-  create<PlaceholderSession>()((set) => ({ view: 'plan', setView: (view) => set({ view }) }));
+  create<PlaceholderSession>()((set) => ({ view: null, setView: (view) => set({ view }) }));

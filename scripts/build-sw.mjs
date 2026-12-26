@@ -24,8 +24,12 @@ self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
 });
 
-// No skipWaiting: a new version takes over once every tab of the old one has
-// closed, so a page never mixes files from two builds.
+// A new version waits until every tab of the old one has closed, or until the
+// person asks for it. Every tab then reloads, so a page never mixes two builds.
+self.addEventListener('message', (event) => {
+  if (event.data === 'use-this-version') self.skipWaiting();
+});
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((names) =>

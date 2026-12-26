@@ -1,68 +1,108 @@
-import { Component, type ComponentType, lazy, type LazyExoticComponent, type ReactNode, Suspense, useMemo } from 'react';
+import { Component, type ComponentType, lazy, type LazyExoticComponent, memo, type ReactNode, Suspense, useMemo, useState } from 'react';
 import { routeHref } from '@/shared/navigation/routes';
 import type { ProjectDocument } from '@/shared/project/model';
 import { useProjects, useServices } from '@/shared/services/context';
-import { createStudioGateway, type StudioManifest, type StudioProps } from '@/shared/studio/contract';
+import { createStudioGateway, sameForStudio, type StudioManifest, type StudioProps } from '@/shared/studio/contract';
 import type { StudioId } from '@/shared/studio/ids';
-import { Icon } from '@/shared/ui/Icon';
+import { Button } from '@/shared/ui/controls';
+
+/** The studio's code did not arrive. Different from a crash: nothing is wrong with the studio or the project. */
+class StudioLoadError extends Error {}
 
 const loaded = new Map<StudioId, LazyExoticComponent<ComponentType<StudioProps>>>();
 function studioComponent(manifest: StudioManifest) {
-  const component = loaded.get(manifest.id) ?? lazy(manifest.load);
+  const known = loaded.get(manifest.id);
+  if (known) return known;
+  const component = lazy(() =>
+    manifest.load().catch(() => {
+      throw new StudioLoadError();
+    }),
+  );
   loaded.set(manifest.id, component);
   return component;
 }
 
-/** One studio crashing must not take the Hub, or unsaved work, down with it. */
-class StudioBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  override state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
+/** One studio failing must not take the Hub, or unsaved work, down with it. */
+class StudioBoundary extends Component<{ children: ReactNode; onRetry: () => void }, { problem: 'load' | 'crash' | null }> {
+  override state: { problem: 'load' | 'crash' | null } = { problem: null };
+  static getDerivedStateFromError(error: unknown) {
+    return { problem: error instanceof StudioLoadError ? ('load' as const) : ('crash' as const) };
   }
   override render() {
-    if (!this.state.failed) return this.props.children;
+    const { problem } = this.state;
+    if (!problem) return this.props.children;
     return (
-      <p role="alert" className="p-6 text-danger">
-        This studio stopped working. Your saved project was not changed. Go back to the Hub, or reload the page to try again.
-      </p>
+      <div role="alert" className="mx-auto max-w-2xl space-y-4 px-4 py-6">
+        <p>
+          {problem === 'load'
+            ? 'This studio could not be downloaded. Check your connection, then try again.'
+            : 'This studio stopped working. Your project was not changed by this, and everything else still works.'}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button look="primary" onClick={this.props.onRetry}>
+            Try again
+          </Button>
+          <Button onClick={() => window.location.reload()}>Reload the app</Button>
+        </div>
+      </div>
     );
   }
 }
 
+/** Everything inside the frame. It redraws when the design changes, and not for saves, checks or the header. */
+const StudioStage = memo(
+  function StudioStage({ manifest, project }: { manifest: StudioManifest; project: ProjectDocument | null }) {
+    const { engineering } = useServices();
+    const edit = useProjects((s) => s.edit);
+    const transact = useProjects((s) => s.transact);
+    const gateway = useMemo(() => createStudioGateway(manifest, edit, transact), [manifest, edit, transact]);
+    const api = useMemo(() => engineering.forStudio(manifest), [engineering, manifest]);
+    const [attempt, setAttempt] = useState(0);
+    const Studio = studioComponent(manifest);
+    return (
+      <StudioBoundary
+        key={attempt}
+        onRetry={() => {
+          // React remembers a failed download, so ask with a fresh component.
+          loaded.delete(manifest.id);
+          setAttempt((n) => n + 1);
+        }}
+      >
+        <Suspense
+          fallback={
+            <p role="status" className="p-6 text-muted">
+              Opening {manifest.name}…
+            </p>
+          }
+        >
+          <Studio manifest={manifest} project={project} api={api} gateway={gateway} />
+        </Suspense>
+      </StudioBoundary>
+    );
+  },
+  (a, b) => a.manifest === b.manifest && sameForStudio(a.project, b.project),
+);
+
 export function StudioScreen({ studioId, project }: { studioId: StudioId; project: ProjectDocument | null }) {
-  const { studios, engineering } = useServices();
-  const edit = useProjects((s) => s.edit);
-  const transact = useProjects((s) => s.transact);
+  const { studios } = useServices();
   const manifest = studios.find((s) => s.id === studioId)!;
-  const gateway = useMemo(() => createStudioGateway(manifest, edit, transact), [manifest, edit, transact]);
-  const api = useMemo(() => engineering.forStudio(manifest), [engineering, manifest]);
-  const Studio = studioComponent(manifest);
   const projectId = project?.id ?? null;
   return (
     <div>
-      <div className="border-b border-line bg-panel">
-        <div className="mx-auto max-w-2xl px-4 pt-4">
-          <a
-            href={routeHref(projectId ? { page: 'project', projectId } : { page: 'hub' })}
-            className="-ml-1 inline-flex min-h-11 items-center gap-1 text-muted hover:text-ink"
-          >
-            <Icon name="back" className="size-5" />
-            {project?.name ?? 'Hub'}
-          </a>
-          <h1 className="text-2xl font-semibold">{manifest.name}</h1>
-          <nav aria-label="Switch studio" className="-mx-4 mt-3 flex overflow-x-auto px-4">
-            {studios.map((studio) => (
-              <a
-                key={studio.id}
-                href={routeHref({ page: 'studio', studio: studio.id, projectId })}
-                aria-current={studio.id === studioId ? 'page' : undefined}
-                className="flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-muted aria-[current=page]:border-gold aria-[current=page]:text-ink"
-              >
-                {studio.shortName}
-              </a>
-            ))}
-          </nav>
-        </div>
+      <div className="mx-auto max-w-3xl px-4 pt-4">
+        <h1 className="text-2xl font-semibold">{manifest.name}</h1>
+        <nav aria-label="Switch studio" className="-mx-4 mt-2 flex overflow-x-auto border-b border-line px-4">
+          {studios.map((studio) => (
+            <a
+              key={studio.id}
+              href={routeHref({ page: 'studio', studio: studio.id, projectId })}
+              aria-current={studio.id === studioId ? 'page' : undefined}
+              className="flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-muted aria-[current=page]:border-gold aria-[current=page]:text-ink"
+            >
+              {studio.shortName}
+            </a>
+          ))}
+        </nav>
       </div>
       {!project && manifest.needsProject && (
         <p className="mx-auto max-w-2xl px-4 pt-6">
@@ -73,11 +113,7 @@ export function StudioScreen({ studioId, project }: { studioId: StudioId; projec
           to use this studio.
         </p>
       )}
-      <StudioBoundary key={studioId}>
-        <Suspense fallback={<p className="p-6 text-muted">Opening {manifest.name}…</p>}>
-          <Studio manifest={manifest} project={project} api={api} gateway={gateway} />
-        </Suspense>
-      </StudioBoundary>
+      <StudioStage key={studioId} manifest={manifest} project={project} />
     </div>
   );
 }

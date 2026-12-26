@@ -27,6 +27,8 @@ export interface ProjectStamp {
 export interface TransactionRequest {
   /** Plain words for an undo menu: "Merge nets". */
   label: string;
+  /** What exactly changed, for the revision log: "R1, 330 Ω". Asked for only after success. */
+  detail?: string | (() => string | undefined);
   /** Who asked: a studio id, `hub` or `app`. Kept in the revision log. */
   source?: string;
   /** Synchronous. Prepare slow work first and pass `basedOn`. */

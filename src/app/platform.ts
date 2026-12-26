@@ -21,11 +21,3 @@ export async function saveFile(name: string, text: string): Promise<boolean> {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
   return true;
 }
-
-/** Offline support is an extra: any failure leaves a normal online app. */
-export function registerServiceWorker(): void {
-  if (!('serviceWorker' in navigator) || window.top !== window.self) return;
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => undefined);
-  });
-}

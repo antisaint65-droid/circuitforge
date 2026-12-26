@@ -6,11 +6,14 @@ import type { DeviceResourceManager } from '../resources/manager';
 import type { SettingsState, SettingsStore } from '../settings/store';
 import type { StudioManifest } from '../studio/contract';
 import type { ValidationService } from '../validation/service';
+import type { OfflineSupport } from './offline';
 
 /** Built once in app/services.ts. The UI depends on this interface, not on how it is wired. */
 export interface Services {
   projects: ProjectStore;
   settings: SettingsStore;
+  /** The copy of the app kept on this device, and its updates. */
+  offline: OfflineSupport;
   progress: ProgressStore;
   validation: ValidationService;
   /** How studios read and change projects. */

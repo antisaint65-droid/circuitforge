@@ -1,9 +1,9 @@
 import type { ComponentDefinition, ComponentInstance } from '../components/model';
 import { embedDefinition, embedVersioned, type PinMap } from '../components/ownership';
-import { assessConnection, type ConnectionDecision, type ConnectionDiagnostic } from '../connectivity/connection';
+import { assessConnection, findPin, type ConnectionDecision, type ConnectionDiagnostic } from '../connectivity/connection';
 import type { Net, PinRef } from '../connectivity/model';
 import type { MergeDiagnostic, MergeResolution } from '../connectivity/netMerge';
-import { connectPin, disconnectPin, removeComponentPins } from '../connectivity/operations';
+import { connectPin, disconnectPin, findNetOfPin, removeComponentPins } from '../connectivity/operations';
 import type { ManufacturingJob } from '../manufacturing/model';
 import type { DesignRule } from '../pcb/designRules';
 import { mergeProjectNets, updateProjectDefinition } from '../project/commands';
@@ -51,6 +51,8 @@ export type CommandDiagnostic = ConnectionDiagnostic | MergeDiagnostic;
 
 /** Filled in while a command runs. */
 export interface CommandReport {
+  /** What was changed, by name, for the revision log. */
+  detail: string | null;
   /** Id of the object made, for `create` and `add` commands. */
   createdId: string | null;
   /** Things the person should know although the command worked. */
@@ -128,12 +130,13 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
         { id, definitionId: definition.id, reference: name, value, parameters, doNotPopulate: false },
       ]);
       report.createdId = id;
+      report.detail = [name, value, definition.name].filter(Boolean).join(', ');
     },
   },
   'component.update': {
     label: 'Edit part',
     authority: 'components',
-    run(tx, { componentId, reference, value, parameters, doNotPopulate }) {
+    run(tx, { componentId, reference, value, parameters, doNotPopulate }, report) {
       const current = findComponent(tx, componentId);
       const others = tx.project.components.filter((c) => c.id !== componentId).map((c) => c.reference);
       const next: ComponentInstance = {
@@ -144,6 +147,15 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
         ...(doNotPopulate !== undefined && { doNotPopulate }),
       };
       tx.update('components', (list) => list.map((c) => (c.id === componentId ? next : c)));
+      report.detail = [
+        current.reference,
+        next.reference !== current.reference && `renamed to ${next.reference}`,
+        next.value !== current.value && `value ${next.value || 'cleared'}`,
+        parameters !== undefined && 'parameters changed',
+        next.doNotPopulate !== current.doNotPopulate && (next.doNotPopulate ? 'marked do not fit' : 'marked to fit'),
+      ]
+        .filter(Boolean)
+        .join(', ');
     },
   },
   'component.remove': {
@@ -151,6 +163,7 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
     authority: 'components',
     run(tx, { componentId }, report) {
       const { reference } = findComponent(tx, componentId);
+      report.detail = reference;
       const target = tx.project.firmware.targets.find((t) => t.componentId === componentId);
       if (target) return tx.abort(`${reference} runs the firmware "${target.name}". Remove or move that firmware first.`);
       const faults = tx.project.faults.filter((f) => f.componentId === componentId || f.pin?.componentId === componentId);
@@ -175,7 +188,11 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
   'definition.update': {
     label: 'Update part version',
     authority: 'definitions',
-    run: (tx, { definition, pinMap }) => updateProjectDefinition(definition, pinMap).run(tx),
+    run(tx, { definition, pinMap }, report) {
+      const from = tx.project.definitions.find((d) => d.id === definition.id)?.version;
+      updateProjectDefinition(definition, pinMap).run(tx);
+      report.detail = `${definition.name}, version ${from} to ${definition.version}`;
+    },
   },
   'net.create': {
     label: 'Add net',
@@ -189,12 +206,13 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
         nets: [...c.nets, { kind: 'unspecified', ...settings, id, name: clean, netClassId, pins: [] }],
       }));
       report.createdId = id;
+      report.detail = clean;
     },
   },
   'net.update': {
     label: 'Edit net',
     authority: 'connectivity',
-    run(tx, { netId, name, ...changes }) {
+    run(tx, { netId, name, ...changes }, report) {
       const current = findNet(tx, netId);
       const others = tx.project.connectivity.nets.filter((n) => n.id !== netId).map((n) => n.name);
       const next: Record<string, unknown> = { ...current };
@@ -204,6 +222,11 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
         else if (changes[key] !== undefined) next[key] = changes[key];
       }
       tx.update('connectivity', (c) => ({ ...c, nets: c.nets.map((n) => (n.id === netId ? (next as Net) : n)) }));
+      const words = { kind: 'kind', netClassId: 'net class', nominalVoltage: 'voltage', voltageRange: 'voltage limits', domainId: 'domain' };
+      const edited = Object.entries(words).filter(([key]) => key in changes && changes[key as keyof typeof changes] !== undefined);
+      report.detail = [current.name, name !== undefined && next.name !== current.name && `renamed to ${next.name}`, ...edited.map(([, word]) => `${word} changed`)]
+        .filter(Boolean)
+        .join(', ');
     },
   },
   'net.remove': {
@@ -211,6 +234,7 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
     authority: 'connectivity',
     run(tx, { netId }, report) {
       const net = findNet(tx, netId);
+      report.detail = net.name;
       const uses = usesOfNet(tx.project, netId);
       if (uses.length) return tx.abort(`${net.name} is still in use. Delete or move what uses it first.`, uses);
       if (net.pins.length) report.notices.push(`${net.pins.length} pins are now unconnected.`);
@@ -221,6 +245,8 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
     label: 'Merge nets',
     authority: 'connectivity',
     run(tx, { intoId, fromId, resolution }, report) {
+      const name = (id: string) => tx.project.connectivity.nets.find((n) => n.id === id)?.name ?? 'unknown net';
+      report.detail = `${name(fromId)} into ${name(intoId)}`;
       mergeProjectNets(intoId, fromId, resolution, (found) => {
         report.diagnostics.push(...found);
         report.notices.push(...found.filter((d) => d.level === 'notice').map((d) => d.message));
@@ -234,6 +260,7 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
       const problems = assessConnection(tx.project, netId, pin, approve);
       report.diagnostics.push(...problems);
       if (problems.length) return tx.abort(problems.map((p) => p.message).join(' '));
+      report.detail = `${findPin(tx.project, pin)?.label} to ${findNet(tx, netId).name}`;
       if (findNet(tx, netId).pins.some((p) => p.componentId === pin.componentId && p.pinId === pin.pinId)) return;
       tx.update('connectivity', (c) => {
         const next = connectPin(c, netId, { componentId: pin.componentId, pinId: pin.pinId });
@@ -244,7 +271,10 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
   'pin.disconnect': {
     label: 'Disconnect pin',
     authority: 'connectivity',
-    run: (tx, { pin }) => tx.update('connectivity', (c) => disconnectPin(c, pin)),
+    run(tx, { pin }, report) {
+      report.detail = [findPin(tx.project, pin)?.label, findNetOfPin(tx.project.connectivity, pin)?.name].filter(Boolean).join(' from ');
+      tx.update('connectivity', (c) => disconnectPin(c, pin));
+    },
   },
   'domain.create': {
     label: 'Add electrical domain',
@@ -254,6 +284,7 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
       const id = newId('dom');
       tx.update('connectivity', (c) => ({ ...c, domains: [...c.domains, { id, name: clean, isolated }] }));
       report.createdId = id;
+      report.detail = clean;
     },
   },
   'footprint.add': {
@@ -265,6 +296,7 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
       if (embedded.value.keptVersion !== null) report.notices.push(`This project keeps version ${embedded.value.keptVersion} of ${footprint.name}.`);
       tx.update('shapes', (s) => ({ ...s, footprints: embedded.value.items }));
       report.createdId = footprint.id;
+      report.detail = footprint.name;
     },
   },
   'symbol.add': {
@@ -276,6 +308,7 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
       if (embedded.value.keptVersion !== null) report.notices.push(`This project keeps version ${embedded.value.keptVersion} of ${symbol.name}.`);
       tx.update('shapes', (s) => ({ ...s, symbols: embedded.value.items }));
       report.createdId = symbol.id;
+      report.detail = symbol.name;
     },
   },
   'design_rule.create': {
@@ -290,12 +323,14 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
         { id, createdAt: at, updatedAt: at, name: clean, kind, minimum, scope, ...(targetId !== undefined && { targetId }), enabled: true },
       ]);
       report.createdId = id;
+      report.detail = clean;
     },
   },
   'design_rule.remove': {
     label: 'Delete design rule',
     authority: 'designRules',
-    run(tx, { ruleId }) {
+    run(tx, { ruleId }, report) {
+      report.detail = tx.project.designRules.find((r) => r.id === ruleId)?.name ?? null;
       if (!tx.project.designRules.some((r) => r.id === ruleId)) return tx.abort('That design rule does not exist.');
       tx.update('designRules', (rules) => rules.filter((r) => r.id !== ruleId));
     },
@@ -314,12 +349,14 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
         { id, createdAt: at, updatedAt: at, name: clean, kind, ...(pin && { pin }), netIds, ...(componentId !== undefined && { componentId }), parameters, enabled: true },
       ]);
       report.createdId = id;
+      report.detail = clean;
     },
   },
   'fault.remove': {
     label: 'Delete test fault',
     authority: 'faults',
-    run(tx, { faultId }) {
+    run(tx, { faultId }, report) {
+      report.detail = tx.project.faults.find((f) => f.id === faultId)?.name ?? null;
       if (!tx.project.faults.some((f) => f.id === faultId)) return tx.abort('That test fault does not exist.');
       tx.update('faults', (faults) => faults.filter((f) => f.id !== faultId));
     },
@@ -353,6 +390,7 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
         ],
       }));
       report.createdId = id;
+      report.detail = clean;
     },
   },
 };

@@ -62,14 +62,25 @@ export interface DeviceResourceManager {
 
 const LOW_BATTERY = 0.2;
 
-export function budgetFor(conditions: DeviceConditions): ResourceBudget {
+/** What the person asked for in Settings. */
+export interface ResourcePreferences {
+  rendering: 'auto' | 'full' | 'reduced';
+  performance: 'balanced' | 'saver';
+}
+
+export function budgetFor(
+  conditions: DeviceConditions,
+  preferences: ResourcePreferences = { rendering: 'auto', performance: 'balanced' },
+): ResourceBudget {
   const { battery } = conditions;
   const strained = conditions.thermal === 'hot' || (battery !== null && !battery.charging && battery.level <= LOW_BATTERY);
+  const eased = strained || preferences.performance === 'saver';
+  const automatic = eased ? 'reduced' : 'full';
   return {
     // One core is left for the interface.
-    maxJobs: strained ? 1 : Math.min(4, Math.max(1, conditions.cores - 1)),
-    backgroundPaused: strained || conditions.pageHidden,
-    renderQuality: conditions.pageHidden ? 'paused' : strained ? 'reduced' : 'full',
+    maxJobs: eased ? 1 : Math.min(4, Math.max(1, conditions.cores - 1)),
+    backgroundPaused: eased || conditions.pageHidden,
+    renderQuality: conditions.pageHidden ? 'paused' : preferences.rendering === 'auto' ? automatic : preferences.rendering,
   };
 }
 
@@ -78,7 +89,7 @@ interface Waiting {
   start: () => void;
 }
 
-export function createResourceManager(source: DeviceConditionSource, policy = budgetFor): DeviceResourceManager {
+export function createResourceManager(source: DeviceConditionSource, policy: (conditions: DeviceConditions) => ResourceBudget = budgetFor): DeviceResourceManager {
   let budget = policy(source.read());
   let running = 0;
   let queue: Waiting[] = [];

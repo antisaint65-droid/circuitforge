@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useServices, useSettings } from '@/shared/services/context';
 import type { EducationMode } from '@/shared/settings/model';
+import { PLACEHOLDER_VIEWS, preference, type THEMES } from '@/shared/settings/model';
+import type { StudioId } from '@/shared/studio/ids';
 import { Button, Choice, Section, Select } from '@/shared/ui/controls';
 
 const MODES: readonly { value: EducationMode; label: string; effect: string }[] = [
@@ -9,10 +11,18 @@ const MODES: readonly { value: EducationMode; label: string; effect: string }[] 
   { value: 'off', label: 'Off', effect: 'No lessons.' },
 ];
 
+const THEME_NAMES: readonly { value: (typeof THEMES)[number]; label: string }[] = [
+  { value: 'dark', label: 'Dark' },
+  { value: 'light', label: 'Light' },
+  { value: 'contrast', label: 'High contrast' },
+  { value: 'system', label: 'Same as device' },
+];
+
 export function PreferencesScreen() {
   const { studios, storageDurable } = useServices();
   const state = useSettings((s) => s);
-  const { units, education } = state.settings;
+  const { settings, setPreference } = state;
+  const { units, education } = settings;
   const global = MODES.find((m) => m.value === education.mode);
   return (
     <div className="mx-auto max-w-2xl px-4 py-6">
@@ -41,6 +51,55 @@ export function PreferencesScreen() {
         <Button className="mt-4" disabled={education.dismissed.length === 0} onClick={state.resetLessons}>
           Show closed lessons again
         </Button>
+      </Section>
+      <Section title="Appearance">
+        <div className="space-y-4">
+          <Select
+            label="Theme"
+            value={preference(settings, 'theme')}
+            options={THEME_NAMES}
+            onChange={(value) => setPreference('theme', value)}
+          />
+          <Choice
+            label="Motion"
+            value={preference(settings, 'motion')}
+            options={[
+              { value: 'system', label: 'Same as device' },
+              { value: 'reduced', label: 'Reduced' },
+            ]}
+            onChange={(value) => setPreference('motion', value)}
+          />
+        </div>
+      </Section>
+      <Section title="Performance">
+        <div className="space-y-4">
+          <Choice
+            label="Background work"
+            value={preference(settings, 'performance')}
+            options={[
+              { value: 'balanced', label: 'Balanced' },
+              { value: 'saver', label: 'Battery saver' },
+            ]}
+            onChange={(value) => setPreference('performance', value)}
+          />
+          <Choice
+            label="Rendering quality"
+            value={preference(settings, 'rendering')}
+            options={[
+              { value: 'auto', label: 'Automatic' },
+              { value: 'full', label: 'Full' },
+              { value: 'reduced', label: 'Reduced' },
+            ]}
+            onChange={(value) => setPreference('rendering', value)}
+          />
+          <BudgetInUse />
+        </div>
+      </Section>
+      <Section title="Working without internet">
+        <OfflineSettings />
+      </Section>
+      <Section title="Each studio">
+        <StudioOptions />
       </Section>
       <Section title="Units">
         <Choice
@@ -91,6 +150,99 @@ function StorageStatus({ durable }: { durable: boolean }) {
             Ask the browser to keep this data
           </Button>
         ))}
+    </div>
+  );
+}
+
+/** What the resource manager is doing now, so a choice here visibly changes something. */
+function BudgetInUse() {
+  const { resources } = useServices();
+  const [budget, setBudget] = useState(resources.budget);
+  useEffect(() => {
+    setBudget(resources.budget());
+    return resources.subscribe(setBudget);
+  }, [resources]);
+  return (
+    <p data-testid="budget" className="text-muted">
+      In use now: {budget.renderQuality} rendering, up to {budget.maxJobs} heavy {budget.maxJobs === 1 ? 'job' : 'jobs'} at once,
+      background work {budget.backgroundPaused ? 'paused' : 'allowed'}. Reduced rendering turns off animation today, and 3D
+      views will follow it when they exist. Engineering checks always run at once, whatever you choose.
+    </p>
+  );
+}
+
+function OfflineSettings() {
+  const { offline } = useServices();
+  const { status, updateReady } = offline();
+  const choice = useSettings((s) => preference(s.settings, 'offline'));
+  const setPreference = useSettings((s) => s.setPreference);
+  const [message, setMessage] = useState<string | null>(null);
+  if (status === 'unsupported') return <p className="text-muted">This browser cannot keep a copy of the app here.</p>;
+  const words = {
+    off: 'No copy is kept. The app needs internet to open. Your projects stay on this device either way.',
+    preparing: 'Saving a copy of the app…',
+    ready: 'The app is saved on this device and opens without internet.',
+    failed: 'A copy could not be saved. The app still works while you have internet.',
+  }[status];
+  return (
+    <div className="space-y-3">
+      <Choice
+        label="Copy of the app"
+        value={choice}
+        options={[
+          { value: 'keep', label: 'Keep a copy' },
+          { value: 'online_only', label: 'Internet only' },
+        ]}
+        onChange={(value) => setPreference('offline', value)}
+      />
+      <p data-testid="offline-status">{words}</p>
+      {updateReady ? (
+        <Button look="primary" onClick={offline.useUpdate}>
+          Restart into the new version
+        </Button>
+      ) : (
+        status === 'ready' && (
+          <Button
+            onClick={() => {
+              setMessage('Checking…');
+              offline.checkForUpdate().then(
+                () => setMessage('Checked. If there is a new version, a button to use it appears here.'),
+                () => setMessage('Could not check. Are you connected to the internet?'),
+              );
+            }}
+          >
+            Check for a new version
+          </Button>
+        )
+      )}
+      <p role="status" className="text-muted empty:hidden">
+        {updateReady ? 'A new version is ready.' : message}
+      </p>
+    </div>
+  );
+}
+
+function StudioOptions() {
+  const { studios } = useServices();
+  const saved = useSettings((s) => s.settings.studios);
+  const setStudioSetting = useSettings((s) => s.setStudioSetting);
+  const [studio, setStudio] = useState<StudioId>(studios[0]!.id);
+  const names = { plan: 'Planned tools', data: 'Project data' } as const;
+  return (
+    <div className="space-y-4">
+      <Select
+        label="Studio"
+        value={studio}
+        options={studios.map((s) => ({ value: s.id, label: s.shortName }))}
+        onChange={setStudio}
+      />
+      <Choice
+        label="Shows first"
+        value={saved?.[studio]?.opensOn ?? 'plan'}
+        options={PLACEHOLDER_VIEWS.map((value) => ({ value, label: names[value] }))}
+        onChange={(opensOn) => setStudioSetting(studio, { opensOn })}
+      />
+      <p className="text-muted">More options arrive with each studio. Lessons for one studio are under Learning.</p>
     </div>
   );
 }

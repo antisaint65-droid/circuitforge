@@ -42,8 +42,9 @@ flowchart TB
 ```text
 src/
   main.tsx                 entry point
-  app/                     services.ts wires everything; studios.ts lists the studios
-  hub/                     Hub screens
+  app/                     services.ts wires everything; studios.ts lists the studios;
+                           WorkspaceBar, StudioScreen, appearance and offline support
+  hub/                     dashboard, projects, project page, revisions, search, settings
   studios/
     schematic/ board3d/ testbench/ firmware/ library/ mechanical/
       index.ts             manifest: the studio's public face
@@ -136,8 +137,9 @@ Points to know:
 - Only *new* structural faults block a change, so a damaged project can be repaired step by step.
 - `run` is synchronous. For slow work, take `store.stamp()` first and pass it as `basedOn`; the change is refused with `conflict` if the project has moved on.
 - Changes that must reach beyond a studio's slices are shared commands in `project/commands.ts`. `mergeProjectNets` moves wires, tracks and probes along with the net. A studio may run a command if it may write the command's `authority` slice.
-- Each save adds a `ProjectRevision` saying what changed and which studio asked. The last 200 are kept. This is a log, not a backup.
-- Undo and redo work and are tested, but no screen offers them yet. History holds 100 steps and lasts until the project is closed, reloaded or restored.
+- Each save adds a `ProjectRevision` saying what changed, exactly (`detail`), when, and which studio asked. The last 200 are kept. This is a log, not a backup. Give `transact` a `detail`; commands write their own.
+- `unsavedCount` in the store is the number of changes the database does not have yet, undo and redo included. It falls only when a save lands.
+- Undo and redo are in the project panel. History holds 100 steps and lasts until the project is closed, reloaded or restored.
 - An edit checks the whole project, so commit when a drag ends, not on every movement.
 
 ### Nets are the electrical truth
@@ -174,11 +176,36 @@ Checks run in a Web Worker and fall back to the main thread if one cannot start,
 | Background tasks | Working: held while the page is hidden, the battery is low or the device is hot |
 | Battery | Read where the browser offers it (Chromium only) |
 | Heat | Interface only. Browsers do not report it; a native plugin could. |
-| GPU quality | A target (`full`, `reduced`, `paused`) that nothing follows yet |
+| GPU quality | A target (`full`, `reduced`, `paused`). Interface animation follows it now; 3D views must. |
+| The person's choice | Settings → Performance feeds the same manager: battery saver allows one job and holds background work; rendering quality sets the target |
 | Memory | Jobs can declare an estimate. Nothing enforces it. |
 | Several tabs | Each tab has its own manager. They do not coordinate. |
 
 Engineering checks run as interactive jobs, so no budget can delay them. The thresholds are starting points and have not been tuned on a phone. WebAssembly cannot be interrupted, so cancelling a simulation will mean terminating its worker.
+
+### The workspace
+
+`WorkspaceBar` sits above every project page and studio: name, place, revision, errors and warnings, and a panel with saving, checks, undo, checkpoints and recent activity. All of it is read from the store, the checks and the revision log.
+
+It subscribes by itself, so a save or a new check result redraws the strip and not the studio below. A studio redraws when the design, name or project settings change (`sameForStudio`). A save that only raises the revision does not reach it; for the current revision ask `api.query.project()`.
+
+### Reusing check results
+
+`ValidationService` remembers its last report and returns it while every design slice is the same object. Projects are frozen and edits replace slices, so the same object means the same content. A rename or a save costs nothing; any design change runs every rule again.
+
+This is only sound because rules read nothing but design slices. A test watches what the rules read and fails if one looks elsewhere. A project that is not frozen is always checked afresh.
+
+### Settings
+
+One store, one schema. New settings are optional, with defaults in `PREFERENCE_DEFAULTS`, so older saved settings load unchanged. Theme and motion are attributes on the page that CSS follows; changing them redraws nothing in React. Add each new setting to `hub/settingsIndex.ts` so search finds it.
+
+### Layout
+
+Below 64rem wide the main navigation is a bottom bar. On a phone held sideways, and on wide screens, it moves to the side (the `rail` variant in `index.css`), which returns the height to the page.
+
+### When a studio does not load
+
+A failed download and a crash are told apart. Both leave the project, the header and the rest of the app working, and offer another try.
 
 ### Routes in the URL hash
 
@@ -186,7 +213,7 @@ Engineering checks run as interactive jobs, so no budget can delay them. The thr
 
 ### PWA and Capacitor
 
-`scripts/build-sw.mjs` lists every built file, so the app starts offline after its first visit. The build uses relative paths and `capacitor.config.json` points at `dist`. Capacitor packages are not installed until there is a native build to make.
+`scripts/build-sw.mjs` lists every built file, so the app starts offline after its first visit. `app/offline.ts` follows the offline setting: it keeps that copy or removes it, and never touches projects. A new version waits until all tabs close, or until someone taps **Restart into the new version**; then every tab reloads. The build uses relative paths and `capacitor.config.json` points at `dist`. Capacitor packages are not installed until there is a native build to make.
 
 ## Adding or building a studio
 

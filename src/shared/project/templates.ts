@@ -1,15 +1,22 @@
 import { BUILTIN_COMPONENTS } from '../components/catalog';
 import type { ComponentInstance } from '../components/model';
+import { createLayers } from '../pcb/model';
 import { createProjectDocument, type ProjectDocument } from './model';
 
-export type TemplateId = 'blank' | 'led-indicator';
+export type TemplateId = 'blank' | 'four-layer' | 'led-indicator' | 'power-input';
 
 export const PROJECT_TEMPLATES: readonly { id: TemplateId; name: string; description: string }[] = [
   { id: 'blank', name: 'Blank project', description: 'Empty design with a 2-layer, 1.6 mm board setup.' },
+  { id: 'four-layer', name: 'Blank 4-layer project', description: 'Empty design with two inner copper layers.' },
   {
     id: 'led-indicator',
     name: 'LED indicator example',
     description: '5 V input, resistor and LED, already connected.',
+  },
+  {
+    id: 'power-input',
+    name: 'Power input example',
+    description: '5 V input with a 100 nF capacitor across it.',
   },
 ];
 
@@ -20,6 +27,7 @@ export function createFromTemplate(
 ): ProjectDocument {
   const doc = createProjectDocument(input, now);
   if (template === 'blank') return doc;
+  if (template === 'four-layer') return { ...doc, pcb: { ...doc.pcb, layers: createLayers(4) } };
 
   const part = (id: string, definitionId: string, reference: string, value: string): ComponentInstance => ({
     id,
@@ -29,6 +37,24 @@ export function createFromTemplate(
     parameters: {},
     doNotPopulate: false,
   });
+  if (template === 'power-input') {
+    const both = (pinId: string) => [
+      { componentId: 'j1', pinId },
+      { componentId: 'c1', pinId },
+    ];
+    return {
+      ...doc,
+      definitions: structuredClone(BUILTIN_COMPONENTS.filter((d) => ['cf-power-input-2', 'cf-capacitor'].includes(d.id))),
+      components: [part('j1', 'cf-power-input-2', 'J1', '5 V DC'), part('c1', 'cf-capacitor', 'C1', '100 nF')],
+      connectivity: {
+        ...doc.connectivity,
+        nets: [
+          { id: 'n-5v', kind: 'power', name: '+5V', netClassId: 'default', nominalVoltage: 5, pins: both('p1') },
+          { id: 'n-gnd', kind: 'ground', name: 'GND', netClassId: 'default', nominalVoltage: 0, pins: both('p2') },
+        ],
+      },
+    };
+  }
   const used = ['cf-power-input-2', 'cf-resistor', 'cf-led'];
   return {
     ...doc,
