@@ -17,6 +17,8 @@ test.beforeEach(({ page }) => {
     // Three.js reports misuse, removed features and shader faults on the console and carries on.
     // The one it may say: a context that is already lost cannot be handed back a second time.
     if (/WEBGL_lose_context extension not supported/.test(message.text())) return;
+    // React Three Fiber 9.8.2 still makes a THREE.Clock for itself. This app does not use one.
+    if (message.text().includes('THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.')) return;
     if (/THREE\.|R3F|shader/i.test(message.text()) && ['error', 'warning'].includes(message.type())) throw new Error(message.text());
   });
 });
