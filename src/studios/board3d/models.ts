@@ -36,7 +36,7 @@ export function modelMatrix(model: Pick<PartModel, 'scale' | 'rotation' | 'offse
  */
 export class ModelShelf {
   private readonly files = new Map<string, { state: ModelState; scene: Object3D | null }>();
-  private readonly stop = new AbortController();
+  private stop = new AbortController();
 
   constructor(
     private readonly api: Pick<EngineeringApi, 'library'>,
@@ -73,11 +73,12 @@ export class ModelShelf {
     if (known) return known;
     const entry: { state: ModelState; scene: Object3D | null } = { state: { kind: 'loading' }, scene: null };
     this.files.set(model.sha256, entry);
+    const { signal } = this.stop;
     void this.load(model.sha256, model.name)
       .then((result) => Object.assign(entry, result))
       .catch(() => Object.assign(entry, refuse('Its file could not be opened.')))
       .then(() => {
-        if (this.stop.signal.aborted) free(entry.scene);
+        if (signal.aborted) free(entry.scene);
         else this.onChange();
       });
     return entry;
@@ -113,6 +114,8 @@ export class ModelShelf {
 
   dispose(): void {
     this.stop.abort();
+    // React may close and reopen a view while developing, so the shelf can be used again.
+    this.stop = new AbortController();
     for (const { scene } of this.files.values()) free(scene);
     this.files.clear();
   }

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { makeGlb } from '../fixtures/library';
 
@@ -556,6 +556,35 @@ test('3D stays out of the first download, then works offline', async ({ page, co
   await page.reload();
   await drawn(page);
   await context.setOffline(false);
+});
+
+test('an update brings the 3D view along for someone who uses it', async ({ page, context }) => {
+  const worker = `${process.env.E2E_DIST ?? 'dist'}/sw.js`;
+  const original = readFileSync(worker, 'utf8');
+  const id = await newProject(page, 'Updated');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await openBoard(page, id);
+  const kept = () => page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (n) => ((await (await caches.open(n)).keys()).some((r) => /View3D/.test(r.url)) ? n : null)))).filter(Boolean));
+  await expect.poll(async () => (await kept()).length).toBe(1);
+  const [before] = await kept();
+  await go(page, '#preferences');
+  try {
+    // A real update has a store of its own. The old one goes once the new one is in charge.
+    writeFileSync(worker, original.replace(/circuitforge-[0-9a-f]{16}/, 'circuitforge-0000000000000000'));
+    await button(page, 'Check for a new version').click();
+    const restart = button(page, 'Restart into the new version');
+    await expect(restart).toBeVisible();
+    await Promise.all([page.waitForEvent('load'), restart.click()]);
+    await expect.poll(kept).toEqual(['circuitforge-0000000000000000']);
+    expect(before).not.toBe('circuitforge-0000000000000000');
+    await context.setOffline(true);
+    await page.reload();
+    await openBoard(page, id);
+  } finally {
+    await context.setOffline(false);
+    writeFileSync(worker, original);
+  }
 });
 
 test('every tab fits, upright and sideways, and full view covers the app @layout', async ({ page }) => {

@@ -2,7 +2,7 @@
 
 A mobile-first electronics engineering platform: one Hub, six studios, one shared project.
 
-**Status: Phase 4, Component Library.** The Hub, project workspace, engineering core and Component Library work. The other five studios are labelled placeholders. See [docs/STATUS.md](docs/STATUS.md).
+**Status: Phase 5, 3D PCB Studio.** The Hub, project workspace, engineering core, Component Library and 3D PCB Studio work. The other four studios are labelled placeholders. See [docs/STATUS.md](docs/STATUS.md).
 
 ## Run it
 

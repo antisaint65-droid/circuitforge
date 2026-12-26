@@ -84,6 +84,10 @@ describe('what is left to route', () => {
     const noPlane = { ...example, pcb: { ...example.pcb, zones: [] } };
     expect(new Set(findAirwires(noPlane).map((w) => w.netId))).toEqual(new Set(['n-5v', 'n-gnd']));
   });
+  it('does not take a plane of another net for a connection', () => {
+    const groundOnly = { ...example, pcb: { ...example.pcb, zones: example.pcb.zones.filter((z) => z.netId === 'n-gnd') } };
+    expect(new Set(findAirwires(groundOnly).map((w) => w.netId))).toEqual(new Set(['n-5v']));
+  });
   it('does not join copper on different layers', () => {
     const noVias = { ...example, pcb: { ...example.pcb, vias: [] } };
     expect(findAirwires(noVias).some((w) => w.netId === 'n-timing')).toBe(true);

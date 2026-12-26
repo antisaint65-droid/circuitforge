@@ -64,9 +64,13 @@ On failure the project is exactly as it was, and `error` holds:
 | `net.create`, `net.update`, `net.remove`, `net.merge` | `connectivity` |
 | `pin.connect`, `pin.disconnect`, `domain.create` | `connectivity` |
 | `footprint.add`, `symbol.add` | `shapes` |
+| `placement.add`, `placement.update`, `placement.remove`, `board.update` | `pcb` |
+| `mounting_hole.add`, `mounting_hole.update`, `mounting_hole.remove` | `mechanical` |
 | `design_rule.create`, `design_rule.remove` | `designRules` |
 | `fault.create`, `fault.remove` | `faults` |
 | `manufacturing_job.create` | `manufacturing` |
+
+A manifest can also name single `commands` outside the slices it writes. The 3D Studio may add a part, but not rename, rewire or delete one.
 
 Payloads are in `CommandPayloads` in `engineering/commands.ts`; the compiler checks them.
 

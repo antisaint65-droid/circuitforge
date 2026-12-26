@@ -131,14 +131,17 @@ describe('the board scene', () => {
   });
   it('puts parts exactly where the project says, on either side', () => {
     const scene = ready({ ...example, pcb: { ...example.pcb, footprints: example.pcb.footprints.map((f) => (f.componentId === 'r1' ? { ...f, side: 'back' } : f)) } });
-    const at = (id: string) => {
+    const at = (id: string, up = 0) => {
       const mesh = find(scene, (o) => (o.userData.parts as string[] | undefined)?.includes(id) ?? false)[0] as InstancedMesh;
       const m = new Matrix4();
       mesh.getMatrixAt((mesh.userData.parts as string[]).indexOf(id), m);
-      return new Vector3().applyMatrix4(m.premultiply(mesh.matrixWorld));
+      return new Vector3(0, 0, up).applyMatrix4(m.premultiply(mesh.matrixWorld));
     };
     expect(at('u1').toArray()).toEqual([0, 0, expect.closeTo(0.835, 2)]);
     expect(at('r1').toArray()).toEqual([expect.closeTo(8), expect.closeTo(3), expect.closeTo(-0.835, 2)]);
+    // Turned over, so its body hangs away from the board instead of standing inside it.
+    expect(at('r1', 1).z).toBeLessThan(-1.5);
+    expect(at('u1', 1).z).toBeGreaterThan(1.5);
   });
   it('finds the part, track, or hole under a finger, and nothing on bare board', () => {
     const scene = ready();
