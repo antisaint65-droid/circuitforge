@@ -1,9 +1,10 @@
 import { bytes, floats, type Infer, int, list, object, oneOf, positiveInt, str } from '../core/schema';
 
 /**
- * Large outputs made from a project: simulation results and built firmware.
- * They live beside the project, not in it, so saves and backups stay small.
- * Each can be made again from the revision it names. Backups leave them out.
+ * Large files that belong to a project: simulation results, built firmware, and
+ * the originals of an imported design. They live beside the project, not in it,
+ * so saves and backups stay small. Results can be made again from the revision
+ * they name. Backups leave all of them out.
  */
 export const RECORD_SCHEMA_VERSION = 1;
 
@@ -45,6 +46,17 @@ export const firmwareImageSchema = object({
 });
 export type FirmwareImage = Infer<typeof firmwareImageSchema>;
 
-export const RECORD_SCHEMAS = { simulation_result: simulationResultSchema, firmware_image: firmwareImageSchema } as const;
+/** A file a project was imported from, kept byte for byte. Nothing ever writes to it again. */
+export const sourceFileSchema = object({
+  ...recordBase,
+  kind: oneOf('source_file'),
+  /** With its folders, as they were in the zip. */
+  path: str,
+  data: bytes,
+  sha256: str,
+});
+export type SourceFileRecord = Infer<typeof sourceFileSchema>;
+
+export const RECORD_SCHEMAS = { simulation_result: simulationResultSchema, firmware_image: firmwareImageSchema, source_file: sourceFileSchema } as const;
 export type RecordKind = keyof typeof RECORD_SCHEMAS;
 export type RecordOf<K extends RecordKind> = Infer<(typeof RECORD_SCHEMAS)[K]>;

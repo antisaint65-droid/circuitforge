@@ -37,6 +37,9 @@ export function groupsOf(project: ProjectDocument): string[] {
     .flatMap(tidy)
     .sort();
 }
-export const groupsIn = (netlist: NetlistData): string[] =>
-  netlist.nets.filter((n) => !n.name.startsWith('unconnected-')).map((n) => n.pins.map((p) => `${p.reference}.${p.pin}`)).flatMap(tidy).sort();
+/** KiCad's nets. `spare` are pins it calls unconnected although they are drawn as one, such as a pair wired together and marked no-connect. */
+export const groupsIn = (netlist: NetlistData, spare = false): string[] =>
+  netlist.nets.filter((n) => n.name.startsWith('unconnected-') === spare).map((n) => n.pins.map((p) => `${p.reference}.${p.pin}`)).flatMap(tidy).sort();
 const tidy = (pins: string[]): string[] => (new Set(pins).size > 1 ? [[...new Set(pins)].sort().join(' ')] : []);
+/** KiCad's netlist leaves out parts that are not for the board, and an export can add ones only the board had. */
+export const onlyParts = (groups: string[], references: ReadonlySet<string>): string[] => groups.flatMap((g) => tidy(g.split(' ').filter((p) => references.has(p.slice(0, p.lastIndexOf('.')))))).sort();

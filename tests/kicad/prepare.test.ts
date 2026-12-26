@@ -47,4 +47,4 @@ it('reads every demo project, and writes each one again', async () => {
   expect(cases.length).toBeGreaterThan(5);
   writeFileSync(join(WORK, 'cases.json'), JSON.stringify(cases, null, 1));
   writeFileSync(join(WORK, 'list.tsv'), `${list.join('\n')}\n`);
-}, 600_000);
+});

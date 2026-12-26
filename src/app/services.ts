@@ -11,6 +11,7 @@ import { createProjectStore } from '@/shared/project/store';
 import { createRecordRepository } from '@/shared/records/repository';
 import { createBrowserConditions } from '@/shared/resources/browserConditions';
 import { budgetFor, createResourceManager } from '@/shared/resources/manager';
+import type { KicadService } from '@/shared/kicad/service';
 import type { Services } from '@/shared/services/context';
 import { preference } from '@/shared/settings/model';
 import { createSettingsStore } from '@/shared/settings/store';
@@ -39,6 +40,26 @@ async function readImportFiles(files: readonly ImportFile[], signal: AbortSignal
     worker?.terminate();
   }
 }
+
+/** As above, for whole KiCad projects. The code for it is only downloaded, and only run, when it is asked for. */
+async function kicadJob<T>(method: 'read' | 'write', payload: object, signal: AbortSignal, here: () => Promise<T>): Promise<T> {
+  let worker: Worker | null = null;
+  try {
+    worker = new Worker(new URL('../shared/kicad/project.worker.ts', import.meta.url), { type: 'module' });
+    signal.addEventListener('abort', () => worker?.terminate(), { once: true });
+    return (await connectRpc(worker).call(method, { ...payload, now: Date.now() })) as T;
+  } catch {
+    return here();
+  } finally {
+    worker?.terminate();
+  }
+}
+const createKicadService = (resources: Services['resources']): KicadService => ({
+  read: (files, design) =>
+    resources.run({ kind: 'import', priority: 'normal' }, (signal) => kicadJob('read', { files, design }, signal, async () => (await import('@/shared/kicad/projectImport')).readKicadProject(files, Date.now(), design))),
+  write: (project) =>
+    resources.run({ kind: 'import', priority: 'normal' }, (signal) => kicadJob('write', { project }, signal, async () => (await import('@/shared/kicad/projectExport')).exportKicadProject(project, Date.now()))),
+});
 
 /** The composition root: the one place where interfaces meet implementations. */
 export async function createServices(): Promise<Services> {
@@ -74,14 +95,17 @@ export async function createServices(): Promise<Services> {
   const projects = createProjectStore(repository, createBrowserJournal());
   const validation = createValidationService(createValidationWorker, resources);
   const library = createComponentLibrary(createLibraryRepository(driver), (files) => resources.run({ kind: 'import', priority: 'normal' }, (signal) => readImportFiles(files, signal)));
+  const records = createRecordRepository(driver);
   const services: Services = {
     projects,
     settings,
     offline: createOfflineSupport(settings),
     progress: createProgressStore(driver),
     validation,
-    engineering: createEngineeringCore({ projects, repository, records: createRecordRepository(driver), validation, library }),
+    engineering: createEngineeringCore({ projects, repository, records, validation, library }),
     library,
+    kicad: createKicadService(resources),
+    records,
     resources,
     studios: STUDIOS,
     storageDurable: driver.durable,

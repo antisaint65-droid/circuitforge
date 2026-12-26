@@ -24,7 +24,7 @@ export function readNetlist(source: string): NetlistData {
       const fields: Record<string, string> = {};
       for (const p of all(c, 'property')) {
         const [name, text] = [value(p, 'name') ?? '', value(p, 'value')];
-        if (name && text && !/^(Sheet|ki_|Sim\.|dnp$|exclude_from)/.test(name) && Object.keys(fields).length < 50) Object.defineProperty(fields, name, { value: text, enumerable: true, configurable: true, writable: true });
+        if (name && text && !/^(Sheet|ki_|Sim\.|dnp$|exclude_from|__proto__$)/.test(name) && Object.keys(fields).length < 50) fields[name] = text;
       }
       return {
         reference: value(c, 'ref') ?? '',

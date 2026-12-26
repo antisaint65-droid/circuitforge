@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { navigate } from '@/shared/navigation/routes';
 import { importProject } from '@/shared/project/exchange';
 import { useProjects } from '@/shared/services/context';
-import { Button, PlainInput } from '@/shared/ui/controls';
+import { Button, Dialog, PlainInput } from '@/shared/ui/controls';
+import { KicadImport } from './KicadImport';
 import { NewProjectDialog } from './NewProjectDialog';
 import { ProjectRow } from './ProjectRow';
 
@@ -13,6 +14,7 @@ export function ProjectsScreen() {
   const add = useProjects((s) => s.add);
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
+  const [kicad, setKicad] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
 
@@ -41,6 +43,7 @@ export function ProjectsScreen() {
           New project
         </Button>
         <Button onClick={() => picker.current?.click()}>Import a backup</Button>
+        <Button onClick={() => setKicad(true)}>Import from KiCad</Button>
         <input
           ref={picker}
           type="file"
@@ -76,6 +79,9 @@ export function ProjectsScreen() {
           {summaries.length === 0 ? 'No projects on this device yet.' : 'No project matches that search.'}
         </p>
       )}
+      <Dialog title="Import from KiCad" open={kicad} onClose={() => setKicad(false)}>
+        <KicadImport />
+      </Dialog>
       <NewProjectDialog open={creating} onClose={() => setCreating(false)} />
     </div>
   );

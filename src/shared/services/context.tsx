@@ -3,6 +3,8 @@ import type { ProgressStore } from '../education/progress';
 import type { EngineeringCore } from '../engineering/api';
 import type { ProjectState, ProjectStore } from '../project/store';
 import type { ComponentLibrary } from '../library/library';
+import type { KicadService } from '../kicad/service';
+import type { RecordRepository } from '../records/repository';
 import type { DeviceResourceManager } from '../resources/manager';
 import type { SettingsState, SettingsStore } from '../settings/store';
 import type { StudioManifest } from '../studio/contract';
@@ -21,13 +23,16 @@ export interface Services {
   engineering: EngineeringCore;
   /** Parts kept on this device, shared by every project. */
   library: ComponentLibrary;
+  kicad: KicadService;
+  /** Files kept beside a project, such as the originals of an import. */
+  records: RecordRepository;
   /** Heavy work and 3D quality go through this. */
   resources: DeviceResourceManager;
   studios: readonly StudioManifest[];
   /** False when nothing will survive closing the page. */
   storageDurable: boolean;
   /** Hands a file to the person. Resolves to false if they cancelled or it is not possible here. */
-  saveFile(name: string, text: string): Promise<boolean>;
+  saveFile(name: string, data: string | Uint8Array): Promise<boolean>;
 }
 
 const ServicesContext = createContext<Services | null>(null);

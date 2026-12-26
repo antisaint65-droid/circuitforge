@@ -37,6 +37,8 @@ export interface KicadImport {
   notes: ConversionNote[];
   /** Exactly the files that were read, byte for byte. */
   originals: SourceFile[];
+  /** KiCad's full name for each net that has one, such as "/Power/OUT". */
+  netNames: Record<string, string>;
   counts: { sheets: number; parts: number; nets: number; tracks: number };
 }
 /** Either a finished import, or a question: which of several designs is meant. */
@@ -92,7 +94,8 @@ function build(files: readonly SourceFile[], now: number, design: string | undef
     if (before) return before;
     const source = text(file);
     if (/^EESchema/.test(source)) throw new ImportStop(OLD);
-    const result = readKicadFile(source);
+    // KiCad 9 leaves out a bracket in pads and vias with teardrops. It reads its own mistake, so this does too.
+    const result = readKicadFile(kind === 'board' ? source.replaceAll(')filter_ratio ', ') (filter_ratio ') : source);
     if (!result.ok) throw new ImportStop(`${baseName(file.path)}: ${result.error}.`.replace(/\.\.$/, '.'));
     if (result.value.kind !== kind) throw new ImportStop(`${baseName(file.path)} holds a ${result.value.kind.replace('_', ' ')}, not a ${kind}.`);
     const version = result.value.version;
@@ -206,6 +209,7 @@ function build(files: readonly SourceFile[], now: number, design: string | undef
       project: shaped.value,
       notes: tidyNotes(notes),
       originals: files.filter((f) => used.has(f.path)).map((f) => ({ path: f.path, data: f.data })),
+      netNames: Object.fromEntries([...full].filter(([id]) => shaped.value.connectivity.nets.some((n) => n.id === id))),
       counts: { sheets: drawn.schematic.sheets.length, parts: drawn.components.length, nets: drawn.connectivity.nets.length, tracks: pcb.tracks.length },
     },
   });

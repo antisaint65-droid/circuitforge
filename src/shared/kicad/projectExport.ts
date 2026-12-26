@@ -12,7 +12,7 @@ import type { PlacedSymbol, SchematicSheet } from '../schematic/model';
 import type { SymbolShape } from '../shapes/model';
 import { busMembers } from './buses';
 import { a, collector, exportFootprint, font, footprintBody, kicadFootprintName, mmOf, node, type Note, stroke, writeSymbol, xy } from './export';
-import { OLDEST, readKicadProject } from './projectImport';
+import { type KicadImport, OLDEST, readKicadProject } from './projectImport';
 import { Atom, type SExpr, writeSExpr } from './sexpr';
 import { type ConversionNote, tagOf, textOf } from './tree';
 
@@ -68,17 +68,17 @@ export async function exportKicadProject(project: ProjectDocument, now: number):
     ];
     const again = await readBack(files.filter((f) => /\.kicad_(pro|sch|pcb)$/.test(f.path)), now);
     if (!again || !matchNames(project, names, again)) continue;
-    if (board && (again.pcb.footprints.length < project.pcb.footprints.length || again.pcb.tracks.length !== project.pcb.tracks.length || again.pcb.vias.length !== project.pcb.vias.length)) continue;
+    if (board && (again.project.pcb.footprints.length < project.pcb.footprints.length || again.project.pcb.tracks.length !== project.pcb.tracks.length || again.project.pcb.vias.length !== project.pcb.vias.length)) continue;
     if (!wires) note('Drawing', 'changed', 'Drawn as it is here, KiCad would have joined different pins. So the wires were left out, and each pin carries its net’s name instead.');
     listWhatStays(project, note);
     return ok({ files, notes });
   }
-  return err('The files would not mean the same circuit in KiCad, so none were made. Nothing in the project was changed.');
+  return err('The files would not mean the same circuit in KiCad, so none were made. KiCad joins pins that lie on the same spot, so look for parts drawn on top of each other and move them apart.');
 }
 
-async function readBack(files: readonly { path: string; text: string }[], now: number): Promise<ProjectDocument | null> {
+async function readBack(files: readonly { path: string; text: string }[], now: number): Promise<KicadImport | null> {
   const result = await readKicadProject(files.map((f) => ({ path: f.path, data: new TextEncoder().encode(f.text) })), now);
-  return result.ok && result.value.kind === 'done' ? result.value.result.project : null;
+  return result.ok && result.value.kind === 'done' ? result.value.result : null;
 }
 
 // ── Names ─────────────────────────────────────────────────────────────────
@@ -120,7 +120,7 @@ function nameEverything(project: ProjectDocument, note: Note): Names {
 }
 
 /** KiCad's full name for each net, or null when the files join other pins than the project does. */
-function matchNames(project: ProjectDocument, names: Names, read: ProjectDocument): Map<string, string> | null {
+function matchNames(project: ProjectDocument, names: Names, { project: read, netNames }: KicadImport): Map<string, string> | null {
   const pads = (doc: ProjectDocument, nameOf: (c: ComponentInstance) => string) => {
     const definitions = new Map(doc.definitions.map((d) => [d.id, d]));
     const parts = new Map(doc.components.map((c) => [c.id, c]));
@@ -138,7 +138,11 @@ function matchNames(project: ProjectDocument, names: Names, read: ProjectDocumen
   const theirs = pads(read, (c) => c.reference).filter((n) => n.pins.length > 1);
   const byPins = new Map(theirs.map((t) => [t.pins.join('|'), t.net]));
   if (mine.length !== theirs.length || !mine.every((m) => byPins.has(m.pins.join('|')))) return null;
-  return new Map(mine.map((m) => [m.net.id, byPins.get(m.pins.join('|'))!.name]));
+  const full = new Map(mine.map((m) => { const net = byPins.get(m.pins.join('|'))!; return [m.net.id, netNames[net.id] ?? net.name]; }));
+  // A named net with fewer pins is still found by its name.
+  const byName = new Map(read.connectivity.nets.map((n) => [n.name, netNames[n.id]]));
+  for (const n of project.connectivity.nets) if (!full.has(n.id)) full.set(n.id, byName.get(n.name) ?? names.net.get(n.id)!);
+  return full;
 }
 
 // ── Schematic ─────────────────────────────────────────────────────────────
@@ -412,6 +416,7 @@ function powerSymbol(name: string, fullName: string, net: string, style: 'power'
 
 // ── Libraries ─────────────────────────────────────────────────────────────
 
+const holeFootprint = (diameter: number) => `MountingHole_${Number((diameter / 1e6).toFixed(3))}mm`;
 /** Each footprint's name in the project's own library. */
 function footprintFiles(project: ProjectDocument): Map<string, string> {
   const names = new Map<string, string>();
@@ -444,6 +449,10 @@ function writeLibraries(project: ProjectDocument, name: string, library: readonl
     for (const n of written.notes) if (n.level !== 'left_out') note(n.item, n.level, n.message);
     return { path: `${name}.pretty/${files.get(f.id)!}.kicad_mod`, text: written.text };
   });
+  for (const diameter of new Set(project.mechanical.mountingHoles.map((h) => h.diameter))) {
+    const pad = { id: 'hole', number: '', shape: 'circle' as const, mount: 'through_hole' as const, position: { x: 0, y: 0 }, width: diameter, height: diameter, rotation: 0, drill: diameter, plated: false, mask: true, paste: false };
+    footprints.push({ path: `${name}.pretty/${holeFootprint(diameter)}.kicad_mod`, text: exportFootprint({ id: 'hole', version: 1, name: holeFootprint(diameter), source: 'builtin', pads: [pad] }).text });
+  }
   const table = (kind: 'sym' | 'fp', file: string) => `${writeSExpr(node(`${kind}_lib_table`, node('version', a(7)), node('lib', node('name', name), node('type', 'KiCad'), node('uri', `\${KIPRJMOD}/${file}`), node('options', ''), node('descr', ''))))}\n`;
   return [
     ...(symbols.length ? [{ path: `${name}.kicad_sym`, text: fileText(node('kicad_symbol_lib', node('version', a(SCHEMATIC_VERSION)), ...GENERATOR, ...symbols)) }, { path: 'sym-lib-table', text: table('sym', `${name}.kicad_sym`) }] : []),
@@ -511,8 +520,14 @@ function writeBoard(project: ProjectDocument, name: string, names: Names, kicadN
       ),
     ];
   });
+  const taken = new Set(names.part.values());
+  let holeNumber = 1;
+  const holeName = () => {
+    while (taken.has(`H${holeNumber}`)) holeNumber++;
+    return `H${holeNumber++}`;
+  };
   const holes = mechanical.mountingHoles.map((h) =>
-    node('footprint', `${name}:MountingHole`, node('layer', 'F.Cu'), uuid(`hole ${h.id}`), [...xy('at', h.position)], node('attr', a('exclude_from_pos_files'), a('exclude_from_bom')), node('pad', '', a('np_thru_hole'), a('circle'), node('at', a(0), a(0)), node('size', mmOf(h.diameter), mmOf(h.diameter)), node('drill', mmOf(h.diameter)), node('layers', '*.Cu', '*.Mask'), uuid(`hole pad ${h.id}`))),
+    node('footprint', `${name}:${holeFootprint(h.diameter)}`, node('layer', 'F.Cu'), uuid(`hole ${h.id}`), [...xy('at', h.position)], node('property', 'Reference', holeName(), node('at', a(0), a(0), a(0)), node('layer', 'F.Fab'), uuid(`hole name ${h.id}`), font(1_000_000)), node('property', 'Value', holeFootprint(h.diameter), node('at', a(0), a(0), a(0)), node('layer', 'F.Fab'), node('hide', a('yes')), uuid(`hole value ${h.id}`), font(1_000_000)), node('attr', a('board_only'), a('exclude_from_pos_files'), a('exclude_from_bom')), node('pad', '', a('np_thru_hole'), a('circle'), node('at', a(0), a(0)), node('size', mmOf(h.diameter), mmOf(h.diameter)), node('drill', mmOf(h.diameter)), node('layers', '*.Cu', '*.Mask'), uuid(`hole pad ${h.id}`))),
   );
   if (holes.length) note('Mounting holes', 'changed', 'Mounting holes are written as footprints that are on the board only.');
   const edge = cutOutline(pcb).map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));

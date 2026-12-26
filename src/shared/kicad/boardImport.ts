@@ -459,7 +459,7 @@ function loops(nodes: readonly SExpr[][], footprints: readonly SExpr[][], chord:
   const near = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) <= CLOSE;
   let open = false;
   while (paths.length) {
-    const path = paths.pop()!;
+    const path = paths.shift()!;
     for (;;) {
       if (path.length > 2 && near(path[0]!, path.at(-1)!)) {
         closed.push(path.slice(0, -1));

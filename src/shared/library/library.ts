@@ -1,3 +1,4 @@
+import { sha256Of } from '../core/hash';
 import { create } from 'zustand';
 import type { ComponentDefinition } from '../components/model';
 import { isLibraryRef, shapeBase, shapeRef } from '../components/ownership';
@@ -326,7 +327,7 @@ export function createComponentLibrary(
       const safe = safeFileName(name);
       const info = inspectModel(data, safe);
       if (!info.ok) return info;
-      const sha256 = await hashOf(data);
+      const sha256 = await sha256Of(data);
       try {
         await repository.addModel({ schemaVersion: LIBRARY_SCHEMA_VERSION, sha256, name: safe, format: info.value.format, size: data.byteLength, addedAt: now(), data });
       } catch {
@@ -356,7 +357,7 @@ export function createComponentLibrary(
       for (const m of batch.models) {
         const data = fromBase64(m.base64);
         const info = data.ok ? inspectModel(data.value, m.name) : data;
-        if (data.ok && info.ok && (await hashOf(data.value)) === m.sha256) {
+        if (data.ok && info.ok && (await sha256Of(data.value)) === m.sha256) {
           models.push({ schemaVersion: LIBRARY_SCHEMA_VERSION, sha256: m.sha256, name: m.name, format: info.value.format, size: data.value.byteLength, addedAt: now(), data: data.value });
         } else notes.push({ level: 'refused', item: m.name, message: info.ok ? 'The 3D file does not match its fingerprint, so it was left out.' : info.error });
       }
@@ -503,8 +504,3 @@ export function createComponentLibrary(
   return library;
 }
 export type ComponentLibrary = ReturnType<typeof createComponentLibrary>;
-
-async function hashOf(data: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', data as Uint8Array<ArrayBuffer>);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}

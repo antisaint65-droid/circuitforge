@@ -1,21 +1,25 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readNetlist } from '@/shared/kicad/netlist';
+import { type NetlistData, readNetlist } from '@/shared/kicad/netlist';
 import { readKicadProject } from '@/shared/kicad/projectImport';
 import { createFromTemplate, PROJECT_TEMPLATES } from '@/shared/project/templates';
-import { type Case, filesUnder, groupsIn, groupsOf, WORK } from './shared';
+import { type Case, filesUnder, groupsIn, groupsOf, onlyParts, VERSION, WORK } from './shared';
 
 /** KiCad's own word on each project, against this app's. */
 const cases = JSON.parse(readFileSync(join(WORK, 'cases.json'), 'utf8')) as Case[];
 const version = readFileSync(join(WORK, 'version.txt'), 'utf8').trim();
-const kicadNets = (schematic: string): string[] => {
+const netlistOf = (schematic: string): NetlistData => {
   const file = join(WORK, `${schematic}.check.net`);
   if (!existsSync(file)) throw new Error(`KiCad could not read ${schematic}: ${readFileSync(join(WORK, `${schematic}.check.log`), 'utf8').slice(0, 500)}`);
-  return groupsIn(readNetlist(readFileSync(file, 'utf8')));
+  return readNetlist(readFileSync(file, 'utf8'));
 };
 /** Both ways, so that a difference names the pins. */
-const difference = (mine: string[], theirs: string[]) => ({ onlyHere: mine.filter((g) => !theirs.includes(g)).slice(0, 5), onlyKicad: theirs.filter((g) => !mine.includes(g)).slice(0, 5) });
+function difference(mine: string[], kicad: NetlistData) {
+  const [theirs, spare] = [groupsIn(kicad), groupsIn(kicad, true)];
+  const here = onlyParts(mine, new Set(kicad.components.map((c) => c.reference)));
+  return { onlyHere: here.filter((g) => !theirs.includes(g) && !spare.includes(g)).slice(0, 5), onlyKicad: theirs.filter((g) => !here.includes(g)).slice(0, 5) };
+}
 const same = { onlyHere: [], onlyKicad: [] };
 
 console.log(`KiCad ${version}: ${cases.length} projects, ${cases.filter((c) => c.refused).length} refused`);
@@ -27,20 +31,21 @@ describe(`nets as KiCad ${version} reads them`, () => {
       const folder = dirname(c.schematic);
       const read = await readKicadProject(filesUnder(folder).filter((f) => !f.path.endsWith('.kicad_pcb')), 1, c.schematic.slice(folder.length + 1).replace(/sch$/, 'pro'));
       if (!read.ok || read.value.kind !== 'done') throw new Error('It was read before.');
-      const theirs = kicadNets(c.schematic);
+      const theirs = netlistOf(c.schematic);
       expect(difference(groupsOf(read.value.result.project), theirs)).toEqual(same);
-      console.log(`  same ${theirs.length} nets: ${c.schematic}`);
+      console.log(`  same ${groupsIn(theirs).length} nets, ${theirs.components.length} parts: ${c.schematic}`);
     });
     if (c.exported) {
       it(`export: ${c.schematic}`, () => {
         // Parts can be renamed on the way out, so the files this app wrote are compared as they are.
-        expect(difference(groupsIn(readNetlist(readFileSync(join(WORK, `${c.exported}.check.net`), 'utf8'))), kicadNets(c.schematic))).toEqual(same);
+        const written = netlistOf(c.exported!);
+        expect(difference([...groupsIn(written), ...groupsIn(written, true)], netlistOf(c.schematic))).toEqual(same);
       });
     }
   }
 });
 
-describe('files written by this app', () => {
+describe.skipIf(VERSION < 8)('files written by this app, which are for KiCad 8 and later', () => {
   const boards = (JSON.parse(readFileSync(join(WORK, 'cases.json'), 'utf8')) as Case[]).flatMap((c) => c.exportedBoard ?? []);
   const own = existsSync(join(WORK, 'exports')) ? readdirSync(join(WORK, 'exports')).filter((f) => f.startsWith('own_')) : [];
   for (const name of own) {
@@ -51,7 +56,7 @@ describe('files written by this app', () => {
     if (!own.includes(`own_${t.id}`)) continue;
     it(`own example: ${t.name}`, () => {
       const schematic = readdirSync(join(WORK, 'exports', `own_${t.id}`)).find((f) => f.endsWith('.kicad_pro'))!.replace(/pro$/, 'sch');
-      expect(difference(groupsOf(createFromTemplate(t.id, { name: t.name })), kicadNets(`exports/own_${t.id}/${schematic}`))).toEqual(same);
+      expect(difference(groupsOf(createFromTemplate(t.id, { name: t.name })), netlistOf(`exports/own_${t.id}/${schematic}`))).toEqual(same);
     });
   }
   for (const board of boards) {
@@ -61,8 +66,19 @@ describe('files written by this app', () => {
       const { schematic_parity: parity = [], violations = [], unconnected_items: open = [] } = JSON.parse(readFileSync(report, 'utf8')) as Record<string, { type: string; description: string; items: { description: string }[] }[]>;
       const count = (list: { type: string }[]) => JSON.stringify(Object.fromEntries(Object.entries(Object.groupBy(list, (v) => v.type)).map(([k, v]) => [k, v!.length])));
       console.log(`  ${board}: violations ${count(violations)}, open ${open.length}, parity ${count(parity)}`);
-      // The board and the schematic must agree in KiCad's eyes on parts and nets.
-      expect(parity.filter((p) => ['net_conflict', 'missing_footprint', 'duplicate_footprints'].includes(p.type)).map((p) => [p.type, p.description, ...p.items.map((i) => i.description)].join(' · ')).slice(0, 8)).toEqual([]);
+      // The board and the schematic must agree in KiCad's eyes on parts and nets. KiCad names a net that nobody
+      // named after one of its pins, by rules of its own, so there only a steady pairing of names is asked for.
+      const pairs = new Map<string, string>();
+      const wrong = parity.filter((p) => {
+        if (p.type !== 'net_conflict') return ['missing_footprint', 'duplicate_footprints', 'extra_footprint'].includes(p.type);
+        if (/^Pad missing net given by schematic \(unconnected-/.test(p.description)) return false;
+        const [, mine, theirs] = /^Pad net \((.*)\) doesn't match net given by schematic \((.*)\)\.$/.exec(p.description) ?? [];
+        if (mine === undefined || theirs === undefined || !/^(Net-|unconnected-)\(/.test(theirs)) return true;
+        const known = pairs.get(theirs) ?? mine;
+        pairs.set(theirs, known);
+        return known !== mine;
+      });
+      expect(wrong.map((p) => [p.type, p.description, ...p.items.map((i) => i.description)].join(' · ')).slice(0, 8)).toEqual([]);
     });
   }
 });

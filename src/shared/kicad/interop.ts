@@ -1,5 +1,4 @@
 import { err, ok, type Result } from '../core/result';
-import type { ProjectDocument } from '../project/model';
 import { Atom, parseSExpr, type SExpr } from './sexpr';
 
 export type KicadFileKind = 'board' | 'schematic' | 'symbol_library' | 'footprint';
@@ -20,7 +19,7 @@ export interface KicadFile {
   root: SExpr[];
 }
 
-/** Recognises a KiCad file. Works today; converting its contents is what an adapter adds. */
+/** Recognises a KiCad file. What is in it is converted elsewhere: symbols, footprints, sheets and boards each have their own reader. */
 export function readKicadFile(text: string): Result<KicadFile> {
   const parsed = parseSExpr(text);
   if (!parsed.ok) return parsed;
@@ -31,16 +30,4 @@ export function readKicadFile(text: string): Result<KicadFile> {
   const versionAtom = Array.isArray(versionItem) ? versionItem[1] : undefined;
   const version = versionAtom instanceof Atom ? Number(versionAtom.text) : Number.NaN;
   return ok({ kind, version: Number.isSafeInteger(version) ? version : null, root: parsed.value });
-}
-
-/** The port for full conversion. No adapter is registered yet. */
-export interface KicadAdapter {
-  importFiles(files: KicadFile[]): Result<{ project: ProjectDocument; report: ConversionReport }>;
-  exportProject(project: ProjectDocument): Result<{ files: { name: string; text: string }[]; report: ConversionReport }>;
-}
-
-/** Conversion must say what it could not carry across. */
-export interface ConversionReport {
-  dropped: string[];
-  approximated: string[];
 }

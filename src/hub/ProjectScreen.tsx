@@ -12,6 +12,7 @@ import { Icon } from '@/shared/ui/Icon';
 import { LessonCard } from '@/shared/ui/LessonCard';
 import { timeAgo } from '@/shared/ui/time';
 import { Contents } from './Contents';
+import { KicadFiles } from './KicadFiles';
 
 export function ProjectScreen({ project }: { project: ProjectDocument }) {
   const { studios, saveFile } = useServices();
@@ -54,6 +55,7 @@ export function ProjectScreen({ project }: { project: ProjectDocument }) {
       </Section>
 
       <Contents project={project} />
+      <KicadFiles project={project} />
       <Checkpoints />
       <ProjectSettings project={project} />
 

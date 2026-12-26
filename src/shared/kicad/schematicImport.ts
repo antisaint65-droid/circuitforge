@@ -553,7 +553,7 @@ interface Parts {
   offBoard: Set<string>;
 }
 
-const STANDARD = new Set(['Reference', 'Value', 'Footprint', 'Datasheet', 'Description', 'Intersheetrefs', 'ki_keywords', 'ki_description', 'ki_fp_filters', 'ki_locked']);
+const STANDARD = new Set(['Reference', 'Value', 'Footprint', 'Datasheet', 'Description', 'Intersheetrefs', 'ki_keywords', 'ki_description', 'ki_fp_filters', 'ki_locked', '__proto__']);
 
 function readParts(uses: readonly SheetUse[], { newId, now, say, variables }: SchematicOptions): Parts {
   const parts: Parts = { definitions: [], symbols: [], components: [], placed: new Map(), definitionOf: new Map(), byPath: new Map(), footprintOf: new Map(), offBoard: new Set() };
@@ -598,8 +598,8 @@ function readParts(uses: readonly SheetUse[], { newId, now, say, variables }: Sc
           continue;
         }
         const { shape, definition } = convertOnce(drawing, 1, reference);
-        // Until KiCad 7 the name of the pin decided the net, whatever the text beside the sign said.
-        const old = Number(value(use.file.root, 'version')) < 20220101;
+        // Before KiCad 8 the name of the pin decided the net, whatever the text beside the sign said.
+        const old = Number(value(use.file.root, 'version')) < 20231120;
         for (const pin of pinSpots({ id: '', componentId: '', unit: 1, position, rotation, mirrored: mirror !== undefined }, shape)) {
           placed.push({ kind: 'power', at: pin.position, name: (old && definition.pins.find((p) => p.id === pin.pinId)?.name) || textValue.trim(), local: textOf(power[1]) === 'local', upsideDown: rotation === 180 });
         }
@@ -636,7 +636,7 @@ function readParts(uses: readonly SheetUse[], { newId, now, say, variables }: Sc
         const parameters: Record<string, string> = {};
         for (const p of all(node, 'property')) {
           const [name, text] = [textOf(p[1]) ?? '', textOf(p[2]) ?? ''];
-          if (name && text.trim() && text !== '~' && !STANDARD.has(name) && Object.keys(parameters).length < 50) Object.defineProperty(parameters, name, { value: text, enumerable: true, configurable: true, writable: true });
+          if (name && text.trim() && text !== '~' && !STANDARD.has(name) && Object.keys(parameters).length < 50) parameters[name] = text;
         }
         const component: ComponentInstance = { id: newId('cmp'), definitionId: definition.id, reference, value: textValue === '~' ? '' : textValue, parameters, doNotPopulate: value(node, 'dnp') === 'yes' };
         part = { component, units: new Map() };
