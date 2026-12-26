@@ -5,7 +5,7 @@ import { makeBoxSymbol } from '../library/makers';
 import { rotate } from '../pcb/copper';
 import type { ProjectDocument } from '../project/model';
 import type { SymbolShape } from '../shapes/model';
-import type { PlacedSymbol, SchematicSheet, Wire, WireEnd } from './model';
+import type { PlacedSymbol, Schematic, SchematicSheet, Wire, WireEnd } from './model';
 
 /** Where things are on a sheet. Nothing here decides what is connected. */
 
@@ -46,6 +46,30 @@ export interface PinSpot {
 }
 export const pinSpots = (placed: PlacedSymbol, shape: SymbolShape): PinSpot[] =>
   shape.pins.filter((p) => p.unit === placed.unit).map((p) => ({ pinId: p.pinId, position: toSheet(placed, p.position), out: turned(placed, OUTWARD[p.side]) }));
+
+const SIDES = ['left', 'right', 'top', 'bottom'] as const;
+const turnedShapes = new WeakMap<SymbolShape, Map<string, SymbolShape>>();
+/** The same drawing as it looks once turned, so its text can stay upright. */
+export function turnedShape(shape: SymbolShape, placed: Pick<Placing, 'rotation' | 'mirrored'>): SymbolShape {
+  if (!placed.rotation && !placed.mirrored) return shape;
+  let known = turnedShapes.get(shape);
+  if (!known) turnedShapes.set(shape, (known = new Map()));
+  const key = `${placed.rotation}/${placed.mirrored}`;
+  let result = known.get(key);
+  if (!result) {
+    const side = (from: SymbolShape['pins'][number]['side']) => {
+      const out = turned(placed, OUTWARD[from]);
+      return SIDES.find((s) => OUTWARD[s].x === out.x && OUTWARD[s].y === out.y)!;
+    };
+    result = {
+      ...shape,
+      pins: shape.pins.map((p) => ({ ...p, position: turned(placed, p.position), side: side(p.side) })),
+      ...(shape.graphics && { graphics: shape.graphics.map((g) => ({ ...g, points: g.points.map((p) => turned(placed, p)), ...(g.kind === 'text' && { rotation: ((g.rotation ?? 0) + placed.rotation) % 180 }) })) }),
+    };
+    known.set(key, result);
+  }
+  return result;
+}
 
 /** Lookups for one version of a project. Drawing and checking ask the same questions many times. */
 export interface SheetIndex {
@@ -162,4 +186,36 @@ export function nearestOnWire(points: readonly Point[], p: Point): { at: Point; 
     if (far < best.far) best = { at, leg: i, far };
   }
   return best;
+}
+
+/** Redraws wires whose ends may have moved. A wire whose end can no longer be found on the drawing is dropped; its net is not touched. */
+export function refitted(doc: ProjectDocument, only?: ReadonlySet<string>): Schematic {
+  let changedAny = false;
+  const sheets = doc.schematic.sheets.map((sheet) => {
+    let changed = false;
+    const wires = sheet.wires.flatMap((wire): Wire[] => {
+      if (!wire.from || !wire.to || (only && !only.has(wire.from.id) && !only.has(wire.to.id))) return [wire];
+      const [from, to] = [endSpot(doc, sheet, wire.from), endSpot(doc, sheet, wire.to)];
+      const points = from && to && refit(wire, from, to);
+      if (points === wire.points) return [wire];
+      changed = true;
+      return points ? [{ ...wire, points }] : [];
+    });
+    changedAny ||= changed;
+    return changed ? { ...sheet, wires } : sheet;
+  });
+  return changedAny ? { ...doc.schematic, sheets } : doc.schematic;
+}
+
+/** Shifts things on a sheet, blocks of inner sheets included, and brings their wires along. Also draws a move before it is made. */
+export function moveDrawing(doc: ProjectDocument, sheetId: string, ids: ReadonlySet<string>, by: Point): Schematic {
+  const to = <T extends { id: string; position: Point }>(item: T): T => (ids.has(item.id) ? { ...item, position: { x: item.position.x + by.x, y: item.position.y + by.y } } : item);
+  const moved = new Set(ids);
+  const sheets = doc.schematic.sheets.map((s) => {
+    if (s.id === sheetId) return { ...s, symbols: s.symbols.map(to), labels: s.labels.map(to), ...(s.powers && { powers: s.powers.map(to) }), ...(s.junctions && { junctions: s.junctions.map(to) }) };
+    if (s.parentId !== sheetId || !s.block || !ids.has(s.id)) return s;
+    for (const l of s.labels) moved.add(l.id);
+    return { ...s, block: { ...s.block, position: { x: s.block.position.x + by.x, y: s.block.position.y + by.y } } };
+  });
+  return refitted({ ...doc, schematic: { ...doc.schematic, sheets } }, moved);
 }

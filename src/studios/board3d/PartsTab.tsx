@@ -1,11 +1,13 @@
-import { useDeferredValue, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { EngineeringApi } from '@/shared/engineering/api';
 import { routeHref } from '@/shared/navigation/routes';
 import type { ProjectDocument } from '@/shared/project/model';
-import { Button, PlainInput, Section } from '@/shared/ui/controls';
-import type { RunCommand } from './edits';
-import { Problem } from './fields';
-import { findRoom, roomOf, waitingParts } from './place';
+import type { PartBundle } from '@/shared/engineering/commands';
+import { Button, Section } from '@/shared/ui/controls';
+import { LibraryPicker } from '@/shared/ui/LibraryPicker';
+import type { RunCommand } from '@/shared/ui/runner';
+import { Problem } from '@/shared/ui/fields';
+import { findRoom, roomOf, waitingParts } from '@/shared/pcb/place';
 
 /** Everything to do with which parts are on the board. */
 export function PartsTab({ api, project, run, selected, onSelect }: { api: EngineeringApi; project: ProjectDocument; run: RunCommand; selected: string | null; onSelect: (componentId: string) => void }) {
@@ -104,32 +106,14 @@ function NoFootprint(props: { api: EngineeringApi; project: ProjectDocument; def
   );
 }
 
-const SHOWN = 8;
 function AddFromLibrary({ api, project, run, onAdded }: { api: EngineeringApi; project: ProjectDocument; run: RunCommand; onAdded: (componentId: string) => void }) {
-  const [started, setStarted] = useState(false);
-  const [query, setQuery] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
-  const wanted = useDeferredValue(query);
-  useEffect(() => {
-    let here = true;
-    api.library.start().then(
-      () => here && setStarted(true),
-      () => here && setProblem('The Library could not be opened.'),
-    );
-    return () => {
-      here = false;
-    };
-  }, [api]);
-  const matches = started ? api.library.search(wanted).matches : [];
-  const add = async (id: string) => {
-    const bundle = await api.library.bundle(id);
-    if (!bundle) return setProblem('That part is no longer in the Library.');
-    const { definition, symbols, footprints } = bundle;
-    const kept = project.definitions.find((d) => d.id === id);
+  const add = ({ definition, symbols, footprints }: PartBundle) => {
+    const kept = project.definitions.find((d) => d.id === definition.id);
     // A project keeps its own version of a part, so its own footprint decides the room needed.
     const owner = kept ?? definition;
     const wants = owner.packages?.length ? owner.packages[0]!.footprintRef : owner.footprintRef;
-    const footprint = [...project.shapes.footprints, ...footprints].find((f) => f.id === wants);
+    const footprint = [...project.shapes.footprints, ...(footprints ?? [])].find((f) => f.id === wants);
     if (!footprint) return setProblem(kept && !kept.packages ? `This project has an older ${kept.name} without a footprint. Update it first, under Not on the board yet or in the Library.` : `${owner.name} has no footprint, so it cannot go on the board yet.`);
     setProblem(null);
     const [position] = findRoom(project, [roomOf(owner, footprint)]);
@@ -138,23 +122,7 @@ function AddFromLibrary({ api, project, run, onAdded }: { api: EngineeringApi; p
   };
   return (
     <Section title="Add from Library">
-      <PlainInput label="Find a part" value={query} onChange={setQuery} placeholder="Name, number or value" />
-      <Problem>{problem}</Problem>
-      <ul className="mt-2 divide-y divide-line">
-        {matches.slice(0, SHOWN).map((m) => (
-          <li key={m.id} className="flex min-h-12 items-center justify-between gap-3 py-2">
-            <span className="min-w-0">
-              {m.name}
-              <span className="block truncate text-sm text-muted">{[m.manufacturer, m.packages.join(', ')].filter(Boolean).join(' · ') || m.description}</span>
-            </span>
-            <Button onClick={() => void add(m.id)} label={`Add ${m.name} to the board`}>
-              Add
-            </Button>
-          </li>
-        ))}
-      </ul>
-      {started && matches.length === 0 && <p className="mt-2 text-muted">No part matches.</p>}
-      {matches.length > SHOWN && <p className="mt-2 text-sm text-muted">{matches.length - SHOWN} more match. Type more to narrow them down.</p>}
+      <LibraryPicker library={api.library} where="to the board" problem={problem} onPick={add} />
     </Section>
   );
 }

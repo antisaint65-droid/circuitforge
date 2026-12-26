@@ -34,7 +34,7 @@ import { findAirwires } from '@/shared/pcb/ratsnest';
 import type { ProjectDocument } from '@/shared/project/model';
 import { type BoardItems, collectItems, contentBox, type PlacedPart } from './boardItems';
 import { buildPackage, type PartMaterial } from './packageGeometry';
-import { describePackage, ledColor, type PackageShape } from './packageShape';
+import { describePackage, ledColor, type PackageShape } from '@/shared/pcb/packageShape';
 import { clipTo, dab, dropScratch, erase, fillShape, paintPrint, paintSheet, type Sheet } from './paint';
 import { Triangles, type XY } from './solids';
 

@@ -9,9 +9,9 @@ import { Icon } from '@/shared/ui/Icon';
 import { useChecks } from '@/shared/ui/useChecks';
 import type { Finding } from '@/shared/validation/model';
 import type { PlacementEdit } from './edits';
-import { LengthField, readNumber, Row, Source } from './fields';
+import { LengthField, readNumber, Row, Source } from '@/shared/ui/fields';
 import type { ModelState } from './models';
-import { describePackage, generatedNote } from './packageShape';
+import { describePackage, generatedNote } from '@/shared/pcb/packageShape';
 
 const LOOK = { error: 'text-danger', warning: 'text-warn', info: 'text-note' } as const;
 

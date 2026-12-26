@@ -2,16 +2,18 @@ import { Component, lazy, type ReactNode, Suspense, useEffect, useMemo, useState
 import { formatLength, type LengthUnit, mm } from '@/shared/core/units';
 import type { Point } from '@/shared/core/geometry';
 import type { ProjectDocument } from '@/shared/project/model';
-import { useProjects, useServices, useSettings } from '@/shared/services/context';
+import { useServices, useSettings } from '@/shared/services/context';
 import { preference } from '@/shared/settings/model';
 import type { StudioProps } from '@/shared/studio/contract';
 import { ChecksPanel } from '@/shared/ui/ChecksPanel';
 import { Button, Section, Select } from '@/shared/ui/controls';
 import { Icon } from '@/shared/ui/Icon';
 import { LessonCard } from '@/shared/ui/LessonCard';
+import { ToolButton, UndoButtons } from '@/shared/ui/tools';
 import { BoardTab } from './BoardTab';
 import type { Target } from './boardScene';
-import { createPlacementEdit, createRunner, type PlacementEdit } from './edits';
+import { createRunner } from '@/shared/ui/runner';
+import { createPlacementEdit, type PlacementEdit } from './edits';
 import { Inspector } from './Inspector';
 import { LayersTab } from './LayersTab';
 import type { ModelState } from './models';
@@ -184,29 +186,6 @@ function Checks({ project }: { project: ProjectDocument }) {
       </p>
       <ChecksPanel project={project} place="board3d" />
     </div>
-  );
-}
-
-function ToolButton({ children, onClick, pressed, label, disabled }: { children: ReactNode; onClick: () => void; pressed?: boolean; label?: string; disabled?: boolean }) {
-  return (
-    <button type="button" aria-pressed={pressed} aria-label={label} disabled={disabled} onClick={onClick} className="min-h-11 min-w-11 shrink-0 rounded-md px-2.5 text-muted hover:bg-raised hover:text-ink disabled:opacity-40 aria-pressed:bg-raised aria-pressed:text-gold">
-      {children}
-    </button>
-  );
-}
-
-function UndoButtons({ api }: { api: StudioProps['api'] }) {
-  const undoLabel = useProjects((s) => s.undoLabel);
-  const redoLabel = useProjects((s) => s.redoLabel);
-  return (
-    <>
-      <ToolButton disabled={!undoLabel} label={undoLabel ? `Undo ${undoLabel}` : 'Nothing to undo'} onClick={() => api.undo()}>
-        <Icon name="undo" />
-      </ToolButton>
-      <ToolButton disabled={!redoLabel} label={redoLabel ? `Redo ${redoLabel}` : 'Nothing to redo'} onClick={() => api.redo()}>
-        <Icon name="redo" />
-      </ToolButton>
-    </>
   );
 }
 

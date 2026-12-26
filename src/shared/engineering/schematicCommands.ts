@@ -7,7 +7,7 @@ import { mm } from '../core/units';
 import { mergeProjectNets } from '../project/commands';
 import type { DesignSlice } from '../project/model';
 import type { Transaction } from '../project/transaction';
-import { endSpot, nearestOnWire, refit, route, sheetIndex, snap, tidy, unitCount } from '../schematic/geometry';
+import { endSpot, moveDrawing, nearestOnWire, refitted, route, sheetIndex, snap, tidy, unitCount } from '../schematic/geometry';
 import { endsOf, itemKey, nodeOf, pinKey, wireIslands } from '../schematic/graph';
 import type { Junction, NetLabel, PowerSymbol, SchematicSheet, Wire, WireEnd } from '../schematic/model';
 import type { CommandContext, CommandReport } from './commands';
@@ -91,27 +91,7 @@ export function drawSymbol(tx: Transaction, componentId: string, spot: SymbolSpo
   return id;
 }
 
-/** Redraws wires whose ends may have moved. A wire whose end can no longer be found on the drawing is dropped; its net is not touched. */
-export function refitWires(tx: Transaction, only?: ReadonlySet<string>): void {
-  const doc = tx.project;
-  const sheets = doc.schematic.sheets.map((sheet) => {
-    let changed = false;
-    const wires = sheet.wires.flatMap((wire): Wire[] => {
-      if (!wire.from || !wire.to || (only && !only.has(wire.from.id) && !only.has(wire.to.id))) return [wire];
-      const [from, to] = [endSpot(doc, sheet, wire.from), endSpot(doc, sheet, wire.to)];
-      if (!from || !to) {
-        changed = true;
-        return [];
-      }
-      const points = refit(wire, from, to);
-      if (points === wire.points) return [wire];
-      changed = true;
-      return [{ ...wire, points }];
-    });
-    return changed ? { ...sheet, wires } : sheet;
-  });
-  if (sheets.some((s, i) => s !== doc.schematic.sheets[i])) tx.update('schematic', (s) => ({ ...s, sheets }));
-}
+const refitWires = (tx: Transaction, only?: ReadonlySet<string>): void => tx.update('schematic', () => refitted(tx.project, only));
 
 // ── Nets ──────────────────────────────────────────────────────────────────
 
@@ -504,21 +484,12 @@ export const SCHEMATIC_COMMANDS: { readonly [T in keyof SchematicPayloads]: Hand
     run(tx, { sheetId, ids, by }, report) {
       if (by.x === 0 && by.y === 0) return;
       const wanted = new Set(ids);
-      const to = <T extends { id: string; position: Point }>(item: T): T => (wanted.has(item.id) ? { ...item, position: { x: item.position.x + by.x, y: item.position.y + by.y } } : item);
       const sheet = sheetOf(tx, sheetId);
       const blocks = tx.project.schematic.sheets.filter((s) => s.parentId === sheetId && wanted.has(s.id));
       const symbols = sheet.symbols.filter((s) => wanted.has(s.id));
       const others = [...sheet.labels, ...(sheet.powers ?? []), ...(sheet.junctions ?? [])].filter((i) => wanted.has(i.id));
       if (symbols.length + others.length + blocks.length !== wanted.size) return tx.abort('Something to be moved is not on this sheet.');
-      editSheet(tx, sheetId, (s) => ({
-        ...s,
-        symbols: s.symbols.map(to),
-        labels: s.labels.map(to),
-        ...(s.powers && { powers: s.powers.map(to) }),
-        ...(s.junctions && { junctions: s.junctions.map(to) }),
-      }));
-      for (const b of blocks) editSheet(tx, b.id, (s) => ({ ...s, block: { ...s.block!, position: { x: s.block!.position.x + by.x, y: s.block!.position.y + by.y } } }));
-      refitWires(tx, new Set([...wanted, ...blocks.flatMap((b) => b.labels.map((l) => l.id))]));
+      tx.update('schematic', () => moveDrawing(tx.project, sheetId, wanted, by));
       const names = symbols.map((s) => tx.project.components.find((c) => c.id === s.componentId)?.reference);
       report.detail = [names.slice(0, 5).join(', ') + (names.length > 5 ? ` and ${names.length - 5} more` : ''), blocks.map((b) => `sheet ${b.name}`).join(', '), others.length && plural(others.length, 'other mark')].filter(Boolean).join(', ');
     },

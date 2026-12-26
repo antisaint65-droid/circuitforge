@@ -1,5 +1,5 @@
 import type { BufferGeometry } from 'three';
-import type { Lead, PackageShape } from './packageShape';
+import type { Lead, PackageShape } from '@/shared/pcb/packageShape';
 import { Assembly, rectangle, type XYZ } from './solids';
 
 /** What a generated body can be made of. The scene decides how each one looks. */

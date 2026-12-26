@@ -57,14 +57,21 @@ const reach = (graphics: readonly Graphic[]) => graphics.flatMap((g) => (g.radiu
 
 const INWARD = { left: { x: 1, y: 0 }, right: { x: -1, y: 0 }, top: { x: 0, y: 1 }, bottom: { x: 0, y: -1 } } as const;
 
-export function SymbolDrawing({ symbol, pins, unit = 1, className = '' }: { symbol: SymbolShape; pins: readonly Pin[]; unit?: number; className?: string }) {
+/** What a drawing needs to show of one section of a symbol. */
+const sectionOf = (symbol: SymbolShape, unit: number) => ({ placed: symbol.pins.filter((p) => p.unit === unit), graphics: (symbol.graphics ?? []).filter((g) => g.unit === undefined || g.unit === unit) });
+
+/** The box round one section, pins included, in millimetres from the symbol's origin. */
+export function symbolBox(symbol: SymbolShape, unit = 1, margin = 0): { x: number; y: number; w: number; h: number } {
+  const { placed, graphics } = sectionOf(symbol, unit);
+  return bounds([...placed.map((p) => p.position), ...reach(graphics)], margin);
+}
+
+/** A symbol without a frame of its own, for drawing it on a sheet. */
+export function SymbolMarks({ symbol, pins, unit = 1 }: { symbol: SymbolShape; pins: readonly Pin[]; unit?: number }) {
   const known = new Map(pins.map((p) => [p.id, p]));
-  const placed = symbol.pins.filter((p) => p.unit === unit);
-  const graphics = (symbol.graphics ?? []).filter((g) => g.unit === undefined || g.unit === unit);
-  const box = bounds([...placed.map((p) => p.position), ...reach(graphics)], 1.6);
-  const name = symbol.unitNames?.[unit - 1];
+  const { placed, graphics } = sectionOf(symbol, unit);
   return (
-    <svg viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} role="img" aria-label={`Symbol ${symbol.name}${name ? `, ${name}` : ''}, ${placed.length} pins`} className={`block w-full text-ink ${className}`}>
+    <>
       {graphics.map((g, i) => (
         <Mark key={i} g={g} color="currentColor" pen={0.2} body="var(--color-raised)" />
       ))}
@@ -98,6 +105,16 @@ export function SymbolDrawing({ symbol, pins, unit = 1, className = '' }: { symb
           </g>
         );
       })}
+    </>
+  );
+}
+
+export function SymbolDrawing({ symbol, pins, unit = 1, className = '' }: { symbol: SymbolShape; pins: readonly Pin[]; unit?: number; className?: string }) {
+  const box = symbolBox(symbol, unit, 1.6);
+  const name = symbol.unitNames?.[unit - 1];
+  return (
+    <svg viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} role="img" aria-label={`Symbol ${symbol.name}${name ? `, ${name}` : ''}, ${sectionOf(symbol, unit).placed.length} pins`} className={`block w-full text-ink ${className}`}>
+      <SymbolMarks symbol={symbol} pins={pins} unit={unit} />
     </svg>
   );
 }

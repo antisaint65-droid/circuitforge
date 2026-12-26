@@ -4,9 +4,9 @@ import { boxOf, isRectangle, rectangleOutline, stackupOf, stackupThickness } fro
 import { type Appearance, COPPER_LAYER_COUNTS, type CopperLayerCount, type Corners, countCopperLayers, DEFAULT_APPEARANCE, MASK_COLORS, type Stackup } from '@/shared/pcb/model';
 import type { ProjectDocument } from '@/shared/project/model';
 import { Button, Choice, Section, Select } from '@/shared/ui/controls';
-import type { RunCommand } from './edits';
-import { LengthField } from './fields';
-import { firstOutline } from './place';
+import type { RunCommand } from '@/shared/ui/runner';
+import { LengthField } from '@/shared/ui/fields';
+import { firstOutline } from '@/shared/pcb/place';
 
 const COLOR_NAMES: Record<Appearance['mask'], string> = { green: 'Green', black: 'Black', blue: 'Blue', red: 'Red', white: 'White' };
 

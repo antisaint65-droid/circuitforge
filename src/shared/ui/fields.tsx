@@ -1,8 +1,8 @@
 import { type ReactNode, useId } from 'react';
-import { formatLength, fromNm, type LengthUnit, toNm } from '@/shared/core/units';
-import type { Provenance } from '@/shared/components/provenance';
-import { TRUST_WORDS, trustOf } from '@/shared/components/provenance';
-import { TextField } from '@/shared/ui/controls';
+import { formatLength, fromNm, type LengthUnit, toNm } from '../core/units';
+import type { Provenance } from '../components/provenance';
+import { TRUST_WORDS, trustOf } from '../components/provenance';
+import { TextField } from './controls';
 
 export const readNumber = (text: string): number | null => {
   const n = Number(text.trim().replace(/\s*(mm|mil|°)$/i, '').replace(',', '.'));

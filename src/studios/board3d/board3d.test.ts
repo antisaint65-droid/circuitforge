@@ -12,8 +12,8 @@ import { arcPoints, collectItems } from './boardItems';
 import { BoardScene, type BoardView, distanceToFit } from './boardScene';
 import { modelMatrix } from './models';
 import { buildPackage } from './packageGeometry';
-import { describePackage, generatedNote, ledColor } from './packageShape';
-import { findRoom, firstOutline, roomOf, waitingParts } from './place';
+import { describePackage, generatedNote, ledColor } from '@/shared/pcb/packageShape';
+import { findRoom, firstOutline, roomOf, waitingParts } from '@/shared/pcb/place';
 import { xray } from './state';
 
 const example = createFromTemplate('routed-board', { name: 'x' });

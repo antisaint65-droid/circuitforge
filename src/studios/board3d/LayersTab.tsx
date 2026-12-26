@@ -2,7 +2,7 @@ import type { ProjectDocument } from '@/shared/project/model';
 import { formatLength, type LengthUnit } from '@/shared/core/units';
 import { stackupOf } from '@/shared/pcb/board';
 import { Button, Section, Select } from '@/shared/ui/controls';
-import { Slider, Toggle } from './fields';
+import { Slider, Toggle } from '@/shared/ui/fields';
 import type { LayerLook } from './boardScene';
 import type { BoardLook } from './state';
 

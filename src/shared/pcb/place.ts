@@ -1,11 +1,11 @@
-import type { Component, ComponentDefinition } from '@/shared/engineering/models';
-import { footprintRefOf, packageOf } from '@/shared/components/packages';
-import type { Point } from '@/shared/core/geometry';
-import { mm } from '@/shared/core/units';
-import { boxOf, type Box, isInside, rectangleOutline } from '@/shared/pcb/board';
-import { placePoint } from '@/shared/pcb/copper';
-import type { ProjectDocument } from '@/shared/project/model';
-import type { Footprint } from '@/shared/shapes/model';
+import type { Component, ComponentDefinition } from '../engineering/models';
+import { footprintRefOf, packageOf } from '../components/packages';
+import type { Point } from '../core/geometry';
+import { mm } from '../core/units';
+import { boxOf, type Box, isInside, rectangleOutline } from './board';
+import { placePoint } from './copper';
+import type { ProjectDocument } from '../project/model';
+import type { Footprint } from '../shapes/model';
 import { describePackage } from './packageShape';
 
 /** The room a part takes on the board, pads and body together, from its own middle. */

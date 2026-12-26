@@ -48,6 +48,11 @@ test('every studio opens with the same project, and those not built yet say so',
       await expect(page.getByRole('heading', { name: 'Not on the board yet' })).toBeVisible();
       await expect(page.getByText('330 Ω')).toBeVisible();
       await expect(page.getByText('Placeholder')).toBeHidden();
+    } else if (name === 'Schematic') {
+      // The example's three parts, connected but never drawn.
+      await expect(page.getByRole('heading', { name: 'Not drawn yet' })).toBeVisible();
+      await expect(page.getByText('330 Ω')).toBeVisible();
+      await expect(page.getByText('Placeholder')).toBeHidden();
     } else {
       await expect(page.getByText('Placeholder: this studio is not built yet')).toBeVisible();
       await page.getByText('Project data').click();

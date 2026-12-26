@@ -1,8 +1,8 @@
-import type { ComponentDefinition, PartPackage } from '@/shared/components/model';
-import type { Point } from '@/shared/core/geometry';
-import { boxOf } from '@/shared/pcb/board';
-import { padOutline } from '@/shared/pcb/copper';
-import type { Footprint, Pad } from '@/shared/shapes/model';
+import type { ComponentDefinition, PartPackage } from '../components/model';
+import type { Point } from '../core/geometry';
+import { boxOf } from './board';
+import { padOutline } from './copper';
+import type { Footprint, Pad } from '../shapes/model';
 
 /**
  * Works out what kind of body a part has, from its package size and pads. This
