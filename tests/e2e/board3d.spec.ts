@@ -441,6 +441,7 @@ test('losing the graphics context is explained and can be recovered', async ({ p
   await fill(page.getByLabel('Board width'), '44');
   await button(page, 'Start the 3D view again').click();
   await expect(page.getByRole('alert')).toHaveCount(0);
+  await drawn(page);
   await settled(page);
   await look(page, 'Top');
   const mask = await colorAt(page, await spot(page, 34, 15));
