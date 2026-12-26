@@ -3,6 +3,7 @@ import { type Bench, builtin, openBench } from '../../../tests/fixtures/studio';
 import { exportProject, importProject } from '../project/exchange';
 import { createFromTemplate } from '../project/templates';
 import { compareBoard, reverseAnnotation } from './annotation';
+import { findCopperConflicts } from './copper';
 
 let bench: Bench;
 beforeEach(async () => {
@@ -74,6 +75,39 @@ describe('updating the board from the schematic', () => {
     expect(bench.refusal({ type: 'board.sync', place: [id], accept: [`footprint/${id}`] })).toContain('no footprint');
     update();
     expect(found().conflicts).toEqual([]);
+  });
+  it('says when a locked part got another footprint', () => {
+    update();
+    const doc = bench.project();
+    const placed = doc.pcb.footprints[0]!;
+    const { reference } = doc.components.find((c) => c.id === placed.componentId)!;
+    // As if the last update had seen another footprint on it.
+    const seen = (locked: boolean) =>
+      compareBoard({
+        ...doc,
+        pcb: {
+          ...doc.pcb,
+          footprints: doc.pcb.footprints.map((f) => (f === placed ? { ...f, locked } : f)),
+          synced: { ...doc.pcb.synced!, parts: doc.pcb.synced!.parts.map((p) => (p.componentId === placed.componentId ? { ...p, footprintRef: 'another' } : p)) },
+        },
+      });
+    expect(seen(false)).toMatchObject({ conflicts: [], parts: { changed: [{ reference }] } });
+    expect(seen(true).conflicts).toEqual([{ id: `locked/${placed.componentId}`, message: `${reference} is locked in place, but its footprint changed under it.` }]);
+  });
+  it('calls copper stray when it touches or reaches nothing, not when it is only close', () => {
+    const doc = bench.project();
+    const strict = { ...doc, pcb: { ...doc.pcb, designRules: { ...doc.pcb.designRules, minClearance: 5_000_000 } } };
+    expect(findCopperConflicts(strict).length).toBeGreaterThan(0);
+    expect(compareBoard(strict).conflicts).toEqual([]);
+    const out = net('OUT');
+    const bare = {
+      ...doc,
+      pcb: { ...doc.pcb, footprints: [], tracks: doc.pcb.tracks.filter((t) => t.netId === out.id), vias: [], zones: [] },
+      connectivity: { ...doc.connectivity, nets: doc.connectivity.nets.map((n) => (n.id === out.id ? { ...n, pins: [] } : n)) },
+    };
+    const [left] = compareBoard(bare).conflicts.filter((c) => c.copper);
+    expect(left!.message).toContain('is left on a net with nothing connected to it');
+    expect(left!.copper!.tracks).toEqual(bare.pcb.tracks.map((t) => t.id));
   });
   it('may not be used to edit the board in any other way', () => {
     const placement = bench.project().pcb.footprints[0]!;

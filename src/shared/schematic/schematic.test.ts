@@ -252,6 +252,23 @@ describe('parts on the drawing', () => {
   });
 });
 
+describe('two nets that get joined', () => {
+  it('are checked pin by pin, whatever was approved', () => {
+    const chip = (role: 'power' | 'ground') => {
+      const { definition, symbols, footprints } = builtin('cf-resistor');
+      const part = { ...definition, id: `only-${role}`, pins: definition.pins.map((p) => (p.id === 'p1' ? { ...p, role } : p)) };
+      const { id } = bench.run({ type: 'component.add', definition: part, symbols, footprints, draw: { sheetId: main, position: at(role === 'power' ? 0 : 40, 20) } });
+      return sheet().symbols.find((s) => s.componentId === id)!.id;
+    };
+    const [supply, ground] = [chip('power'), chip('ground')];
+    const [r, q] = [draw('cf-resistor', at(0, 0)), draw('cf-resistor', at(40, 0))];
+    wire(pin(supply), pin(r));
+    wire(pin(ground), pin(q));
+    const joining = { type: 'wire.add', sheetId: main, from: pin(r), to: pin(q), approve: ['merge', 'move', 'voltage', 'second_driver'] } as const;
+    expect(bench.refusal({ ...joining, approve: [...joining.approve] })).toContain('short circuit');
+  });
+});
+
 describe('edits from outside the drawing', () => {
   it('never leave a wire that says something else', () => {
     const [a, b] = [draw('cf-resistor', at(0, 0)), draw('cf-resistor', at(20, 0))];
@@ -268,6 +285,18 @@ describe('edits from outside the drawing', () => {
     wire(pin(a, 'p1'), pin(b, 'p2'));
     const slipped = bench.store.getState().transact({ label: 'Slip', run: (tx) => tx.update('connectivity', (c) => ({ ...c, nets: c.nets.map((n) => ({ ...n, pins: [] })) })) });
     expect(slipped.ok).toBe(false);
+  });
+  it('are held against every end of a wire, and every no-connect mark', () => {
+    const [a, b] = [draw('cf-resistor', at(0, 0)), draw('cf-resistor', at(20, 0))];
+    bench.run({ type: 'label.add', sheetId: main, name: 'A', position: at(4, 4), on: pin(a) });
+    const mark = bench.run({ type: 'no_connect.add', sheetId: main, symbolId: b, pinId: 'p2' }).id;
+    honest();
+    const doc = bench.project();
+    const other = { ...doc.connectivity.nets[0]!, id: 'other', name: 'OTHER', pins: [{ componentId: sheet().symbols.find((s) => s.id === b)!.componentId, pinId: 'p2' }] };
+    const connectivity = { ...doc.connectivity, nets: [...doc.connectivity.nets, other] };
+    expect(drawingFaults({ ...doc, connectivity })).toEqual([{ id: mark, message: 'A pin is marked no-connect but is connected.' }]);
+    const moved = { ...doc, schematic: { ...doc.schematic, sheets: doc.schematic.sheets.map((s) => ({ ...s, labels: s.labels.map((l) => ({ ...l, netId: 'other' })) })) } };
+    expect(drawingFaults(moved)).toEqual([{ id: sheet().wires[0]!.id, message: 'A wire and the label it ends at are on different nets.' }]);
   });
   it('merge nets with everything drawn on them', () => {
     const [a, b] = [draw('cf-resistor', at(0, 0)), draw('cf-resistor', at(20, 0))];

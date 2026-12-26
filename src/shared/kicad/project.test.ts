@@ -212,6 +212,7 @@ describe('files that are refused', () => {
     expect(await refusal([{ path: 'notes.txt', data: bytes('hello') }])).toContain('is not a KiCad project file');
     expect(await refusal([])).toContain('no KiCad project files');
     expect(await refusal([{ path: 'big.kicad_sch', data: new Uint8Array(PROJECT_LIMITS.fileBytes + 1) }])).toContain('larger than 25 MB');
+    expect(await refusal(Array.from({ length: PROJECT_LIMITS.files + 1 }, (_, i) => ({ path: `${i}.kicad_sch`, data: bytes('x') })))).toContain('at most 600 files');
     expect(await refusal([{ path: 'x.zip', data: writeZip([{ path: '../x.kicad_sch', data: bytes(good()) }], 0) }])).toContain('points outside the zip');
   });
   it('never throws, however a real file is broken', async () => {
@@ -313,6 +314,8 @@ describe('a netlist', () => {
     const net = (nets: string) => refusal([{ path: 'x.net', data: bytes(list(nets)) }]);
     expect(await net(`(net (name "A") ${node('R1', '1')}) (net (name "B") ${node('R1', '1')})`)).toBe('R1 pin 1 is on two nets.');
     expect(await net(`(net (name "A") ${node('R9', '1')})`)).toContain('does not list as a part');
+    const twice = list('').replace('"R2"', '"R1"');
+    expect(await refusal([{ path: 'x.net', data: bytes(twice) }])).toBe('The netlist has two parts called R1.');
     expect(await refusal([{ path: 'x.net', data: bytes('* spice netlist') }])).toContain('not a netlist in KiCad’s own format');
   });
 });
