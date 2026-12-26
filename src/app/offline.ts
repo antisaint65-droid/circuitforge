@@ -9,7 +9,7 @@ const CACHE_PREFIX = 'circuitforge-';
 export function createOfflineSupport(settings: SettingsStore): OfflineSupport {
   const supported = 'serviceWorker' in navigator && 'caches' in window && window.top === window.self;
   const store = create<ReturnType<OfflineSupport['getState']>>()(() => ({ status: supported ? 'off' : 'unsupported', updateReady: false }));
-  if (!supported) return Object.assign(store, { checkForUpdate: async () => undefined, useUpdate: () => undefined });
+  if (!supported) return Object.assign(store, { checkForUpdate: async () => undefined, keep3d: () => undefined, useUpdate: () => undefined });
 
   const workers = navigator.serviceWorker;
   let registration: ServiceWorkerRegistration | null = null;
@@ -65,6 +65,10 @@ export function createOfflineSupport(settings: SettingsStore): OfflineSupport {
   return Object.assign(store, {
     checkForUpdate: async () => {
       await registration?.update();
+    },
+    keep3d: () => {
+      // After any change of the setting has settled. With the copy turned off there is nobody to ask.
+      void work.then(() => (registration?.active ?? registration?.waiting ?? registration?.installing)?.postMessage('keep-3d'));
     },
     useUpdate: () => {
       registration?.waiting?.postMessage('use-this-version');

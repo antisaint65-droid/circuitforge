@@ -31,7 +31,13 @@ const files = readdirSync(dist, { recursive: true })
   .map((file) => file.split(sep).join('/'))
   .filter((file) => statSync(join(dist, file)).isFile() && file !== 'sw.js' && !file.endsWith('.map'));
 const cached = new Set(JSON.parse(/const FILES = (\[.*?\]);/.exec(read('sw.js'))?.[1] ?? '[]'));
-for (const file of files) need(cached.has(`./${file}`), `sw.js does not cache ${file}`);
+const later = new Set(JSON.parse(/const LATER = (\[.*?\]);/.exec(read('sw.js'))?.[1] ?? '[]'));
+// The 3D renderer, and nothing else, may wait for its first use.
+const holds3d = files.filter((file) => file.endsWith('.js') && read(file).includes('WebGLRenderer'));
+need(holds3d.length === 1 && /(^|\/)View3D-[\w-]+\.js$/.test(holds3d[0]), `the 3D renderer should be in one file of its own, but is in: ${holds3d.join(', ') || 'none'}`);
+need(later.size === 1 && later.has(`./${holds3d[0]}`), 'sw.js should keep the 3D renderer on first use, and only that');
+for (const file of files) need(cached.has(`./${file}`) !== later.has(`./${file}`), `sw.js does not cache ${file} exactly once`);
+for (const file of holds3d) need(!html.includes(file), 'index.html loads the 3D renderer at the start');
 need(files.some((file) => /import\.worker/.test(file)), 'the import worker was not built as its own file');
 need(files.some((file) => /validation\.worker/.test(file)), 'the checks worker was not built as its own file');
 
@@ -40,4 +46,4 @@ if (problems.length) {
   process.exit(1);
 }
 const kb = (pattern) => Math.round(files.filter((f) => pattern.test(f)).reduce((n, f) => n + statSync(join(dist, f)).size, 0) / 1024);
-console.log(`Build verified: ${files.length} files, ${kb(/\.js$/)} KB script, ${kb(/\.css$/)} KB styles, all addresses relative.`);
+console.log(`Build verified: ${files.length} files, ${kb(/\.js$/) - kb(/View3D-/)} KB script at install, ${kb(/View3D-/)} KB for 3D on first use, ${kb(/\.css$/)} KB styles, all addresses relative.`);

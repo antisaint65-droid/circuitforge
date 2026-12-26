@@ -196,6 +196,7 @@ function OfflineSettings() {
         onChange={(value) => setPreference('offline', value)}
       />
       <p data-testid="offline-status">{words}</p>
+      {status === 'ready' && <p className="text-sm text-muted">The 3D view is a larger download. It joins the copy the first time you open a board.</p>}
       {updateReady ? (
         <Button look="primary" onClick={offline.useUpdate}>
           Restart into the new version
