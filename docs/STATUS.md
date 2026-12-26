@@ -1,6 +1,6 @@
 # Status
 
-Version 0.6.0: Phase 5, the 3D PCB Studio. With the Component Library, two studios work.
+Version 0.7.0: Phase 6, the Schematic Studio and KiCad projects. With the Component Library and the 3D PCB Studio, three studios work.
 
 Test results belong to a commit, so they are not copied here. See the [CI runs](https://github.com/antisaint65-droid/circuitforge/actions/workflows/ci.yml).
 
@@ -14,11 +14,13 @@ Test results belong to a commit, so they are not copied here. See the [CI runs](
 - **Search:** projects, studios, settings, templates and library parts, and the parts and nets of the open project
 - **Component Library:** search, categories, filters, compare, make and edit parts with symbols, footprints and ratings, versions, sources, checks, KiCad and CircuitForge import and export, 3D model files. See COMPONENT_LIBRARY.md.
 - **3D PCB Studio:** place, move, turn, flip and lock parts; board size, corners, holes, 2 to 12 copper layers, thicknesses and colours; X-ray, exploded and sliced views; net highlighting; a part inspector. See BOARD_STUDIO.md.
+- **Schematic Studio:** sheets inside sheets, parts, wires with explicit ends, junctions, labels, power signs, no-connect marks, a part and net inspector, and updating the board after a look at what changed. See SCHEMATIC_STUDIO.md.
+- **KiCad projects:** import from KiCad 6 to 10 and export for KiCad 8 and later, compared with the real KiCad. See KICAD.md.
 - **Engineering core:** models, connectivity, transactions, commands, events, recovery, migrations, 23 checks. See ENGINEERING_API.md and ELECTRICAL_RULES.md.
 
 ## Placeholders
 
-Schematic, Test Bench, Firmware and Mechanical. Each says so, lists what is planned, and shows real counts from the project. None has working tools.
+Test Bench, Firmware and Mechanical. Each says so, lists what is planned, and shows real counts from the project. None has working tools.
 
 Inside the library, one thing is a port with nothing behind it: STEP conversion.
 
@@ -29,8 +31,9 @@ Inside the library, one thing is a port with nothing behind it: STEP conversion.
 - **Per-studio settings** cover lessons and the first view, because there is nothing else to set yet.
 - **Search** does not look inside projects that are not open.
 - **The revision log** cannot restore a revision; checkpoints do that. Saves made before 0.3 are not in it, and those made with 0.3 say less.
-- **KiCad** symbols and footprints convert both ways. Boards, schematics and projects do not.
-- **Library parts in a project** can be placed on the board. Placing them on a drawing waits for the Schematic Studio.
+- **KiCad projects** lose some things on the way in and out. Each time, the person sees which. KICAD.md has the full list.
+- **Buses** from KiCad are shown and cannot be drawn.
+- **The board cannot change the schematic** yet. Only the shape of that is fixed.
 - **Tracks, vias and copper pours** are shown but cannot be drawn yet.
 - **Overlapping parts, parts off the board, and copper near the edge** are not checked. The studio says so.
 - **3D models** are GLB or GLTF. STEP and compressed files are stored and not shown. The library's own preview is a simple check view.
@@ -38,7 +41,7 @@ Inside the library, one thing is a port with nothing behind it: STEP conversion.
 
 ## Not implemented
 
-Studio tools, simulation, firmware building, manufacturing files, native builds, cloud sync, and live notice of changes in other tabs. For missing electrical checks, see ELECTRICAL_RULES.md.
+The other studios' tools, simulation, firmware building, manufacturing files, native builds, cloud sync, and live notice of changes in other tabs. For missing electrical checks, see ELECTRICAL_RULES.md.
 
 ## Next
 

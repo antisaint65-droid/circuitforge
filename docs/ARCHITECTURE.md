@@ -58,20 +58,21 @@ src/
     library/               the component library: storage, versions, search, checks, import, 3D files
     connectivity/          nets, net classes, merge rules, net operations, netlist
     schematic/ pcb/ simulation/ firmware/ mechanical/ shapes/ manufacturing/
-    records/               simulation results and firmware images, stored beside projects
+    records/               simulation results, firmware images and imported originals, stored beside projects
     project/               document, migrations, transactions, undo, recovery, revision log, shared commands,
                            templates, repository, store, backup files
     persistence/           storage port; IndexedDB and in-memory drivers
     validation/            rules, engine, worker, service
     education/             lessons and the Learning Engine
     settings/              app settings
-    kicad/                 S-expression reader/writer, symbol and footprint import and export, adapter port for whole projects
+    kicad/                 KiCad files in and out: symbols, footprints, whole projects, zip reading. See KICAD.md
     workers/               typed worker messaging
     resources/             device resource manager and job queue
     studio/                studio contract, ids, gateway
     navigation/ services/ ui/
 tests/unit/                architecture test
 tests/e2e/                 browser tests
+tests/kicad/               comparison with the real KiCad, run by scripts/kicad-check.sh
 tests/fixtures/            a real Phase 1 project file; never regenerate it
 ```
 
@@ -90,6 +91,7 @@ tests/fixtures/            a real Phase 1 project file; never regenerate it
 9. No text in the app calls a design safe or certified.
 10. Nothing runs text as code or writes raw HTML.
 11. Only the Component Library may edit the library.
+12. The code for KiCad projects is reached only through its worker, or on demand when a worker cannot start.
 
 ## Decisions
 
@@ -147,7 +149,7 @@ Points to know:
 
 ### Nets are the electrical truth
 
-`connectivity.nets` alone says what is connected. Wires and tracks refer to a net and draw it. The schematic, board and simulator therefore cannot disagree about the circuit.
+`connectivity.nets` alone says what is connected. Wires and tracks refer to a net and draw it. The schematic, board and simulator therefore cannot disagree about the circuit. A wire also stores what its ends are joined to, and a guard rule refuses any edit after which a wire and the nets would differ. See [SCHEMATIC_STUDIO.md](SCHEMATIC_STUDIO.md).
 
 ### Whole nanometres
 

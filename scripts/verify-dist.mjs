@@ -39,6 +39,10 @@ need(later.size === 1 && later.has(`./${holds3d[0]}`), 'sw.js should keep the 3D
 for (const file of files) need(cached.has(`./${file}`) !== later.has(`./${file}`), `sw.js does not cache ${file} exactly once`);
 for (const file of holds3d) need(!html.includes(file), 'index.html loads the 3D renderer at the start');
 need(files.some((file) => /import\.worker/.test(file)), 'the import worker was not built as its own file');
+need(files.some((file) => /project\.worker/.test(file)), 'the KiCad worker was not built as its own file');
+// Words that only the KiCad importer says.
+for (const link of links.filter((l) => l.endsWith('.js'))) need(!read(link).includes('Without its pins the connections are not known'), 'index.html loads the KiCad code at the start');
+need(!files.some((file) => /\.kicad_/.test(file)), 'KiCad test files ended up in the app');
 need(files.some((file) => /validation\.worker/.test(file)), 'the checks worker was not built as its own file');
 
 if (problems.length) {

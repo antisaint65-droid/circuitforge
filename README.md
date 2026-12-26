@@ -2,7 +2,7 @@
 
 A mobile-first electronics engineering platform: one Hub, six studios, one shared project.
 
-**Status: Phase 5, 3D PCB Studio.** The Hub, project workspace, engineering core, Component Library and 3D PCB Studio work. The other four studios are labelled placeholders. See [docs/STATUS.md](docs/STATUS.md).
+**Status: Phase 6, Schematic Studio and KiCad.** The Hub, project workspace, engineering core, Component Library, Schematic Studio and 3D PCB Studio work. The other three studios are labelled placeholders. See [docs/STATUS.md](docs/STATUS.md).
 
 ## Run it
 
@@ -33,4 +33,5 @@ GitHub runs every check and publishes the app at <https://antisaint65-droid.gith
 | `src/studios/*` | One self-contained module per studio, each with a README |
 | `src/shared` | Data models and services every studio uses |
 | `tests` | Architecture and browser tests; unit tests sit beside the code |
-| `docs` | [Architecture](docs/ARCHITECTURE.md), [engineering API](docs/ENGINEERING_API.md), [data model](docs/DATA_MODEL.md), [component library](docs/COMPONENT_LIBRARY.md), [electrical rules](docs/ELECTRICAL_RULES.md), [build and deploy](docs/BUILD_AND_DEPLOY.md), [dependencies](docs/DEPENDENCIES.md), [status and roadmap](docs/STATUS.md) |
+| `tests/fixtures/kicad` | KiCad demo files under their own licence (CC BY-SA 4.0), used only by tests |
+| `docs` | [Architecture](docs/ARCHITECTURE.md), [engineering API](docs/ENGINEERING_API.md), [data model](docs/DATA_MODEL.md), [component library](docs/COMPONENT_LIBRARY.md), [schematic studio](docs/SCHEMATIC_STUDIO.md), [KiCad](docs/KICAD.md), [electrical rules](docs/ELECTRICAL_RULES.md), [build and deploy](docs/BUILD_AND_DEPLOY.md), [dependencies](docs/DEPENDENCIES.md), [status and roadmap](docs/STATUS.md) |

@@ -16,11 +16,11 @@ GitHub Pages on a free account needs a public repository.
 
 `npm ci` → type-check → unit tests → architecture tests → build → verify the output → browser tests → deploy (from `main` only). Any failure stops the rest. Nothing uses `continue-on-error`, and a browser test that passes only on a retry fails the run.
 
-`scripts/verify-dist.mjs` fails the build if a file is missing, an address is not relative, the offline list is incomplete, the 3D renderer is anywhere but in its own file, or the checks worker was not built.
+`scripts/verify-dist.mjs` fails the build if a file is missing, an address is not relative, the offline list is incomplete, the 3D renderer is anywhere but in its own file, or a worker was not built, or the start of the app holds the KiCad code.
 
 ## Testing before it goes live
 
-Push a branch, then **Actions → CI → Run workflow** and choose it. Every check runs with the real tools and nothing is deployed. Deployment happens only from `main`.
+Push a branch, then **Actions → CI → Run workflow** and choose it. Every check runs with the real tools and nothing is deployed. A run started this way also compares the KiCad import and export with the real KiCad 7, 8, 9 and 10; see [KICAD.md](KICAD.md). Deployment happens only from `main`.
 
 ## Base path
 

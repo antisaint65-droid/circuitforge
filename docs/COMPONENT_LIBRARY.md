@@ -97,7 +97,7 @@ They test whether an entry is complete and agrees with itself. **They cannot tel
 | KiCad symbols `.kicad_sym` | Yes, KiCad 6 or later | Yes | Pins, sections, drawing, fields, derived symbols, stacked pins |
 | KiCad footprints `.kicad_mod` | Yes, KiCad 5 or later | Yes | Pads, holes, slots, offsets, margins, outlines |
 | KiCad 5 `.lib` | No | No | Save it from a newer KiCad first |
-| KiCad boards, schematics, projects | No | No | |
+| KiCad projects | From the Projects screen | From the project page | See [KICAD.md](KICAD.md) |
 
 Choose symbols and footprints together and they are joined by name. A name shared by two footprints is left for you to settle.
 

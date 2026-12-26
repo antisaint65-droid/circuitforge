@@ -63,14 +63,16 @@ On failure the project is exactly as it was, and `error` holds:
 | `definition.update`, `definition.add`, `definition.remove` | `definitions` |
 | `net.create`, `net.update`, `net.remove`, `net.merge` | `connectivity` |
 | `pin.connect`, `pin.disconnect`, `domain.create` | `connectivity` |
+| `wire.add`, `label.add`, `power.add`, `no_connect.add`, `drawing.remove` | `connectivity` |
+| `symbol.place`, `symbol.remove`, `symbol.turn`, `drawing.move`, `sheet.add`, `sheet.update`, `sheet.remove` | `schematic` |
 | `footprint.add`, `symbol.add` | `shapes` |
-| `placement.add`, `placement.update`, `placement.remove`, `board.update` | `pcb` |
+| `placement.add`, `placement.update`, `placement.remove`, `board.update`, `board.sync` | `pcb` |
 | `mounting_hole.add`, `mounting_hole.update`, `mounting_hole.remove` | `mechanical` |
 | `design_rule.create`, `design_rule.remove` | `designRules` |
 | `fault.create`, `fault.remove` | `faults` |
 | `manufacturing_job.create` | `manufacturing` |
 
-A manifest can also name single `commands` outside the slices it writes. The 3D Studio may add a part, but not rename, rewire or delete one.
+A manifest can also name single `commands` outside the slices it writes. The 3D Studio may add a part, but not rename, rewire or delete one. The Schematic Studio may run `board.sync` and nothing else on the board.
 
 Payloads are in `CommandPayloads` in `engineering/commands.ts`; the compiler checks them.
 
@@ -88,7 +90,7 @@ if (!result.ok) {
 }
 ```
 
-`pin.connect` takes `approve`: `move`, `second_driver`, `voltage`. `net.merge` takes `resolution`: `{ netClass: 'into' }`, `{ domain: 'from' }`. A `blocking` diagnostic cannot be approved. Never approve on the person's behalf.
+`pin.connect` takes `approve`: `move`, `second_driver`, `voltage`. `wire.add`, `label.add` and `power.add` take those, `merge` with `keep` (the net whose name stays), and the same `resolution` as below. `net.merge` takes `resolution`: `{ netClass: 'into' }`, `{ domain: 'from' }`. A `blocking` diagnostic cannot be approved. Never approve on the person's behalf.
 
 ### Work prepared in the background
 

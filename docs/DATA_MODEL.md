@@ -28,8 +28,8 @@ erDiagram
 | `definitions` | Parts used by this project, with their pins | Schematic, Library |
 | `components` | Placed parts: R1, U3 | Schematic. The 3D Studio may add one |
 | `connectivity` | Nets, net classes, electrical domains, differential pairs | Schematic |
-| `schematic` | Sheets, symbols, wires, labels | Schematic |
-| `pcb` | Layers, outline, corners, stackup, colours, rules, footprints, tracks, vias, zones | 3D Studio, Hub project settings |
+| `schematic` | Sheets, symbols, wires with their ends, junctions, labels, power signs | Schematic |
+| `pcb` | Layers, outline, corners, stackup, colours, rules, footprints, tracks, vias, zones | 3D Studio, Hub project settings. The Schematic Studio may update it with new parts |
 | `simulation` | Saved analysis setups and probes, not results | Test Bench |
 | `firmware` | Targets, source files, pin map | Firmware |
 | `mechanical` | Enclosure, mounting holes | Mechanical. The 3D Studio edits mounting holes |
@@ -50,7 +50,7 @@ erDiagram
 | Symbol, Footprint, component definitions | Inside the project | id and `version` |
 | DesignRule, Fault, ManufacturingJob | Inside the project | id and times |
 | ProjectRevision | `revisions` store | id, time, `schemaVersion` |
-| SimulationResult, FirmwareImage | `records` store | id, times, `schemaVersion`, source revision |
+| SimulationResult, FirmwareImage, SourceFileRecord | `records` store | id, times, `schemaVersion`, source revision |
 | GuardrailDiagnostic | Computed when asked | Stable id, time, `schemaVersion` |
 | EducationalProgress | `settings` store | Times, `schemaVersion` |
 
@@ -58,7 +58,7 @@ Small drawing objects such as traces carry no times of their own. A board has th
 
 `Component` is a placed part and `ComponentDefinition` is the part it uses. Position belongs to `Placement` (board) and to schematic symbols, never to the component or its nets.
 
-Simulation results and firmware images are **not** in backup files. They can be made again from the revision they name.
+Simulation results, firmware images and the originals of an import are **not** in backup files. The first two can be made again from the revision they name.
 
 ## Rules worth knowing
 
@@ -85,7 +85,7 @@ The library itself, its versions, sources and files are described in [COMPONENT_
 
 ## Changing the format
 
-The current format is 4.
+The current format is 6.
 
 | Version | Change |
 |---|---|
@@ -93,6 +93,8 @@ The current format is 4.
 | 2 | Net kind, voltage limits, domains, differential pairs; definition versions and specifications. Old nets become `unspecified`; nothing is guessed. |
 | 3 | Shapes, extra design rules, faults, manufacturing jobs. All start empty. |
 | 4 | Library parts: packages, ratings, sources, drawings, 3D models. Every new field is optional, so nothing in the project changes. |
+| 5 | Boards: corners, thicknesses, colours. All optional. |
+| 6 | Schematics: wire ends, junctions, power signs, no-connect marks, bus lines, sheets inside sheets, connections on a sheet's block. Nets: whether the app made up the name. Boards: what the last update from the schematic saw. All optional. |
 
 Raise `PROJECT_FORMAT_VERSION`, then add a step to `project/migrations.ts` that turns the old version into the new one, with a test. A new optional field needs the bump too, because older apps refuse fields they do not know.
 
@@ -107,7 +109,7 @@ IndexedDB database `circuitforge`, version 3:
 | `checkpoints` | checkpoint id | Label, time and a full document |
 | `settings` | `app`, `education-progress` | App settings; lessons read on this device |
 | `revisions` | project id / revision | What each save changed |
-| `records` | project id / kind / id | Simulation results, firmware images |
+| `records` | project id / kind / id | Simulation results, firmware images, originals of an import |
 | `library`, `library_index`, `models` | See COMPONENT_LIBRARY.md | The component library |
 
 localStorage briefly holds unsaved work and settings; see ARCHITECTURE.md.

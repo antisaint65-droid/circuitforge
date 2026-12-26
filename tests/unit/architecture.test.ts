@@ -89,6 +89,22 @@ describe('module boundaries', () => {
     expect(claims).toEqual([]);
   });
 
+  it('the code for KiCad projects is only reached through its worker, or on demand', () => {
+    const heavy = /shared\/kicad\/(projectImport|projectExport|schematicImport|boardImport|netlist)'/;
+    const early = files
+      .filter((file) => !file.startsWith('shared/kicad/'))
+      .filter((file) => readFileSync(join(SRC, file), 'utf8').split('\n').some((line) => heavy.test(line) && /^(import|export) (?!type )/.test(line)));
+    expect(early).toEqual([]);
+    // It says what it reads and writes, so nothing here needs the browser or a database.
+    const reaches = files.filter((file) => file.startsWith('shared/kicad/') && /\b(fetch|XMLHttpRequest|indexedDB|localStorage|importScripts)\b/.test(readFileSync(join(SRC, file), 'utf8')));
+    expect(reaches).toEqual([]);
+  });
+
+  it('only the shared store keeps projects', () => {
+    const stores = files.filter((file) => /createProjectStore\(|indexedDB\.open/.test(readFileSync(join(SRC, file), 'utf8')));
+    expect(stores.sort()).toEqual(['app/services.ts', 'shared/persistence/indexedDbDriver.ts', 'shared/project/store.ts']);
+  });
+
   it('3D libraries stay inside the 3D Studio', () => {
     expect(
       violations((from, to) => /^npm:(three|@react-three)/.test(to) && !from.startsWith('studios/board3d/')),

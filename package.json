@@ -1,6 +1,6 @@
 {
   "name": "circuitforge",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "Mobile-first electronics engineering platform: one Hub, six studios, one project.",
@@ -19,6 +19,7 @@
     "test:architecture": "vitest run tests/unit",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:kicad": "scripts/kicad-check.sh",
     "check": "npm test && npm run build && npm run verify:dist && npm run test:e2e"
   },
   "dependencies": {
