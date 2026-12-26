@@ -7,8 +7,8 @@ import type { SExpr } from './sexpr';
 import { all, childrenOf, ConversionError, type ConversionNote, lengthOf, type Notes, numberOf, one, pointOf, sizeOf, strokeOf, tagOf, textOf, value } from './tree';
 
 const LAYERS: Record<string, NonNullable<Graphic['layer']>> = { 'F.SilkS': 'silkscreen', 'F.Silkscreen': 'silkscreen', 'F.Fab': 'fabrication', 'F.CrtYd': 'courtyard', 'F.Courtyard': 'courtyard' };
-const HARMLESS = new Set(['version', 'generator', 'generator_version', 'layer', 'descr', 'tags', 'uuid', 'tstamp', 'tedit', 'attr', 'property', 'embedded_fonts', 'group', 'path', 'at', 'private_layers', 'autoplace_cost90', 'autoplace_cost180']);
-const PAD_HARMLESS = new Set(['at', 'size', 'drill', 'layers', 'roundrect_rratio', 'solder_mask_margin', 'solder_paste_margin', 'uuid', 'tstamp', 'net', 'pinfunction', 'pintype', 'remove_unused_layers', 'keep_end_layers', 'chamfer_ratio', 'chamfer', 'solder_paste_margin_ratio', 'die_length']);
+const HARMLESS = new Set(['version', 'generator', 'generator_version', 'layer', 'descr', 'tags', 'uuid', 'tstamp', 'tedit', 'attr', 'property', 'embedded_fonts', 'group', 'path', 'at', 'private_layers', 'autoplace_cost90', 'autoplace_cost180', 'sheetname', 'sheetfile', 'locked', 'placed', 'units', 'point', 'component_classes']);
+const PAD_HARMLESS = new Set(['at', 'size', 'drill', 'layers', 'roundrect_rratio', 'solder_mask_margin', 'solder_paste_margin', 'uuid', 'tstamp', 'net', 'pinfunction', 'pintype', 'remove_unused_layers', 'keep_end_layers', 'chamfer_ratio', 'chamfer', 'solder_paste_margin_ratio', 'die_length', 'options', 'primitives', 'tenting', 'teardrops']);
 
 export function importFootprint(root: SExpr[], fileName: string, now: number): { footprint: Footprint | null; notes: ConversionNote[] } {
   // KiCad may prefix the library: "Package_SO:SOIC-8".
@@ -57,6 +57,8 @@ export function convertFootprint(root: SExpr[], name: string, fileName: string, 
       else note('left_out', 'It has a keep-out area that was not imported. Add that area to your board by hand.');
     } else if (tag === 'net_tie_pad_groups') {
       cannot('it is a net tie, which joins nets in copper', 'It joins nets in copper. Here its pads only touch, and checks will report that.');
+    } else if (tag === 'duplicate_pad_numbers_are_jumpers') {
+      if (value(root, tag) === 'yes') note('left_out', 'Pads with one number are marked as jumpers. That mark was not kept.');
     } else if (!['solder_mask_margin', 'solder_paste_margin'].includes(tag)) {
       note('left_out', `Setting "${tag}" is not supported.`);
     }
@@ -85,7 +87,7 @@ function readPad(node: SExpr[], id: string, note: Notes, inProject: boolean): Pa
   const mount = textOf(node[2]);
   let shape = textOf(node[3]);
   if (inProject && (shape === 'custom' || shape === 'trapezoid')) {
-    note('changed', `The ${shape} shape of ${what} is drawn as a plain ${shape === 'custom' && value(one(node, 'options') ?? [], 'anchor') === 'circle' ? 'round' : 'rectangular'} pad. Its real copper is different.`);
+    note('changed', 'Pads with a shape of their own are drawn as plain round or rectangular pads. Their real copper is different.');
     shape = shape === 'custom' && value(one(node, 'options') ?? [], 'anchor') === 'circle' ? 'circle' : 'rect';
   }
   if (shape === 'custom' || shape === 'trapezoid') throw new ConversionError(`${what} has a ${shape} shape, which is not supported. A simpler shape would change its copper`);

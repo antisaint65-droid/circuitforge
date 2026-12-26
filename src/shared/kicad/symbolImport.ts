@@ -7,7 +7,7 @@ import type { Graphic, SymbolShape } from '../shapes/model';
 import type { SExpr } from './sexpr';
 import { all, childrenOf, ConversionError, type ConversionNote, flag, lengthOf, type Notes, numberOf, one, pointOf, sizeOf, strokeOf, tagOf, textOf, value } from './tree';
 
-const PIN_TYPES: Record<string, PinType> = {
+export const PIN_TYPES: Record<string, PinType> = {
   input: 'input', output: 'output', bidirectional: 'bidirectional', tri_state: 'tri_state', passive: 'passive', free: 'free',
   unspecified: 'unspecified', power_in: 'power_in', power_out: 'power_out', open_collector: 'open_collector', open_emitter: 'open_emitter', no_connect: 'no_connect',
   // KiCad 5 names.
