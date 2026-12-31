@@ -58,6 +58,14 @@ describe('module boundaries', () => {
     ).toEqual([]);
   });
 
+  it('there is one checker, and nobody else decides what is a fault', () => {
+    // The library checks parts with the same engine and its own rules. Everything else asks the shared service.
+    const engines = files.filter((file) => /\brunRules\(/.test(readFileSync(join(SRC, file), 'utf8'))).sort();
+    expect(engines).toEqual(['shared/library/rules.ts', 'shared/validation/engine.ts']);
+    const ui = violations((from, to) => /^(studios|hub|app)\//.test(from) && /^shared\/validation\/(boardRules|circuitRules|ratingRules|facts|locate)/.test(to));
+    expect(ui).toEqual([]);
+  });
+
   it('domain code is free of React and the DOM-facing UI', () => {
     const domain = /^shared\/(core|components|connectivity|schematic|pcb|simulation|firmware|mechanical|project|persistence|validation|kicad|education|workers|settings|resources|engineering|records|shapes|manufacturing|library)\//;
     expect(violations((from, to) => domain.test(from) && (/^npm:react/.test(to) || to.startsWith('shared/ui/')))).toEqual([]);

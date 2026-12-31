@@ -47,6 +47,8 @@ export function SheetView(props: {
   sheet: SchematicSheet;
   look: Pick<SchematicLook, 'tool' | 'selected' | 'netId' | 'wire'>;
   view: Viewport | undefined;
+  /** A spot to go to and ring. A new object each time, so the same one can be asked for twice. */
+  mark: { at: Point } | null;
   onView: (view: Viewport) => void;
   onTap: (tap: Tap) => void;
   onMove: (by: Point) => void;
@@ -90,6 +92,24 @@ export function SheetView(props: {
     apply();
   };
 
+  const { mark } = props;
+  const goTo = useRef<Point | null>(null);
+  const goThere = () => {
+    const el = svg.current;
+    const v = view.current;
+    if (!goTo.current || !el?.clientWidth || !v) return;
+    const { x, y } = goTo.current;
+    goTo.current = null;
+    // Close enough to read, without zooming out from where the person already was.
+    const scale = Math.max(v.scale, 5);
+    view.current = { scale, x: x / MM - el.clientWidth / scale / 2, y: y / MM - el.clientHeight / scale / 2 };
+    apply();
+    onView(view.current);
+  };
+  // Reached through a ref: it reports the view, and that report must not start it again.
+  const goNow = useRef(goThere);
+  goNow.current = goThere;
+
   // A sheet seen before comes back the way it was left. A new one is fitted once it has a size.
   const fitNow = useRef(fit);
   fitNow.current = fit;
@@ -97,11 +117,19 @@ export function SheetView(props: {
     view.current = props.view ?? null;
     if (view.current) apply();
     else fitNow.current();
-    const watch = new ResizeObserver(() => (view.current ? apply() : fitNow.current()));
+    const watch = new ResizeObserver(() => {
+      if (view.current) apply();
+      else fitNow.current();
+      goNow.current();
+    });
     if (svg.current) watch.observe(svg.current);
     return () => watch.disconnect();
     // Only another sheet starts over; the view itself is reported through onView.
   }, [sheet.id, apply]);
+  useEffect(() => {
+    goTo.current = mark?.at ?? null;
+    goNow.current();
+  }, [mark, sheet.id]);
 
   const toSheet = (e: { clientX: number; clientY: number }): Point => {
     const box = svg.current!.getBoundingClientRect();
@@ -241,6 +269,7 @@ export function SheetView(props: {
       <Paper />
       <Drawing doc={drawn} sheet={shown} nets={nets} selected={selected} netId={look.netId} />
       <Pins doc={project} sheet={sheet} joints={joints} nets={nets} aiming={look.tool !== 'select'} hidden={by !== null} />
+      {mark && <circle data-testid="sheet-mark" cx={f(mark.at.x)} cy={f(mark.at.y)} r={6} fill="none" stroke="var(--color-warn)" strokeWidth={0.6} strokeDasharray="2 1" pointerEvents="none" />}
       {look.wire && (
         <g fill="none" stroke="var(--color-gold-bright)" strokeWidth={0.35}>
           {look.wire.via.length > 0 && <path d={pathOf([look.wire.at, ...look.wire.via])} strokeDasharray="1 0.6" />}

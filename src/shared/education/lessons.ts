@@ -53,6 +53,114 @@ export const LESSONS: Readonly<Record<string, Lesson>> = {
     title: 'Design the box early',
     body: 'Connector positions, mounting holes and tall parts are easy to move on screen and costly to move once a board is made.',
   },
+  'rule:supply-pin-open': {
+    title: 'Every chip needs its supply',
+    body: 'Power goes in at one pin and comes out at ground. Many chips have several of each, and all of them matter.',
+  },
+  'rule:undriven-input': {
+    title: 'Inputs need an answer',
+    body: 'An input listens but does not speak. Something else has to set it high or low, even if that is only a resistor.',
+  },
+  'rule:voltage-outside-domain': {
+    title: 'Domains keep voltages apart',
+    body: 'A voltage domain groups nets that share a supply. It makes a wrong voltage easy to spot.',
+  },
+  'rule:isolation-bridged': {
+    title: 'What isolation is for',
+    body: 'Isolation keeps two circuits from sharing current, so that a fault on one side cannot reach the other.',
+  },
+  'rule:logic-level-mismatch': {
+    title: 'Speaking the same voltage',
+    body: 'A chip reads high and low by comparing with its own supply. Two chips on different supplies may not agree.',
+  },
+  'rule:reversed-polarity': {
+    title: 'Parts with a right way round',
+    body: 'Supplies, LEDs and electrolytic capacitors work one way only. Resistors and ceramic capacitors do not mind.',
+  },
+  'rule:led-without-resistor': {
+    title: 'Why an LED needs a resistor',
+    body: 'A small rise in voltage makes the current through an LED climb steeply. A resistor in series keeps it steady.',
+  },
+  'rule:missing-pull-up': {
+    title: 'Pulling a signal up',
+    body: 'Open outputs can only connect a signal to ground. A resistor to the supply lifts it again when they let go.',
+  },
+  'rule:missing-decoupling': {
+    title: 'A small tank beside each chip',
+    body: 'A capacitor close to a chip holds a little charge ready for sudden demands, before the supply can respond.',
+  },
+  'rule:suspicious-pin': {
+    title: 'Names are a hint',
+    body: 'Pin names follow habits, not laws. When a name and its connection disagree, the datasheet settles it.',
+  },
+  'rule:over-absolute-maximum': {
+    title: 'The edge of damage',
+    body: 'Absolute maximum ratings say what a part survives, not where it works. Good designs stay well away from them.',
+  },
+  'rule:outside-recommended': {
+    title: 'Where a part is at home',
+    body: 'Makers test and promise behaviour inside the recommended range. Staying there is the easy way to a reliable board.',
+  },
+  'rule:rating-not-available': {
+    title: 'Missing is not the same as fine',
+    body: 'When a figure is unknown, the honest answer is that nobody can say. The datasheet can.',
+  },
+  'rule:via-too-small': {
+    title: 'Vias have a size too',
+    body: 'A via needs room for its hole and a ring of copper around it. Very small ones cost more.',
+  },
+  'rule:hole-too-small': {
+    title: 'Holes a factory can drill',
+    body: 'Each factory lists its finest drill. Plating then makes the finished hole a little smaller.',
+  },
+  'rule:annular-ring': {
+    title: 'The ring around a hole',
+    body: 'Drills land slightly off centre. The ring of copper around a hole leaves room for that.',
+  },
+  'rule:holes-too-close': {
+    title: 'Room between holes',
+    body: 'The board between two holes has to stay strong. If it is too thin, it can crack.',
+  },
+  'rule:copper-near-hole': {
+    title: 'Keep copper off bare holes',
+    body: 'A hole with no copper is drilled late, and screws move about in it. Copper nearby can be cut or touched.',
+  },
+  'rule:copper-near-edge': {
+    title: 'Why the edge needs a margin',
+    body: 'Boards are cut out with a spinning tool. Copper too close to the cut can tear or be left exposed.',
+  },
+  'rule:part-off-board': {
+    title: 'Everything needs a place',
+    body: 'It is easy to leave a part beside the board while laying it out. Bring each one in before you order.',
+  },
+  'rule:parts-overlap': {
+    title: 'What a courtyard is',
+    body: 'A courtyard is the space a part asks for, with room for tools and solder. Bodies must never overlap; courtyards should not.',
+  },
+  'rule:zones-overlap': {
+    title: 'Sharing a layer',
+    body: 'Two copper areas on one layer need a border between them, or an order that says which one gives way.',
+  },
+  'rule:zone-crosses-edge': {
+    title: 'Areas and the edge',
+    body: 'Many people draw a ground area larger than the board and let the tool trim it. Check that yours does.',
+  },
+  'rule:outside-profile': {
+    title: 'Factories differ',
+    body: 'Each service is set up for certain layer counts and sizes. Outside them you need another service.',
+  },
+  'rule:not-routed': {
+    title: 'Finishing the connections',
+    body: 'A schematic says what should connect. On the board, copper has to make each of those connections real.',
+  },
+  'rule:joined-by-area': {
+    title: 'An outline is not copper yet',
+    body: 'A copper area is drawn as an outline and filled later. The fill keeps away from other nets, so it can end up in separate pieces.',
+  },
+  'rule:track-current': {
+    title: 'Tracks are thin wires',
+    body: 'Current heats a track. Wider or thicker copper runs cooler.',
+  },
   'rule:missing-definition': {
     title: 'Missing part',
     body: 'Without its definition, nothing knows which pins this part has. Add the part again from the library.',

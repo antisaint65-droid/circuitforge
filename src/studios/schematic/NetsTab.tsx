@@ -15,7 +15,7 @@ const KINDS: readonly { value: NetKind; label: string }[] = [
 
 /** The connections themselves, whatever the drawing shows of them. */
 export function NetsTab({ project, run, netId, onNet }: { project: ProjectDocument; run: RunCommand; netId: string | null; onNet: (netId: string | null) => void }) {
-  const { nets, netClasses } = project.connectivity;
+  const { nets, netClasses, domains } = project.connectivity;
   const net = nets.find((n) => n.id === netId);
   const index = sheetIndex(project);
   const undrawn = new Map(notDrawn(project).nets.map((n) => [n.netId, n.pins]));
@@ -35,11 +35,21 @@ export function NetsTab({ project, run, netId, onNet }: { project: ProjectDocume
             label="Voltage"
             suffix="V"
             inputMode="decimal"
-            hint="Leave it empty if it varies or is not known."
+            hint="DC volts. AC has no check yet, so no warning does not mean safe. Leave it empty if it varies or is not known."
             value={net.nominalVoltage === undefined ? '' : String(net.nominalVoltage)}
             validate={(text) => (text.trim() && readNumber(text) === null ? 'Enter a number of volts, or nothing.' : null)}
             onCommit={(text) => run({ type: 'net.update', netId: net.id, nominalVoltage: text.trim() ? readNumber(text) : null })}
           />
+          <TextField
+            label="Expected current"
+            suffix="A"
+            inputMode="decimal"
+            hint="The most it should carry. Used to check ratings and track widths."
+            value={net.maxCurrent === undefined ? '' : String(net.maxCurrent)}
+            validate={(text) => (text.trim() && !((readNumber(text) ?? -1) >= 0) ? 'Enter a number of amps, or nothing.' : null)}
+            onCommit={(text) => run({ type: 'net.update', netId: net.id, maxCurrent: text.trim() ? readNumber(text) : null })}
+          />
+          {domains.length > 0 && <Select label="Voltage domain" value={net.domainId ?? ''} options={[{ value: '', label: 'Not stated' }, ...domains.map((d) => ({ value: d.id, label: d.name }))]} onChange={(domainId) => run({ type: 'net.update', netId: net.id, domainId: domainId || null })} />}
           {netClasses.length > 1 && <Select label="Net class" value={net.netClassId} options={netClasses.map((c) => ({ value: c.id, label: c.name }))} onChange={(netClassId) => run({ type: 'net.update', netId: net.id, netClassId })} />}
           <ul className="divide-y divide-line">
             {net.pins.map((p) => {

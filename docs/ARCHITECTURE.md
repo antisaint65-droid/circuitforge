@@ -168,7 +168,7 @@ The Learning Engine decides only whether a *lesson* is open, offered or hidden. 
 
 ### Workers and WebAssembly
 
-Checks run in a Web Worker and fall back to the main thread if one cannot start, so they are never skipped. Simulation uses the same messaging. No WebAssembly ships yet: the first sensible use is the circuit solver, behind the `SimulationEngine` port.
+Checks run in a Web Worker and fall back to the main thread, one rule at a time, if workers fail. A terminated worker says nothing, so whoever ends one must also `close` its connection, which settles every call still waiting. `runInWorker` does both. Simulation uses the same messaging. No WebAssembly ships yet: the first sensible use is the circuit solver, behind the `SimulationEngine` port.
 
 ### Device resources
 

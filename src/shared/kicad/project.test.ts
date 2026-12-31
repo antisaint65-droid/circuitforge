@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { packageOf, padNumbersOf } from '../components/packages';
 import type { ProjectDocument } from '../project/model';
 import { createFromTemplate, PROJECT_TEMPLATES } from '../project/templates';
-import { findAirwires } from '../pcb/ratsnest';
+import { routingOf } from '../pcb/ratsnest';
 import { findCopperConflicts } from '../pcb/copper';
 import { compareBoard } from '../pcb/annotation';
 import { drawingFaults, markedOpen } from '../schematic/graph';
@@ -64,7 +64,7 @@ describe('real KiCad projects', () => {
     expect(drawingFaults(project)).toEqual([]);
     // Placed, turned and flipped right, every track meets its own pads and nothing else.
     expect(findCopperConflicts(project).filter((c) => c.gap <= 1)).toEqual([]);
-    expect(findAirwires(project)).toEqual([]);
+    expect(routingOf(project).open).toEqual([]);
     expect(project.pcb.outline).toHaveLength(4);
     expect(project.pcb.tracks.length).toBeGreaterThan(50);
     expect(originals.map((f) => f.data)).toEqual(before);

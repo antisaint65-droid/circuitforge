@@ -10,6 +10,7 @@ import {
   Group,
   InstancedMesh,
   LineBasicMaterial,
+  LineDashedMaterial,
   LineSegments,
   type Material,
   Matrix4,
@@ -18,6 +19,7 @@ import {
   MeshStandardMaterial,
   type Object3D,
   Path,
+  RingGeometry,
   type Raycaster,
   Shape,
   ShapeGeometry,
@@ -30,7 +32,7 @@ import { boxOf, cutOutline, isInside, stackupOf } from '@/shared/pcb/board';
 import { collectCopper, type Copper } from '@/shared/pcb/copper';
 import { DEFAULT_APPEARANCE, type Placement } from '@/shared/pcb/model';
 import { minimumFor } from '@/shared/pcb/designRules';
-import { findAirwires } from '@/shared/pcb/ratsnest';
+import { type Airwire, routingOf } from '@/shared/pcb/ratsnest';
 import type { ProjectDocument } from '@/shared/project/model';
 import { type BoardItems, collectItems, contentBox, type PlacedPart } from './boardItems';
 import { buildPackage, type PartMaterial } from './packageGeometry';
@@ -61,6 +63,8 @@ export interface BoardView {
   substrate: number;
   parts: number;
   airwires: boolean;
+  /** Connections that only a copper area's outline seems to join. */
+  unproven: boolean;
   netId: string | null;
 }
 export type Target = { kind: 'part'; componentId: string } | { kind: 'net'; netId: string } | { kind: 'hole'; holeId: string };
@@ -129,6 +133,8 @@ export class BoardScene {
   private readonly bin = new Bin();
   private readonly selectionBin = new Bin();
   private readonly highlightBin = new Bin();
+  private readonly markBin = new Bin();
+  private marked: Mesh | null = null;
   /** Generated shapes outlive a rebuild: moving a part must not build it again. */
   private readonly packages = new Map<string, Map<PartMaterial, BufferGeometry>>();
   private readonly partMaterials = new Map<string, MeshStandardMaterial>();
@@ -138,6 +144,7 @@ export class BoardScene {
   private levels: Level[] = [];
   private barrels: Group | null = null;
   private wires: LineSegments | null = null;
+  private maybes: LineSegments | null = null;
   private doc: ProjectDocument | null = null;
   private items: BoardItems = { parts: [], shapeless: [], pads: [] };
   private drawn = new Map<string, Drawn>();
@@ -159,7 +166,7 @@ export class BoardScene {
   }
   /** Geometries, materials and textures held right now. */
   get held(): number {
-    return this.bin.size + this.selectionBin.size + this.highlightBin.size + this.lasting.size + this.partMaterials.size + [...this.packages.values()].reduce((n, p) => n + p.size, 0);
+    return this.bin.size + this.selectionBin.size + this.highlightBin.size + this.markBin.size + this.lasting.size + this.partMaterials.size + [...this.packages.values()].reduce((n, p) => n + p.size, 0);
   }
   /** Distance between neighbouring layers: enough to see between them, whatever the board's size. */
   stepFor(exploded: number): number {
@@ -175,7 +182,7 @@ export class BoardScene {
     return this.drawn.get(componentId) ?? null;
   }
 
-  private toScene({ x, y }: Point): XY {
+  toScene({ x, y }: Point): XY {
     return [x / 1e6 - this.center.x, this.center.y - y / 1e6];
   }
   toBoard({ x, y }: { x: number; y: number }): Point {
@@ -423,7 +430,7 @@ export class BoardScene {
       clipTo(pen, outline);
       for (const zone of zones) {
         const net = doc.connectivity.nets.find((n) => n.id === zone.netId);
-        const gap = minimumFor('clearance', { netId: zone.netId, netClass: net && classes.get(net.netClassId), layerIds: [layerId] }, designRules, doc.designRules);
+        const gap = minimumFor('clearance', { netId: zone.netId, netClass: net && classes.get(net.netClassId), layerIds: [layerId] }, doc);
         fillShape(pen, zone.outline);
         erase(pen, () => {
           for (const c of copper) if (c.netId !== zone.netId && c.layerIds.includes(layerId)) dab(pen, c.outline, c.radius + gap);
@@ -521,16 +528,24 @@ export class BoardScene {
   }
 
   private buildAirwires(doc: ProjectDocument): void {
-    const wires = findAirwires(doc);
-    if (!wires.length) return;
+    const { open, unproven } = routingOf(doc);
+    this.wires = this.linesOf(open, new LineBasicMaterial({ color: '#fff27a', depthTest: false, transparent: true, opacity: 0.9 }));
+    // Dashed and in another colour: nobody knows whether these are joined.
+    this.maybes = this.linesOf(unproven, new LineDashedMaterial({ color: '#7fd4ff', depthTest: false, transparent: true, opacity: 0.9, dashSize: 0.6, gapSize: 0.5 }));
+    this.maybes?.computeLineDistances();
+  }
+  private linesOf(wires: readonly Airwire[], look: LineBasicMaterial): LineSegments | null {
+    this.bin.keep(look);
+    if (!wires.length) return null;
     const z = this.thickness / 2 + 0.25;
     const points = wires.flatMap((w) => [...this.toScene(w.from), z, ...this.toScene(w.to), z]);
     const geometry = this.bin.keep(new BufferGeometry());
     geometry.setAttribute('position', new BufferAttribute(Float32Array.from(points), 3));
-    this.wires = new LineSegments(geometry, this.bin.keep(new LineBasicMaterial({ color: '#fff27a', depthTest: false, transparent: true, opacity: 0.9 })));
-    this.wires.renderOrder = 20;
-    this.wires.raycast = () => undefined;
-    this.root.add(this.wires);
+    const lines = new LineSegments(geometry, look);
+    lines.renderOrder = 20;
+    lines.raycast = () => undefined;
+    this.root.add(lines);
+    return lines;
   }
 
   // ── What the person is looking at ───────────────────────────────────────
@@ -558,6 +573,7 @@ export class BoardScene {
       this.barrels.visible = seen;
     }
     if (this.wires) this.wires.visible = view.airwires && view.exploded < 0.02;
+    if (this.maybes) this.maybes.visible = view.unproven && view.exploded < 0.02;
     this.highlight(view.netId);
     if (this.selected) this.selected.group.position.z = this.partLevel(this.selected.id);
   }
@@ -638,6 +654,21 @@ export class BoardScene {
     this.root.add(group);
     this.selected = { id: part.component.id, group };
     group.position.z = this.partLevel(part.component.id);
+  }
+
+  /** Rings a spot on both faces of the board. `null` takes the ring away. */
+  mark(point: Point | null): void {
+    if (this.marked) this.root.remove(this.marked);
+    this.markBin.empty();
+    this.marked = null;
+    if (!point) return;
+    const [x, y] = this.toScene(point);
+    const ring = new Mesh(this.markBin.keep(new RingGeometry(1.7, 2.1, 40)), this.markBin.keep(new MeshBasicMaterial({ color: '#ffb020', side: DoubleSide, depthTest: false, transparent: true })));
+    ring.position.set(x, y, 0);
+    ring.renderOrder = 19;
+    ring.raycast = () => undefined;
+    this.root.add(ring);
+    this.marked = ring;
   }
 
   /** Shows the selected part somewhere else without saving. `null` puts it back. */
@@ -796,9 +827,12 @@ export class BoardScene {
     this.levels = [];
     this.barrels = null;
     this.wires = null;
+    this.maybes = null;
     this.drawn.clear();
     this.selected = null;
     this.highlighted = null;
+    this.marked = null;
+    this.markBin.empty();
     this.bin.empty();
     this.selectionBin.empty();
     this.highlightBin.empty();

@@ -16,6 +16,8 @@ import { ModelShelf, type ModelState } from './models';
  * `onMove` and go through the engineering API like any other edit.
  */
 export type CameraPreset = 'top' | 'bottom' | 'isometric' | 'front' | 'fit';
+/** `spot` moves in on one place instead of the whole board. */
+export type CameraAsk = { preset: CameraPreset; spot?: Point };
 export interface View3DProps {
   api: EngineeringApi;
   resources: DeviceResourceManager;
@@ -27,7 +29,9 @@ export interface View3DProps {
   /** Where the board is sliced open, from 0 to 1 across it. Null when whole. */
   cut: { axis: 'x' | 'y'; at: number } | null;
   /** A new object each time, so the same view can be asked for twice. */
-  camera: { preset: CameraPreset };
+  camera: CameraAsk;
+  /** Ringed on the board. */
+  mark: Point | null;
   quality: Quality;
   /** The page is hidden: draw nothing. */
   paused: boolean;
@@ -118,7 +122,7 @@ function onKey({ project, selected, grid, onMove, onTurn, onPick }: View3DProps,
 }
 
 function Stage(props: View3DProps & { frame: RefObject<HTMLDivElement | null> }) {
-  const { api, resources, project, view, selected, cut, camera: asked, quality, still, frame } = props;
+  const { api, resources, project, view, selected, cut, camera: asked, mark, quality, still, frame } = props;
   const { gl, scene, camera, size, invalidate } = useThree();
   const latest = useRef(props);
   latest.current = props;
@@ -218,6 +222,10 @@ function Stage(props: View3DProps & { frame: RefObject<HTMLDivElement | null> })
     invalidate();
   }, [board, selected, project, loaded, invalidate]);
   useEffect(() => {
+    board.mark(mark);
+    invalidate();
+  }, [board, mark, project, loaded, invalidate]);
+  useEffect(() => {
     const { width, depth } = board.size;
     // Keeps the left or far part, and opens the near side to the camera.
     gl.clippingPlanes = !cut ? [] : cut.axis === 'x' ? [new Plane(new Vector3(-1, 0, 0), (cut.at - 0.5) * width)] : [new Plane(new Vector3(0, 1, 0), (cut.at - 0.5) * depth)];
@@ -234,10 +242,12 @@ function Stage(props: View3DProps & { frame: RefObject<HTMLDivElement | null> })
     const { width, depth } = board.size;
     const from = asked.preset === 'fit' ? camera.position.clone().sub(controls.target).normalize() : FROM[asked.preset].clone().normalize();
     const height = board.heightFor(exploded.current);
-    const position = from.multiplyScalar(distanceToFit(from, { width: width + 2, depth: depth + 2, height }, FOV, aspect));
-    const target = new Vector3();
+    // A single spot is shown with some of the board around it, but never from further away than all of it.
+    const reach = asked.spot ? { width: Math.min(width + 2, 26), depth: Math.min(depth + 2, 26), height } : { width: width + 2, depth: depth + 2, height };
+    const position = from.multiplyScalar(distanceToFit(from, reach, FOV, aspect));
+    const target = asked.spot ? new Vector3(...board.toScene(asked.spot), 0) : new Vector3();
     if (still || !framed.current) {
-      camera.position.copy(position);
+      camera.position.copy(position).add(target);
       controls.target.copy(target);
       controls.update();
     } else goal.current = { position, target, from: camera.position.clone(), aim: controls.target.clone(), start: performance.now() };

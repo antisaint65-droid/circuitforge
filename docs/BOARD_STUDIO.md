@@ -28,7 +28,7 @@ A part without a usable model gets a body drawn from its package size and pads. 
 ## What the picture does not prove
 
 - Solder is only for looks.
-- A copper pour is a preview: the zone less its clearances. It has no thermal reliefs, keeps loose islands, and is not checked for shorts.
+- A copper pour is a preview: the zone less its clearances. It has no thermal reliefs, keeps loose islands, and is checked by its outline only. See [GUARDRAILS.md](GUARDRAILS.md).
 - Vias go through every layer. Blind and buried vias are not in the format.
 - No check looks for overlapping parts, parts off the board, or copper and holes near the edge.
 

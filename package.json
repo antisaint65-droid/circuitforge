@@ -1,6 +1,6 @@
 {
   "name": "circuitforge",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "description": "Mobile-first electronics engineering platform: one Hub, six studios, one project.",

@@ -1,6 +1,6 @@
 # Status
 
-Version 0.7.0: Phase 6, the Schematic Studio and KiCad projects. With the Component Library and the 3D PCB Studio, three studios work.
+Version 0.8.0: Phase 7, the guardrail engine. The Component Library, the Schematic Studio and the 3D PCB Studio work. What each version changed is in [RELEASES.md](RELEASES.md).
 
 Test results belong to a commit, so they are not copied here. See the [CI runs](https://github.com/antisaint65-droid/circuitforge/actions/workflows/ci.yml).
 
@@ -16,7 +16,8 @@ Test results belong to a commit, so they are not copied here. See the [CI runs](
 - **3D PCB Studio:** place, move, turn, flip and lock parts; board size, corners, holes, 2 to 12 copper layers, thicknesses and colours; X-ray, exploded and sliced views; net highlighting; a part inspector. See BOARD_STUDIO.md.
 - **Schematic Studio:** sheets inside sheets, parts, wires with explicit ends, junctions, labels, power signs, no-connect marks, a part and net inspector, and updating the board after a look at what changed. See SCHEMATIC_STUDIO.md.
 - **KiCad projects:** import from KiCad 6 to 10 and export for KiCad 8 and later, compared with the real KiCad. See KICAD.md.
-- **Engineering core:** models, connectivity, transactions, commands, events, recovery, migrations, 23 checks. See ENGINEERING_API.md and ELECTRICAL_RULES.md.
+- **Engineering core:** models, connectivity, transactions, commands, events, recovery, migrations. See ENGINEERING_API.md.
+- **Guardrails:** 50 checks of the board, the circuit, part ratings and the project data, with reasons, fixes and a way to the spot; manufacturing profiles, your own rules, voltage domains and severities. See GUARDRAILS.md and ELECTRICAL_RULES.md.
 
 ## Placeholders
 
@@ -35,7 +36,10 @@ Inside the library, one thing is a port with nothing behind it: STEP conversion.
 - **Buses** from KiCad are shown and cannot be drawn.
 - **The board cannot change the schematic** yet. Only the shape of that is fixed.
 - **Tracks, vias and copper pours** are shown but cannot be drawn yet.
-- **Overlapping parts, parts off the board, and copper near the edge** are not checked. The studio says so.
+- **AC voltage** is not screened at all. This is a high-priority requirement, and must be in place before simulation is connected in Phase 8: see [AC_VOLTAGE.md](AC_VOLTAGE.md).
+- **Speed on a real phone** has not been measured. GUARDRAILS.md has figures from a computer.
+- **Copper areas** are checked by their outlines. Connections that only an area completes are marked as not confirmed. The gaps inside them are not worked out yet, and the app says so.
+- **Good-practice checks**, such as pull-ups and decoupling, go by names and pin types and can be wrong.
 - **3D models** are GLB or GLTF. STEP and compressed files are stored and not shown. The library's own preview is a simple check view.
 - **Undo history** is lost when the app closes.
 
@@ -43,6 +47,17 @@ Inside the library, one thing is a port with nothing behind it: STEP conversion.
 
 The other studios' tools, simulation, firmware building, manufacturing files, native builds, cloud sync, and live notice of changes in other tabs. For missing electrical checks, see ELECTRICAL_RULES.md.
 
+## Performance debt
+
+Known, not fixed, and to be worked on.
+
+| What | Measured | Cause | Ways to fix it |
+|---|---|---|---|
+| Each edit of a very large project stops the page | About 0.6 s with 1,600 chips and 21,920 tracks, and 0.1 to 0.25 s with 400 chips. Desktop Chrome, page slowed down four times | The edit itself, on the page: checking the project's data, saving it, and copying it to the worker. The design checks are not the cause | Check and send only the parts that changed. Measure on a phone first |
+
+`tests/e2e/load.spec.ts` prints the figures for 100 and 400 chips on every CI run. For the largest board, run it with `LOAD_SIZES=1600`. It sets no limit on project size.
+
 ## Next
 
-To be decided with the project owner.
+1. The project owner tries 0.8.0 on an Android phone.
+2. Phase 8, the Test Bench, starts only with the owner's approval. **AC voltage screening comes first:** simulation must not be connected before the app can tell DC, AC and unknown voltages apart. See [AC_VOLTAGE.md](AC_VOLTAGE.md).

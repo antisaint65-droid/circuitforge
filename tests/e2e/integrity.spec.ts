@@ -57,13 +57,15 @@ const rename = async (page: Page, name: string) => {
 test('a project stored by Phase 1 opens, saves, and keeps its original', async ({ page }) => {
   await plant(page, PHASE_1);
   await page.getByRole('link', { name: /Current project Phase 1 lamp/ }).click();
-  await expect(page.getByText('No problems found by the current checks.')).toBeVisible();
+  // Its one track lies on the board's edge. Nothing looked there before 0.8.0.
+  await expect(page.getByTestId('checks').getByRole('status')).toHaveText('1 error, 0 warnings, 1 note');
+  await expect(page.getByTestId('checks')).toContainText('A LED_A track crosses the board edge.');
   expect((await readStore(page, 'projects'))[0]).toEqual(PHASE_1);
 
   await rename(page, 'Upgraded lamp');
   await expect(page.getByRole('banner').getByRole('status')).toHaveText('Saved');
   const [stored] = await readStore(page, 'projects');
-  expect([stored!.formatVersion, stored!.name, stored!.pcb]).toEqual([6, 'Upgraded lamp', PHASE_1.pcb]);
+  expect([stored!.formatVersion, stored!.name, stored!.pcb]).toEqual([7, 'Upgraded lamp', PHASE_1.pcb]);
   await page.reload();
   await page.getByRole('button', { name: 'Restore Before upgrade to a newer format' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click();
@@ -131,8 +133,10 @@ test('voltage screening stays visible, explained and honest with learning off', 
   await page.goto(`./#p-${PHASE_1.id}`);
   const checks = page.getByTestId('checks');
   await expect(checks).toContainText('+5V is 170 V, high enough to injure');
-  await expect(checks).toContainText('Warning · Safety · Screening estimate');
+  await expect(checks).toContainText('Warning · Safety · Recommendation');
   await expect(checks).toContainText('not shown to be safe');
   await expect(checks).toContainText('Passing them does not show that a design is safe');
-  await expect(checks.getByRole('button')).toHaveCount(0);
+  // Ways to the spot stay. Lessons do not.
+  await expect(checks.getByRole('button', { name: /^Show on/ }).first()).toBeVisible();
+  await expect(checks.getByRole('button').and(page.locator(':not([aria-label^="Show on"])'))).toHaveCount(0);
 });

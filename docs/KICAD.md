@@ -32,6 +32,7 @@ Choose a `.zip` of the project folder, or its `.kicad_pro`, `.kicad_sch` and `.k
 | Curved tracks | Straight pieces within 0.005 mm of the curve |
 | Board edge, layers, thicknesses, mask colour | The same |
 | Net classes, their patterns, basic limits | The same, except that a class never asks for more than its nets already have |
+| Limits for via size, copper rings and holes | Your own rules for the whole board |
 
 ### Not carried across
 
@@ -79,11 +80,11 @@ The export holds the project, sheets, board, symbol library and footprint librar
 
 A drawing that is right here could mean something else in KiCad. So every export is read back by the importer and its nets are compared with the project's, pin by pin. If they differ, the wires are left out and every pin carries its net's name instead. If they still differ, no files are made.
 
-KiCad's own rule check can say more about an exported board than about the original. Its limits for via size, copper around holes and space between holes, and any custom rules, do not come with the project, so KiCad's defaults apply. Copper areas are unfilled until you press **B**, which leaves vias looking unconnected.
+KiCad's own rule check can say more about an exported board than about the original. Limits for the whole board go with it, from the project, your own rules and the manufacturing profile. Where none is set for via size, rings or holes, KiCad's defaults apply. Rules for one net, class or layer do not go. Copper areas are unfilled until you press **B**, which leaves vias looking unconnected.
 
 KiCad names a net that nobody named after one of its pins, by rules of its own. Those names can differ between the exported board and schematic until KiCad updates the board. The connections do not.
 
-Not written: ratings and sources, voltages, domains, differential pairs, extra design rules, firmware, simulation, manufacturing jobs, bus lines, and the fill of copper areas (press **B** in KiCad).
+Not written: ratings and sources, voltages, domains, differential pairs, rules for single nets or layers, changed severities, firmware, simulation, manufacturing jobs, bus lines, and the fill of copper areas (press **B** in KiCad).
 
 ## The code
 

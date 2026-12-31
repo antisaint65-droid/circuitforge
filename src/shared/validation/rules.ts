@@ -4,10 +4,15 @@ import type { Net, PinRef } from '../connectivity/model';
 import { findUnconnectedPins } from '../connectivity/connection';
 import { formatLength } from '../core/units';
 import { type CopperConflict, findCopperConflicts } from '../pcb/copper';
-import { minimumFor } from '../pcb/designRules';
+import { limitFor } from '../pcb/designRules';
+import { LIMIT_WORDS } from '../pcb/profiles';
 import type { ProjectDocument } from '../project/model';
 import { drawingFaults, markedOpen } from '../schematic/graph';
-import type { Rule, Subject } from './model';
+import { BOARD_RULES } from './boardRules';
+import { CIRCUIT_RULES } from './circuitRules';
+import { factsOf, isGroundName, kindOf, supplyRole } from './facts';
+import type { Hit, ProjectRule, Subject } from './model';
+import { RATING_RULES } from './ratingRules';
 
 /**
  * DC voltage above which a net is flagged for review. It is the steady DC limit
@@ -50,11 +55,17 @@ const ofItem = (id: string, label: string): Subject => ({ kind: 'item', id, labe
 
 const ofConflict = ({ a, b }: CopperConflict): Subject[] => [a, b].map(({ kind, id, label }) => ({ kind, id, label }));
 
-const duplicates = (ids: string[]): string[] => [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
+const duplicates = (ids: string[]): string[] => {
+  const seen = new Set<string>();
+  return [...new Set(ids.filter((id) => seen.size === seen.add(id).size))];
+};
 
-export const CORE_RULES: readonly Rule[] = [
+const FIRST_RULES: readonly ProjectRule[] = [
   {
     id: 'missing-definition',
+    title: 'Part details missing',
+    why: 'Without its definition nothing knows which pins the part has, so no other check can judge it.',
+    remedy: 'Add the part again from the library, or restore a checkpoint.',
     domain: 'integrity',
     severity: 'error',
     assessment: 'definite',
@@ -69,6 +80,9 @@ export const CORE_RULES: readonly Rule[] = [
   },
   {
     id: 'duplicate-id',
+    title: 'Two objects share an id',
+    why: 'The app can no longer tell the two apart, so an edit could change the wrong one.',
+    remedy: 'Restore a checkpoint from before this appeared.',
     domain: 'integrity',
     severity: 'error',
     assessment: 'definite',
@@ -109,6 +123,10 @@ export const CORE_RULES: readonly Rule[] = [
   },
   {
     id: 'duplicate-reference',
+    locked: true,
+    title: 'Two parts share a name',
+    why: 'People building or repairing the board cannot tell which part is meant.',
+    remedy: 'Rename one of them.',
     domain: 'integrity',
     severity: 'error',
     assessment: 'definite',
@@ -125,6 +143,9 @@ export const CORE_RULES: readonly Rule[] = [
   },
   {
     id: 'dangling-pin',
+    title: 'Connection to a missing pin',
+    why: 'The net claims a connection that is not there.',
+    remedy: 'Restore a checkpoint, or delete the net and connect it again.',
     domain: 'integrity',
     severity: 'error',
     assessment: 'definite',
@@ -139,6 +160,9 @@ export const CORE_RULES: readonly Rule[] = [
   },
   {
     id: 'pin-on-two-nets',
+    title: 'Pin on two nets',
+    why: 'A pin is one piece of metal, so the two nets would be joined on the real board.',
+    remedy: 'Restore a checkpoint, or disconnect the pin and connect it once.',
     domain: 'integrity',
     severity: 'error',
     assessment: 'definite',
@@ -158,6 +182,9 @@ export const CORE_RULES: readonly Rule[] = [
   },
   {
     id: 'broken-link',
+    title: 'Link to something missing',
+    why: 'Whatever used the missing thing no longer means anything, and may be left out of the board.',
+    remedy: 'Restore a checkpoint, or delete what is named here.',
     domain: 'integrity',
     severity: 'error',
     assessment: 'definite',
@@ -170,7 +197,7 @@ export const CORE_RULES: readonly Rule[] = [
       const domains = new Set(c.domains.map((d) => d.id));
       const layers = new Set(pcb.layers.map((l) => l.id));
       const targets = new Set(doc.firmware.targets.map((t) => t.id));
-      const broken: ReturnType<Rule['check']> = [];
+      const broken: Hit[] = [];
       const need = (exists: boolean, what: string, id: string, missing: string) => {
         if (!exists) broken.push({ message: `A ${what} refers to a ${missing} that does not exist.`, subjects: [ofItem(id, what)] });
       };
@@ -227,53 +254,86 @@ export const CORE_RULES: readonly Rule[] = [
   },
   {
     id: 'output-conflict',
+    title: 'Two outputs on one net',
+    why: 'When one output drives high and the other low, a large current flows between them. Both parts can be damaged.',
+    remedy: 'Disconnect one, or use outputs that are made to share a net.',
     domain: 'erc',
     severity: 'error',
     assessment: 'definite',
-    explanation: 'Compares pin types only. Open-collector and tri-state outputs, which may share a net, are not flagged.',
+    explanation: 'Compares pin types only. Open-collector and tri-state outputs, which may share a net, are not flagged, and neither are several legs of one output or shared grounds. Outputs of a single chip that are joined are only a recommendation.',
     check: (doc) => {
       const index = indexOf(doc);
       return doc.connectivity.nets.flatMap((net) => {
-        const drivers = resolvePins(index, net).filter((p) => p.pin.type === 'output' || p.pin.type === 'power_out');
-        return drivers.length > 1
-          ? [{ message: `${drivers.map(pinLabel).join(' and ')} both drive ${net.name}.`, subjects: [ofNet(net)] }]
+        // Pins of one part with one name are one output on several legs.
+        const drivers = resolvePins(index, net).filter((p, i, all) => (p.pin.type === 'output' || p.pin.type === 'power_out') && all.findIndex((o) => o.reference === p.reference && o.pin.name === p.pin.name && o.pin.type === p.pin.type) === i);
+        // Two supplies may share their ground, which their pins often call an output.
+        const grounds = drivers.every((p) => p.pin.role === 'ground' || isGroundName(p.pin.name));
+        return drivers.length > 1 && !grounds
+          ? [
+              {
+                message: `${drivers.map(pinLabel).join(' and ')} both drive ${net.name}.`,
+                subjects: [ofNet(net)],
+                // Joining outputs of one chip for more current is a known trick, and only its datasheet says whether it may be done.
+                ...(new Set(drivers.map((d) => d.reference)).size === 1 && { severity: 'warning' as const, assessment: 'heuristic' as const, remedy: 'Check in the datasheet that these outputs may be joined.' }),
+              },
+            ]
           : [];
       });
     },
   },
   {
     id: 'unpowered-input',
+    title: 'Nothing supplies this net',
+    why: 'A chip with no supply does not work.',
+    remedy: 'Connect it to a supply, or to the connector that brings power in.',
     domain: 'erc',
     severity: 'warning',
     assessment: 'definite',
-    explanation: 'Looks for a power output on the same net. It does not check that the voltage or current is right.',
+    explanation: 'Looks for a power output on the same net. It does not check that the voltage or current is right. Where the net reaches a connector, power may come in there, and this cannot tell. Ground nets are left out.',
     check: (doc) => {
-      const index = indexOf(doc);
-      return doc.connectivity.nets.flatMap((net) => {
-        const pins = resolvePins(index, net);
+      const facts = factsOf(doc);
+      return doc.connectivity.nets.flatMap((net): Hit[] => {
+        const pins = facts.pinsOf(net);
         const needs = pins.filter((p) => p.pin.type === 'power_in');
-        return needs.length && !pins.some((p) => p.pin.type === 'power_out')
-          ? [{ message: `Nothing supplies power to ${net.name}, which feeds ${pinLabel(needs[0]!)}.`, subjects: [ofNet(net)] }]
-          : [];
+        if (!needs.length || net.kind === 'ground' || pins.some((p) => p.pin.type === 'power_out') || needs.every((p) => supplyRole(p.pin)?.role === 'ground')) return [];
+        const [first] = needs;
+        const feeds = `which feeds ${first!.component.reference} pin ${first!.pin.number}`;
+        const inlet = pins.find((p) => p.kind === 'connector');
+        return inlet
+          ? [{ message: `${net.name}, ${feeds}, has no supply in this design. Power may come in through ${inlet.component.reference}.`, subjects: [ofNet(net)], severity: 'info', assessment: 'unverified', remedy: 'If it does, nothing needs to change.' }]
+          : [{ message: `Nothing supplies power to ${net.name}, ${feeds}.`, subjects: [ofNet(net)] }];
       });
     },
   },
   {
     id: 'unconnected-pin',
+    title: 'Pin not connected',
+    why: 'A pin left open by mistake can stop the circuit working.',
+    remedy: 'Connect it, or mark it no-connect if it is meant to stay open.',
     domain: 'erc',
     severity: 'warning',
     assessment: 'definite',
     explanation: 'Flags pins marked as required that connect to nothing, unless the schematic marks them as left open on purpose.',
     check: (doc) => {
-      const { components } = indexOf(doc);
+      const { components, definitions } = indexOf(doc);
       const open = markedOpen(doc);
+      // Supply pins have a stricter check of their own.
+      const isSupply = (componentId: string, pinId: string) => {
+        const definition = definitions.get(components.get(componentId)?.definitionId ?? '');
+        const pin = definition?.pins.find((p) => p.id === pinId);
+        return pin !== undefined && pin.type !== 'power_out' && supplyRole(pin) !== null && kindOf(definition!) !== 'connector';
+      };
       return findUnconnectedPins(doc)
-        .filter((pin) => pin.required && !open.has(`${pin.componentId}/${pin.pinId}`))
+        .filter((pin) => pin.required && !open.has(`${pin.componentId}/${pin.pinId}`) && !isSupply(pin.componentId, pin.pinId))
         .map((pin) => ({ message: `${pin.label} is not connected.`, subjects: [ofPart(components.get(pin.componentId)!)] }));
     },
   },
   {
     id: 'power-ground-short',
+    locked: true,
+    title: 'Power shorted to ground',
+    why: 'The supply would push as much current as it can. Parts, tracks or a battery can overheat or catch fire.',
+    remedy: 'Take the wrong pin off this net.',
     domain: 'erc',
     severity: 'error',
     assessment: 'definite',
@@ -296,6 +356,9 @@ export const CORE_RULES: readonly Rule[] = [
   },
   {
     id: 'shorted-part',
+    title: 'Part with all pins joined',
+    why: 'The part does nothing, so something it was meant to do is missing.',
+    remedy: 'Check which nets its pins belong on.',
     domain: 'erc',
     severity: 'warning',
     assessment: 'definite',
@@ -314,6 +377,10 @@ export const CORE_RULES: readonly Rule[] = [
   },
   {
     id: 'pin-voltage-exceeded',
+    locked: true,
+    title: 'Voltage outside a pin’s limits',
+    why: 'A pin outside its range can be damaged, or stop working properly.',
+    remedy: 'Lower the voltage, add a level shifter or divider, or correct the figure.',
     domain: 'erc',
     severity: 'error',
     assessment: 'definite',
@@ -334,6 +401,9 @@ export const CORE_RULES: readonly Rule[] = [
   },
   {
     id: 'voltage-outside-limits',
+    title: 'Voltage outside the net’s limits',
+    why: 'The limits say what the parts on this net can take. Outside them, they may fail.',
+    remedy: 'Correct the voltage or the limits.',
     domain: 'erc',
     severity: 'error',
     assessment: 'definite',
@@ -350,6 +420,9 @@ export const CORE_RULES: readonly Rule[] = [
   },
   {
     id: 'track-too-narrow',
+    title: 'Track too narrow',
+    why: 'A factory may not make it reliably, and thin tracks break or heat up more easily.',
+    remedy: 'Make the track wider, or change the limit if your factory allows less.',
     domain: 'drc',
     severity: 'error',
     assessment: 'definite',
@@ -360,11 +433,11 @@ export const CORE_RULES: readonly Rule[] = [
         const net = nets.get(track.netId);
         const netClass = doc.connectivity.netClasses.find((c) => c.id === net?.netClassId);
         const target = { netId: track.netId, netClass, layerIds: [track.layerId] };
-        const minimum = minimumFor('track_width', target, doc.pcb.designRules, doc.designRules);
+        const { minimum, setBy } = limitFor(doc, 'track_width', target)!;
         return track.width < minimum
           ? [
               {
-                message: `A ${net?.name ?? 'track'} track is ${formatLength(track.width, 'mm')} wide; the minimum is ${formatLength(minimum, 'mm')}.`,
+                message: `A ${net?.name ?? 'track'} track is ${formatLength(track.width, 'mm')} wide; the minimum is ${formatLength(minimum, 'mm')}${setBy ? `, set by ${setBy}` : ''}.`,
                 subjects: [{ kind: 'track' as const, id: track.id, label: net?.name ?? 'track' }],
               },
             ]
@@ -374,6 +447,9 @@ export const CORE_RULES: readonly Rule[] = [
   },
   {
     id: 'via-drill-too-small',
+    title: 'Via hole too small',
+    why: 'A factory cannot drill a hole smaller than its finest drill.',
+    remedy: 'Use a larger hole, or a factory that drills finer ones.',
     domain: 'drc',
     severity: 'error',
     assessment: 'definite',
@@ -384,11 +460,11 @@ export const CORE_RULES: readonly Rule[] = [
       return doc.pcb.vias.flatMap((via) => {
         const net = nets.get(via.netId);
         const netClass = doc.connectivity.netClasses.find((c) => c.id === net?.netClassId);
-        const minimum = minimumFor('via_drill', { netId: via.netId, netClass, layerIds }, doc.pcb.designRules, doc.designRules);
+        const { minimum, setBy } = limitFor(doc, 'via_drill', { netId: via.netId, netClass, layerIds })!;
         return via.drill < minimum
           ? [
               {
-                message: `A ${net?.name ?? 'via'} via has a ${formatLength(via.drill, 'mm')} hole; the minimum is ${formatLength(minimum, 'mm')}.`,
+                message: `A ${net?.name ?? 'via'} via has a ${formatLength(via.drill, 'mm')} hole; the minimum is ${formatLength(minimum, 'mm')}${setBy ? `, set by ${setBy}` : ''}.`,
                 subjects: [{ kind: 'via' as const, id: via.id, label: net?.name ?? 'via' }],
               },
             ]
@@ -398,38 +474,52 @@ export const CORE_RULES: readonly Rule[] = [
   },
   {
     id: 'copper-short',
+    heavy: true,
+    locked: true,
+    title: 'Copper of two nets touches',
+    why: 'On the real board the two nets would be joined, whatever the schematic says.',
+    remedy: 'Move one of them apart, or correct the connection.',
     domain: 'drc',
     severity: 'error',
     assessment: 'definite',
-    explanation: 'Copper of two different nets touches. Covers tracks, vias and pads that have a footprint, but not zones.',
+    explanation: 'Copper of two different nets touches. Covers tracks, vias and pads that have a footprint. Copper areas are compared by their outlines, in a check of their own.',
     check: (doc) =>
       findCopperConflicts(doc)
         .filter((c) => c.gap <= 1)
-        .map((c) => ({ message: `Short circuit: ${c.a.label} touches ${c.b.label}.`, subjects: ofConflict(c) })),
+        .map((c) => ({ message: `Short circuit: ${c.a.label} touches ${c.b.label}.`, subjects: ofConflict(c), at: { point: c.at, layerId: c.layerId } })),
   },
   {
     id: 'copper-clearance',
+    heavy: true,
+    title: 'Copper too close',
+    why: 'Small errors in etching, or a trace of solder, can join copper that is too close.',
+    remedy: 'Move them apart, or change the limit if your factory allows less.',
     domain: 'drc',
     severity: 'error',
     assessment: 'definite',
-    explanation: 'Measures the gap between tracks, vias and pads of different nets. It does not cover zones or the board edge, and does not judge whether the limit suits the voltage.',
+    explanation: 'Measures the gap between tracks, vias and pads of different nets. The fill of copper areas is not worked out yet, so gaps inside them are not measured. It does not judge whether the limit suits the voltage.',
     check: (doc) =>
       findCopperConflicts(doc)
         .filter((c) => c.gap > 1)
         .map((c) => ({
-          message: `${c.a.label.replace(/^a /, 'A ')} is ${formatLength(c.gap, 'mm')} from ${c.b.label}; the minimum is ${formatLength(c.required, 'mm')}.`,
+          message: `${c.a.label.replace(/^a /, 'A ')} is ${formatLength(c.gap, 'mm')} from ${c.b.label}; the minimum is ${formatLength(c.required, 'mm')}${c.setBy ? `, set by ${c.setBy}` : ''}.`,
           subjects: ofConflict(c),
+          at: { point: c.at, layerId: c.layerId },
         })),
   },
   {
     id: 'copper-not-checked',
+    title: 'Copper that was not checked',
+    why: 'A short or a gap that is too small could be here without being reported.',
+    remedy: 'Look it over yourself. Give parts a footprint, and choose a manufacturing profile to have holes and rings checked.',
     domain: 'drc',
     severity: 'info',
-    assessment: 'definite',
-    explanation: 'Lists copper that the short and clearance checks could not see.',
+    assessment: 'unverified',
+    explanation: 'Lists what the board checks could not see or had no limit for.',
     check: (doc) => {
       const { components, definitions } = indexOf(doc);
       const shapes = new Set(doc.shapes.footprints.map((f) => f.id));
+      const unlimited = (['annular_ring', 'hole_spacing', 'hole_clearance'] as const).filter((k) => !doc.guardrails.profile?.limits[k] && !doc.designRules.some((r) => r.enabled && r.kind === k));
       const missing = doc.pcb.footprints.flatMap((placed) => {
         const part = components.get(placed.componentId);
         const definition = part && definitions.get(part.definitionId);
@@ -438,12 +528,25 @@ export const CORE_RULES: readonly Rule[] = [
       });
       return [
         ...missing.map((part) => ({ message: `${part.reference} has no footprint shape, so its pads were not checked.`, subjects: [ofPart(part)] })),
-        ...doc.pcb.zones.map((zone) => ({ message: 'A copper zone was not checked for shorts or clearance.', subjects: [ofItem(zone.id, 'zone')] })),
+        ...(doc.pcb.zones.length
+          ? [
+              {
+                message: `The fill of ${doc.pcb.zones.length === 1 ? 'the copper area' : `${doc.pcb.zones.length} copper areas`} is not worked out yet, so the gaps inside ${doc.pcb.zones.length === 1 ? 'it' : 'them'} were not checked. Only ${doc.pcb.zones.length === 1 ? 'its outline was' : 'their outlines were'}.`,
+                subjects: doc.pcb.zones.map((zone) => ofItem(zone.id, 'copper area')),
+              },
+            ]
+          : []),
+        ...(unlimited.length && (doc.pcb.vias.length || doc.pcb.tracks.length)
+          ? [{ message: `Nobody has set a limit for ${unlimited.map((k) => LIMIT_WORDS[k].label.toLowerCase()).join(', ')}. Only clear faults were looked for there.`, subjects: [ofItem('limits', 'limits')] }]
+          : []),
       ];
     },
   },
   {
     id: 'pin-without-pad',
+    title: 'Pin with no pad',
+    why: 'The pin cannot be soldered to anything, so its connection would be missing.',
+    remedy: 'Choose a footprint that suits, or correct the pin and pad numbers.',
     domain: 'integrity',
     severity: 'warning',
     assessment: 'definite',
@@ -473,9 +576,12 @@ export const CORE_RULES: readonly Rule[] = [
   },
   {
     id: 'no-board-outline',
+    title: 'No board shape yet',
+    why: 'Nothing can be checked against the edge, and a factory needs the shape to cut the board.',
+    remedy: 'Draw the board’s shape in the 3D Studio, under Board.',
     domain: 'drc',
     severity: 'info',
-    assessment: 'definite',
+    assessment: 'unverified',
     explanation: 'Board checks are incomplete until there is an outline.',
     check: (doc) =>
       doc.components.length > 0 && doc.pcb.outline.length < 3
@@ -484,6 +590,9 @@ export const CORE_RULES: readonly Rule[] = [
   },
   {
     id: 'unsourced-specification',
+    title: 'Figure with no source',
+    why: 'Nobody can check it, so a wrong figure would go unnoticed.',
+    remedy: 'Name the datasheet it came from, or mark it as your own.',
     domain: 'integrity',
     severity: 'warning',
     assessment: 'definite',
@@ -500,6 +609,10 @@ export const CORE_RULES: readonly Rule[] = [
   },
   {
     id: 'hazardous-voltage',
+    locked: true,
+    title: 'Hazardous voltage',
+    why: 'A shock at this voltage can injure or kill, and arcs can start fires.',
+    remedy: 'Have someone qualified review spacing, insulation and access before you build or power it.',
     domain: 'safety',
     severity: 'warning',
     assessment: 'heuristic',
@@ -530,9 +643,12 @@ export const CORE_RULES: readonly Rule[] = [
   },
   {
     id: 'voltage-not-stated',
+    title: 'Supply with no stated voltage',
+    why: 'Hazard, rating and logic checks all need the voltage, so they skip this net.',
+    remedy: 'Enter the net’s voltage.',
     domain: 'safety',
     severity: 'info',
-    assessment: 'definite',
+    assessment: 'unverified',
     explanation: 'Voltage screening uses the voltage you enter. Without one, this net was not screened.',
     check: (doc) =>
       doc.connectivity.nets
@@ -541,5 +657,8 @@ export const CORE_RULES: readonly Rule[] = [
   },
 ];
 
+/** Every rule for a project, in the order they are reported within a severity. */
+export const CORE_RULES: readonly ProjectRule[] = [...FIRST_RULES, ...RATING_RULES, ...CIRCUIT_RULES, ...BOARD_RULES];
+
 /** The rules a transaction enforces before it commits. */
-export const GUARD_RULES: readonly Rule[] = CORE_RULES.filter((rule) => rule.guard);
+export const GUARD_RULES: readonly ProjectRule[] = CORE_RULES.filter((rule) => rule.guard);

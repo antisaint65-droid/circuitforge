@@ -2,7 +2,7 @@ import type { ComponentDefinition, ComponentInstance } from '../components/model
 import { embedDefinition, embedVersioned, isLibraryRef, type PinMap } from '../components/ownership';
 import { footprintRefOf, packageOf } from '../components/packages';
 import { assessConnection, findPin, type ConnectionDecision, type ConnectionDiagnostic } from '../connectivity/connection';
-import type { Net, PinRef } from '../connectivity/model';
+import type { ElectricalDomain, Net, PinRef, VoltageRange } from '../connectivity/model';
 import type { MergeDiagnostic, MergeResolution } from '../connectivity/netMerge';
 import { connectPin, findNetOfPin } from '../connectivity/operations';
 import type { Point } from '../core/geometry';
@@ -21,7 +21,11 @@ import type { Footprint, SymbolShape } from '../shapes/model';
 import { drawSymbol, eraseComponent, freePin, redrawDefinition, SCHEMATIC_COMMANDS, type SchematicPayloads, type SymbolSpot } from './schematicCommands';
 import { type Fault, faultProblem } from '../simulation/fault';
 import { markedOpen } from '../schematic/graph';
+import { FAB_PROFILES, type FabProfile } from '../pcb/profiles';
 import { validateProject } from '../validation/engine';
+import type { SeverityChoice } from '../validation/guardrails';
+import { isLocked } from '../validation/model';
+import { CORE_RULES } from '../validation/rules';
 
 /** What each command needs. A command's `type` picks its payload, so a mismatch does not compile. */
 export interface CommandPayloads extends SchematicPayloads {
@@ -44,7 +48,11 @@ export interface CommandPayloads extends SchematicPayloads {
   'net.merge': { intoId: string; fromId: string; resolution?: MergeResolution };
   'pin.connect': { netId: string; pin: PinRef; approve?: ConnectionDecision[] };
   'pin.disconnect': { pin: PinRef };
-  'domain.create': { name: string; isolated: boolean };
+  'domain.create': { name: string; isolated: boolean } & Partial<Pick<ElectricalDomain, 'nominalVoltage' | 'voltageRange'>>;
+  /** `null` clears a voltage back to "not stated". */
+  'domain.update': { domainId: string; name?: string; isolated?: boolean; nominalVoltage?: number | null; voltageRange?: VoltageRange | null };
+  /** Its nets stay, with no domain stated. */
+  'domain.remove': { domainId: string };
   'footprint.add': { footprint: Footprint };
   'symbol.add': { symbol: SymbolShape };
   /** Puts a part that is already in the project on the board. */
@@ -64,7 +72,12 @@ export interface CommandPayloads extends SchematicPayloads {
   'mounting_hole.update': { holeId: string } & Partial<Pick<MountingHole, 'position' | 'diameter'>>;
   'mounting_hole.remove': { holeId: string };
   'design_rule.create': Pick<DesignRule, 'name' | 'kind' | 'minimum' | 'scope' | 'targetId'>;
+  'design_rule.update': { ruleId: string } & Partial<Pick<DesignRule, 'name' | 'minimum' | 'enabled'>>;
   'design_rule.remove': { ruleId: string };
+  /** `null` goes back to no profile. A named one is copied from the app, so its figures cannot be mistyped. */
+  'guardrails.profile': { profile: Exclude<FabProfile['id'], 'custom'> | Pick<FabProfile, 'name' | 'limits'> | null };
+  /** `null` goes back to the rule's own severity. Refused for a locked rule. */
+  'guardrails.severity': { ruleId: string; severity: SeverityChoice | null };
   'fault.create': Pick<Fault, 'name' | 'kind'> & Partial<Pick<Fault, 'pin' | 'netIds' | 'componentId' | 'parameters'>>;
   'fault.remove': { faultId: string };
   /** Records an intended run. Its status is `blocked` if checks find errors. */
@@ -78,9 +91,9 @@ export interface PartBundle {
   symbols?: SymbolShape[];
   footprints?: Footprint[];
 }
-type NetSettings = Required<Pick<Net, 'kind' | 'netClassId' | 'nominalVoltage' | 'voltageRange' | 'domainId'>>;
+type NetSettings = Required<Pick<Net, 'kind' | 'netClassId' | 'nominalVoltage' | 'voltageRange' | 'maxCurrent' | 'domainId'>>;
 type NetChanges = Partial<Pick<NetSettings, 'kind' | 'netClassId'>> & {
-  [K in 'nominalVoltage' | 'voltageRange' | 'domainId']?: NetSettings[K] | null;
+  [K in 'nominalVoltage' | 'voltageRange' | 'maxCurrent' | 'domainId']?: NetSettings[K] | null;
 };
 
 export type CommandType = keyof CommandPayloads;
@@ -346,12 +359,13 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
         next.name = cleanName(tx, 'A net', name, others);
         delete next.autoNamed;
       }
-      for (const key of ['kind', 'netClassId', 'nominalVoltage', 'voltageRange', 'domainId'] as const) {
+      if (changes.maxCurrent != null && !(changes.maxCurrent >= 0)) return tx.abort('A current is entered without a sign.');
+      for (const key of ['kind', 'netClassId', 'nominalVoltage', 'voltageRange', 'maxCurrent', 'domainId'] as const) {
         if (changes[key] === null) delete next[key];
         else if (changes[key] !== undefined) next[key] = changes[key];
       }
       tx.update('connectivity', (c) => ({ ...c, nets: c.nets.map((n) => (n.id === netId ? (next as Net) : n)) }));
-      const words = { kind: 'kind', netClassId: 'net class', nominalVoltage: 'voltage', voltageRange: 'voltage limits', domainId: 'domain' };
+      const words = { kind: 'kind', netClassId: 'net class', nominalVoltage: 'voltage', voltageRange: 'voltage limits', maxCurrent: 'expected current', domainId: 'domain' };
       const edited = Object.entries(words).filter(([key]) => key in changes && changes[key as keyof typeof changes] !== undefined);
       report.detail = [current.name, name !== undefined && next.name !== current.name && `renamed to ${next.name}`, ...edited.map(([, word]) => `${word} changed`)]
         .filter(Boolean)
@@ -411,12 +425,51 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
   'domain.create': {
     label: 'Add electrical domain',
     authority: 'connectivity',
-    run(tx, { name, isolated }, report, { newId }) {
+    run(tx, { name, isolated, nominalVoltage, voltageRange }, report, { newId }) {
       const clean = cleanName(tx, 'A domain', name, tx.project.connectivity.domains.map((d) => d.name));
       const id = newId('dom');
-      tx.update('connectivity', (c) => ({ ...c, domains: [...c.domains, { id, name: clean, isolated }] }));
+      tx.update('connectivity', (c) => ({ ...c, domains: [...c.domains, { id, name: clean, isolated, ...(nominalVoltage !== undefined && { nominalVoltage }), ...(voltageRange && { voltageRange }) }] }));
       report.createdId = id;
       report.detail = clean;
+    },
+  },
+  'domain.update': {
+    label: 'Edit electrical domain',
+    authority: 'connectivity',
+    run(tx, { domainId, name, isolated, ...volts }, report) {
+      const current = tx.project.connectivity.domains.find((d) => d.id === domainId);
+      if (!current) return tx.abort('That domain does not exist.');
+      const next: ElectricalDomain = { ...current, ...(isolated !== undefined && { isolated }) };
+      if (name !== undefined) next.name = cleanName(tx, 'A domain', name, tx.project.connectivity.domains.filter((d) => d !== current).map((d) => d.name));
+      if (volts.nominalVoltage === null) delete next.nominalVoltage;
+      else if (volts.nominalVoltage !== undefined) next.nominalVoltage = volts.nominalVoltage;
+      if (volts.voltageRange === null) delete next.voltageRange;
+      else if (volts.voltageRange) {
+        if (volts.voltageRange.min > volts.voltageRange.max) return tx.abort('The lowest voltage is above the highest.');
+        next.voltageRange = volts.voltageRange;
+      }
+      tx.update('connectivity', (c) => ({ ...c, domains: c.domains.map((d) => (d.id === domainId ? next : d)) }));
+      report.detail = next.name;
+    },
+  },
+  'domain.remove': {
+    label: 'Delete electrical domain',
+    authority: 'connectivity',
+    run(tx, { domainId }, report) {
+      const domain = tx.project.connectivity.domains.find((d) => d.id === domainId);
+      if (!domain) return tx.abort('That domain does not exist.');
+      const held = tx.project.connectivity.nets.filter((n) => n.domainId === domainId).length;
+      if (held) report.notices.push(`${held} ${held === 1 ? 'net has' : 'nets have'} no domain now.`);
+      tx.update('connectivity', (c) => ({
+        ...c,
+        domains: c.domains.filter((d) => d.id !== domainId),
+        nets: c.nets.map((n) => {
+          if (n.domainId !== domainId) return n;
+          const { domainId: _gone, ...rest } = n;
+          return rest;
+        }),
+      }));
+      report.detail = domain.name;
     },
   },
   'footprint.add': {
@@ -607,6 +660,42 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
       report.detail = clean;
     },
   },
+  'design_rule.update': {
+    label: 'Edit design rule',
+    authority: 'designRules',
+    run(tx, { ruleId, name, minimum, enabled }, report, { now }) {
+      const current = tx.project.designRules.find((r) => r.id === ruleId);
+      if (!current) return tx.abort('That design rule does not exist.');
+      const next = { ...current, updatedAt: now(), ...(minimum !== undefined && { minimum }), ...(enabled !== undefined && { enabled }) };
+      if (name !== undefined) next.name = cleanName(tx, 'A design rule', name, tx.project.designRules.filter((r) => r !== current).map((r) => r.name));
+      tx.update('designRules', (rules) => rules.map((r) => (r.id === ruleId ? next : r)));
+      report.detail = [next.name, enabled !== undefined && (enabled ? 'turned on' : 'turned off')].filter(Boolean).join(', ');
+    },
+  },
+  'guardrails.profile': {
+    label: 'Choose manufacturing profile',
+    authority: 'guardrails',
+    run(tx, { profile }, report) {
+      const chosen: FabProfile | null | undefined = typeof profile === 'string' ? structuredClone(FAB_PROFILES.find((p) => p.id === profile)) : profile && { id: 'custom', name: profile.name.trim(), limits: profile.limits };
+      if (chosen === undefined) return tx.abort('That profile does not exist.');
+      if (chosen && !chosen.name) return tx.abort('A profile needs a name.');
+      if (chosen && !Object.values(chosen.limits).some((v) => v !== undefined)) return tx.abort('Enter at least one limit.');
+      tx.update('guardrails', ({ profile: _old, ...g }) => ({ ...g, ...(chosen && { profile: chosen }) }));
+      report.detail = chosen?.name ?? 'none';
+    },
+  },
+  'guardrails.severity': {
+    label: 'Change how a check is reported',
+    authority: 'guardrails',
+    run(tx, { ruleId, severity }, report) {
+      const rule = CORE_RULES.find((r) => r.id === ruleId);
+      if (!rule) return tx.abort('That check does not exist.');
+      if (isLocked(rule)) return tx.abort(`“${rule.title}” guards against damage or harm, so it cannot be changed.`);
+      const own = severity === null || severity === rule.severity;
+      tx.update('guardrails', (g) => ({ ...g, severities: [...g.severities.filter((s) => s.ruleId !== ruleId), ...(own ? [] : [{ ruleId, severity: severity! }])] }));
+      report.detail = `${rule.title}: ${own ? 'as the app sets it' : severity === 'muted' ? 'muted' : severity}`;
+    },
+  },
   'design_rule.remove': {
     label: 'Delete design rule',
     authority: 'designRules',
@@ -650,6 +739,8 @@ export const COMMANDS: { readonly [T in CommandType]: Handler<T> } = {
       const checks = validateProject(tx.project);
       const blocked = checks.counts.error > 0 || checks.failedRules.length > 0;
       if (blocked) report.notices.push('The checks found errors, so this job is blocked.');
+      const muted = (checks.muted ?? []).reduce((n, m) => n + m.count, 0);
+      if (muted) report.notices.push(`${muted} ${muted === 1 ? 'finding is' : 'findings are'} muted in this project and did not count.`);
       const id = newId('job');
       const at = now();
       tx.update('manufacturing', (m) => ({

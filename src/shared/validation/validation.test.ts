@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PAIRS } from '../../../tests/fixtures/circuits';
 import { findLesson, lessonIdForRule } from '../education/engine';
 import type { ProjectDocument } from '../project/model';
 import { createFromTemplate } from '../project/templates';
@@ -64,12 +65,13 @@ describe('rules', () => {
       change((d) => d.shapes.footprints.push({ id: d.definitions[1]!.footprintRef!, version: 1, name: 'No pads', source: 'user', pads: [] })),
     ],
     ['hazardous-voltage', change((d) => void (net(d, 'n-5v').nominalVoltage = -170))],
+    ...PAIRS.map((p): [string, ProjectDocument] => [p.rule, p.bad]),
   ];
   for (const [ruleId, doc] of cases) {
     it(`detects ${ruleId}`, () => expect(rulesHit(doc)).toContain(ruleId));
   }
   it('has a failing case and a lesson for every rule', () => {
-    expect(cases.map(([id]) => id).sort()).toEqual(CORE_RULES.map((r) => r.id).sort());
+    expect([...new Set(cases.map(([id]) => id))].sort()).toEqual(CORE_RULES.map((r) => r.id).sort());
     for (const rule of CORE_RULES) expect(findLesson(lessonIdForRule(rule.id))).toBeDefined();
   });
   it('treats exactly 60 V as within the limit', () => {
@@ -88,7 +90,7 @@ describe('rules', () => {
     for (const [ruleId, doc] of cases) {
       const finding = validateProject(doc).findings.find((f) => f.ruleId === ruleId)!;
       expect(['error', 'warning', 'info']).toContain(finding.severity);
-      expect(['definite', 'heuristic']).toContain(finding.assessment);
+      expect(['definite', 'heuristic', 'unverified']).toContain(finding.assessment);
       expect(finding.explanation.length).toBeGreaterThan(20);
       if (ruleId !== 'no-board-outline') expect(finding.subjects.length).toBeGreaterThan(0);
       for (const subject of finding.subjects) expect(subject.id && subject.kind && subject.label).toBeTruthy();

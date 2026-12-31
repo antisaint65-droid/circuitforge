@@ -10,7 +10,7 @@ import { useChecks } from '@/shared/ui/useChecks';
 import { useRevisions } from '@/shared/ui/useRevisions';
 import type { ValidationReport } from '@/shared/validation/model';
 
-export type WorkspacePlace = StudioId | 'overview' | 'revisions';
+export type WorkspacePlace = StudioId | 'overview' | 'revisions' | 'rules';
 
 /**
  * The strip above every project page and studio. It subscribes to the store by
@@ -26,7 +26,7 @@ export const WorkspaceBar = memo(function WorkspaceBar({ place }: { place: Works
   useEffect(() => setOpen(false), [place, projectId]);
   if (!project) return null;
   const where =
-    place === 'overview' ? 'Overview' : place === 'revisions' ? 'Revisions' : (studios.find((s) => s.id === place)?.shortName ?? '');
+    place === 'overview' ? 'Overview' : place === 'revisions' ? 'Revisions' : place === 'rules' ? 'Rules and limits' : (studios.find((s) => s.id === place)?.shortName ?? '');
   return (
     <section aria-label="Project workspace" className="flex items-stretch border-b border-line bg-panel">
       <a
@@ -88,6 +88,7 @@ function describeChecks(project: ProjectDocument, report: ValidationReport | nul
     warning && `${warning} ${warning === 1 ? 'warning' : 'warnings'}`,
     info && `${info} ${info === 1 ? 'note' : 'notes'}`,
     report.failedRules.length && `${report.failedRules.length} could not run`,
+    report.muted?.length && `${report.muted.length} ${report.muted.length === 1 ? 'check' : 'checks'} muted`,
   ].filter(Boolean);
   return parts.length ? parts.join(', ') : 'No problems found by the current checks';
 }

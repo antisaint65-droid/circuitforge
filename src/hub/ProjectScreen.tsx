@@ -240,6 +240,11 @@ function ProjectSettings({ project }: { project: ProjectDocument }) {
           {ruleField('minViaDrill', 'Minimum via drill')}
           {ruleField('minEdgeClearance', 'Minimum gap to board edge')}
         </div>
+        <p>
+          <a href={routeHref({ page: 'rules', projectId: project.id })} className="inline-flex min-h-11 items-center text-gold underline underline-offset-4">
+            Manufacturing profile, your own rules and voltage domains
+          </a>
+        </p>
       </div>
     </Section>
   );

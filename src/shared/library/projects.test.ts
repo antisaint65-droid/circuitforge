@@ -113,7 +113,8 @@ describe('a library change', () => {
     must(api.execute({ type: 'definition.update', ...(await parts(id)) }));
     expect(api.query.partView(placed)!.footprint!.pads[0]!.width).toBe(mm(2));
     expect(api.query.netOfPin({ componentId: placed, pinId: 'p8' })!.name).toBe('VCC');
-    expect(validateProject(project()).findings.filter((f) => f.severity === 'error')).toEqual([]);
+    // The timer was never given power here, before or after.
+    expect(validateProject(project()).findings.filter((f) => f.severity === 'error').map((f) => f.message)).toEqual(['U1 pin 1 (GND) is a ground pin and is not connected.', 'U1 pin 8 (VCC) is a power pin and is not connected.']);
   });
   it('is refused when it would drop the package a placed part uses', async () => {
     const id = await copyOf('cf-ti-ne555');
@@ -186,7 +187,7 @@ describe('older projects', () => {
     const raw = JSON.parse(FILE).project;
     expect(raw.formatVersion).toBe(3);
     const doc = must(importProject(FILE));
-    expect(doc).toEqual({ ...raw, formatVersion: 6 });
+    expect(doc).toEqual({ ...raw, formatVersion: 7, guardrails: { severities: [] } });
     const report = validateProject(doc);
     expect([report.counts.error, report.failedRules]).toEqual([0, []]);
   });

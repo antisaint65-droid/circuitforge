@@ -138,6 +138,6 @@ describe('design rules', () => {
     const doc = board(() => {});
     const target = { netId: 'n-5v', netClass: doc.connectivity.netClasses[0], layerIds: ['f-cu'] };
     const loose = { id: 'r', createdAt: 0, updatedAt: 0, name: 'Loose', kind: 'track_width' as const, minimum: 1, scope: 'board' as const, enabled: true };
-    expect(minimumFor('track_width', target, doc.pcb.designRules, [loose])).toBe(mm(0.25));
+    expect(minimumFor('track_width', target, { ...doc, designRules: [loose] })).toBe(mm(0.25));
   });
 });

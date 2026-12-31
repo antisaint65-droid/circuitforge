@@ -7,7 +7,7 @@ import { createFromTemplate } from '../project/templates';
 import { validateProject } from '../validation/engine';
 import { cutOutline, isInside, isRectangle, outlineProblem, rectangleOutline, stackupOf, stackupThickness } from './board';
 import { COPPER_LAYER_COUNTS, countCopperLayers, setCopperLayerCount } from './model';
-import { findAirwires } from './ratsnest';
+import { routingOf } from './ratsnest';
 
 const board = rectangleOutline(mm(40), mm(30));
 const area = (points: { x: number; y: number }[]) => Math.abs(points.reduce((n, a, i) => n + a.x * points[(i + 1) % points.length]!.y - points[(i + 1) % points.length]!.x * a.y, 0) / 2) / mm(1) ** 2;
@@ -70,27 +70,36 @@ describe('the stackup', () => {
 describe('what is left to route', () => {
   const example = createFromTemplate('routed-board', { name: 'x' });
   it('is nothing on the routed example, which also passes every check', () => {
-    expect(findAirwires(example)).toEqual([]);
+    expect(routingOf(example).open).toEqual([]);
     const { counts, failedRules, findings } = validateProject(example);
-    expect([counts.error, counts.warning, failedRules, [...new Set(findings.map((f) => f.ruleId))]]).toEqual([0, 0, [], ['copper-not-checked']]);
+    expect([counts.error, counts.warning, failedRules, [...new Set(findings.map((f) => f.ruleId))]]).toEqual([0, 0, [], ['copper-not-checked', 'rating-not-available', 'joined-by-area']]);
+  });
+  it('says which connections rest on a copper area alone, because its fill is not worked out', () => {
+    const { unproven } = routingOf(example);
+    expect(new Set(unproven.map((w) => w.netId))).toEqual(new Set(['n-5v', 'n-gnd']));
+    // Without the areas these are exactly the connections that are open.
+    const noPlane = routingOf({ ...example, pcb: { ...example.pcb, zones: [] } });
+    expect([noPlane.open.length, noPlane.unproven]).toEqual([unproven.length, []]);
+    const said = validateProject(example).findings.filter((f) => ['joined-by-area', 'not-routed'].includes(f.ruleId));
+    expect(said).toMatchObject([{ ruleId: 'joined-by-area', assessment: 'unverified', message: expect.stringContaining('not confirmed') }]);
   });
   it('is one line fewer than the pads of each net when there is no copper', () => {
     const bare = { ...example, pcb: { ...example.pcb, tracks: [], vias: [], zones: [] } };
-    expect(findAirwires(bare)).toHaveLength(24 - 7);
+    expect(routingOf(bare).open).toHaveLength(24 - 7);
   });
   it('comes back when a part moves away from its tracks, or a plane is gone', () => {
     const moved = { ...example, pcb: { ...example.pcb, footprints: example.pcb.footprints.map((f) => (f.componentId === 'r3' ? { ...f, position: { x: mm(11), y: mm(5) } } : f)) } };
-    expect(new Set(findAirwires(moved).map((w) => w.netId))).toEqual(new Set(['n-out', 'n-led']));
+    expect(new Set(routingOf(moved).open.map((w) => w.netId))).toEqual(new Set(['n-out', 'n-led']));
     const noPlane = { ...example, pcb: { ...example.pcb, zones: [] } };
-    expect(new Set(findAirwires(noPlane).map((w) => w.netId))).toEqual(new Set(['n-5v', 'n-gnd']));
+    expect(new Set(routingOf(noPlane).open.map((w) => w.netId))).toEqual(new Set(['n-5v', 'n-gnd']));
   });
   it('does not take a plane of another net for a connection', () => {
     const groundOnly = { ...example, pcb: { ...example.pcb, zones: example.pcb.zones.filter((z) => z.netId === 'n-gnd') } };
-    expect(new Set(findAirwires(groundOnly).map((w) => w.netId))).toEqual(new Set(['n-5v']));
+    expect(new Set(routingOf(groundOnly).open.map((w) => w.netId))).toEqual(new Set(['n-5v']));
   });
   it('does not join copper on different layers', () => {
     const noVias = { ...example, pcb: { ...example.pcb, vias: [] } };
-    expect(findAirwires(noVias).some((w) => w.netId === 'n-timing')).toBe(true);
+    expect(routingOf(noVias).open.some((w) => w.netId === 'n-timing')).toBe(true);
   });
 });
 
@@ -100,7 +109,7 @@ describe('a project saved by 0.5.0', () => {
     const raw = JSON.parse(text).project;
     expect(raw.formatVersion).toBe(4);
     const opened = importProject(text);
-    expect(opened).toEqual({ ok: true, value: { ...raw, formatVersion: 6 } });
+    expect(opened).toEqual({ ok: true, value: { ...raw, formatVersion: 7, guardrails: { severities: [] } } });
     expect(opened.ok && [countCopperLayers(opened.value.pcb), stackupOf(opened.value.pcb).stated]).toEqual([4, false]);
   });
   it('is refused, not guessed at, when a field is damaged', () => {

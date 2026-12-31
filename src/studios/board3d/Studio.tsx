@@ -1,6 +1,7 @@
-import { Component, lazy, type ReactNode, Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Component, lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { formatLength, type LengthUnit, mm } from '@/shared/core/units';
 import type { Point } from '@/shared/core/geometry';
+import { useFocus } from '@/shared/navigation/focus';
 import type { ProjectDocument } from '@/shared/project/model';
 import { useServices, useSettings } from '@/shared/services/context';
 import { preference } from '@/shared/settings/model';
@@ -57,11 +58,30 @@ function Board({ project, api }: { project: ProjectDocument; api: StudioProps['a
   const run = useMemo(() => createRunner(api, setSaid), [api]);
   const edit = useMemo(() => createPlacementEdit(run, () => undefined), [run]);
 
+  // A finding asked for a spot, here or from another screen.
+  const top = useRef<HTMLDivElement>(null);
+  const [mark, setMark] = useState<Point | null>(null);
+  const { wanted, take } = useFocus();
+  const setLook = session.set;
+  const { layers } = project.pcb;
+  useEffect(() => {
+    const focus = wanted && take(project.id, 'board');
+    if (focus?.place.view !== 'board') return;
+    const { at, layerId, componentId } = focus.place;
+    const coppers = layers.filter((l) => l.kind === 'copper');
+    const buried = layerId !== undefined && coppers.slice(1, -1).some((l) => l.id === layerId);
+    const below = layerId !== undefined && layerId === coppers.at(-1)?.id;
+    setLook(project.id, { ...(buried ? xray(layers) : solid()), tab: 'checks', selected: componentId ?? null, holeId: null, netId: focus.netId, camera: { preset: below ? 'bottom' : 'top', spot: at } });
+    setMark(at);
+    top.current?.scrollIntoView({ block: 'nearest' });
+  }, [wanted, take, project.id, layers, setLook]);
+
   // Undo, or another tab, can remove what was selected.
   const selected = project.components.some((c) => c.id === look.selected) ? look.selected : null;
   const placement = project.pcb.footprints.find((f) => f.componentId === selected);
   const netId = project.connectivity.nets.some((n) => n.id === look.netId) ? look.netId : null;
   const pick = (target: Target | null) => {
+    setMark(null);
     if (target?.kind === 'part') set({ selected: target.componentId, tab: 'selected', holeId: null });
     else if (target?.kind === 'hole') set({ holeId: target.holeId, tab: 'board', selected: null });
     else if (target?.kind === 'net') set({ netId: target.netId === netId ? null : target.netId });
@@ -72,7 +92,7 @@ function Board({ project, api }: { project: ProjectDocument; api: StudioProps['a
 
   return (
     <div className="mx-auto max-w-6xl rail:grid rail:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] rail:items-start">
-      <div className={look.wide ? 'fixed inset-0 z-40 flex flex-col bg-ground pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]' : 'top-0 z-20 bg-ground rail:sticky [@media(min-height:44rem)]:sticky'}>
+      <div ref={top} className={look.wide ? 'fixed inset-0 z-40 flex flex-col bg-ground pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]' : 'top-0 z-20 bg-ground rail:sticky [@media(min-height:44rem)]:sticky'}>
         <div className={`board relative overflow-hidden bg-ground ${look.wide ? 'min-h-0 flex-1' : 'h-[38dvh] min-h-56 rail:h-[calc(100dvh-10.5rem)] rail:min-h-44'}`}>
           <Viewer
             fallback={<NoPicture project={project} />}
@@ -83,6 +103,7 @@ function Board({ project, api }: { project: ProjectDocument; api: StudioProps['a
             grid={look.grid}
             cut={look.cut}
             camera={look.camera}
+            mark={mark}
             onPick={pick}
             onMove={(componentId, position) => {
               const moved = project.pcb.footprints.find((f) => f.componentId === componentId);
@@ -188,7 +209,7 @@ function Checks({ project }: { project: ProjectDocument }) {
   return (
     <div>
       <p data-testid="layout-limits" className="mb-4 rounded-md bg-panel p-3 text-warn">
-        Not checked yet: parts that overlap, parts hanging off the board, and copper or holes too close to the edge. Look for these yourself. Copper pours are drawn as a preview and are not checked for shorts.
+        Not checked yet: the gaps inside copper areas, because their fill is only a preview; cut-outs inside the board; and heights. Look for these yourself.
       </p>
       <ChecksPanel project={project} place="board3d" />
     </div>

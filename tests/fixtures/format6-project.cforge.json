@@ -1,0 +1,2842 @@
+{
+  "kind": "circuitforge-project",
+  "exportedAt": "2026-12-26T14:58:36.274Z",
+  "project": {
+    "formatVersion": 6,
+    "id": "prjfplxwdhvhu4r2k7x",
+    "revision": 0,
+    "name": "Blinker from 0.7.0",
+    "description": "",
+    "createdAt": 1766700000000,
+    "updatedAt": 1766700000000,
+    "settings": {},
+    "definitions": [
+      {
+        "id": "cf-ti-ne555",
+        "version": 1,
+        "name": "NE555",
+        "description": "Precision timer for delays and oscillators",
+        "category": "integrated_circuit",
+        "referencePrefix": "U",
+        "pins": [
+          {
+            "id": "p1",
+            "number": "1",
+            "name": "GND",
+            "type": "power_in",
+            "required": true,
+            "role": "ground"
+          },
+          {
+            "id": "p2",
+            "number": "2",
+            "name": "TRIG",
+            "type": "input",
+            "required": true,
+            "function": "Starts the timing cycle"
+          },
+          {
+            "id": "p3",
+            "number": "3",
+            "name": "OUT",
+            "type": "output",
+            "required": true,
+            "function": "Timer output"
+          },
+          {
+            "id": "p4",
+            "number": "4",
+            "name": "RESET",
+            "type": "input",
+            "required": true,
+            "function": "Forces the output low",
+            "active": "low",
+            "inverted": true
+          },
+          {
+            "id": "p5",
+            "number": "5",
+            "name": "CONT",
+            "type": "bidirectional",
+            "required": false,
+            "function": "Sets the comparator thresholds"
+          },
+          {
+            "id": "p6",
+            "number": "6",
+            "name": "THRES",
+            "type": "input",
+            "required": true,
+            "function": "Ends the timing cycle"
+          },
+          {
+            "id": "p7",
+            "number": "7",
+            "name": "DISCH",
+            "type": "open_collector",
+            "required": false,
+            "function": "Discharges the timing capacitor"
+          },
+          {
+            "id": "p8",
+            "number": "8",
+            "name": "VCC",
+            "type": "power_in",
+            "required": true,
+            "role": "power",
+            "voltageRange": {
+              "min": 4.5,
+              "max": 16
+            }
+          }
+        ],
+        "source": "builtin",
+        "symbolRef": "cf-sym-ne555@1",
+        "footprintRef": "cf-fp-ti-d0008a@1",
+        "specifications": [],
+        "manufacturer": "Texas Instruments",
+        "partNumber": "NE555",
+        "categoryId": "logic-timing",
+        "subcategory": "Timers",
+        "tags": [
+          "timer",
+          "555",
+          "oscillator"
+        ],
+        "datasheets": [
+          {
+            "title": "NE555, SLFS022K",
+            "url": "https://www.ti.com/lit/ds/symlink/ne555.pdf",
+            "revision": "March 2026"
+          }
+        ],
+        "characteristics": [
+          {
+            "property": "supply_voltage",
+            "limit": "absolute_maximum",
+            "max": 18,
+            "unit": "V",
+            "provenance": {
+              "basis": "manufacturer",
+              "document": "NE555 datasheet, SLFS022K, revised March 2026",
+              "url": "https://www.ti.com/lit/ds/symlink/ne555.pdf",
+              "manufacturer": "Texas Instruments",
+              "location": "Section 5.1, page 4",
+              "check": {
+                "by": "CircuitForge, automated reading",
+                "at": 1798308000000,
+                "method": "software",
+                "where": "here"
+              }
+            }
+          },
+          {
+            "property": "supply_voltage",
+            "limit": "recommended",
+            "min": 4.5,
+            "max": 16,
+            "unit": "V",
+            "provenance": {
+              "basis": "manufacturer",
+              "document": "NE555 datasheet, SLFS022K, revised March 2026",
+              "url": "https://www.ti.com/lit/ds/symlink/ne555.pdf",
+              "manufacturer": "Texas Instruments",
+              "location": "Section 5.3, page 4",
+              "check": {
+                "by": "CircuitForge, automated reading",
+                "at": 1798308000000,
+                "method": "software",
+                "where": "here"
+              }
+            }
+          },
+          {
+            "property": "output_current",
+            "limit": "absolute_maximum",
+            "min": -0.225,
+            "max": 0.225,
+            "unit": "A",
+            "provenance": {
+              "basis": "manufacturer",
+              "document": "NE555 datasheet, SLFS022K, revised March 2026",
+              "url": "https://www.ti.com/lit/ds/symlink/ne555.pdf",
+              "manufacturer": "Texas Instruments",
+              "location": "Section 5.1, page 4",
+              "check": {
+                "by": "CircuitForge, automated reading",
+                "at": 1798308000000,
+                "method": "software",
+                "where": "here"
+              }
+            }
+          },
+          {
+            "property": "output_current",
+            "limit": "recommended",
+            "min": -0.2,
+            "max": 0.2,
+            "unit": "A",
+            "provenance": {
+              "basis": "manufacturer",
+              "document": "NE555 datasheet, SLFS022K, revised March 2026",
+              "url": "https://www.ti.com/lit/ds/symlink/ne555.pdf",
+              "manufacturer": "Texas Instruments",
+              "location": "Section 5.3, page 4",
+              "check": {
+                "by": "CircuitForge, automated reading",
+                "at": 1798308000000,
+                "method": "software",
+                "where": "here"
+              }
+            }
+          },
+          {
+            "property": "ambient_temperature",
+            "limit": "recommended",
+            "min": 0,
+            "max": 70,
+            "unit": "°C",
+            "provenance": {
+              "basis": "manufacturer",
+              "document": "NE555 datasheet, SLFS022K, revised March 2026",
+              "url": "https://www.ti.com/lit/ds/symlink/ne555.pdf",
+              "manufacturer": "Texas Instruments",
+              "location": "Section 5.3, page 4",
+              "check": {
+                "by": "CircuitForge, automated reading",
+                "at": 1798308000000,
+                "method": "software",
+                "where": "here"
+              }
+            }
+          },
+          {
+            "property": "junction_temperature",
+            "limit": "absolute_maximum",
+            "max": 150,
+            "unit": "°C",
+            "provenance": {
+              "basis": "manufacturer",
+              "document": "NE555 datasheet, SLFS022K, revised March 2026",
+              "url": "https://www.ti.com/lit/ds/symlink/ne555.pdf",
+              "manufacturer": "Texas Instruments",
+              "location": "Section 5.1, page 4",
+              "check": {
+                "by": "CircuitForge, automated reading",
+                "at": 1798308000000,
+                "method": "software",
+                "where": "here"
+              }
+            }
+          },
+          {
+            "property": "storage_temperature",
+            "limit": "absolute_maximum",
+            "min": -65,
+            "max": 150,
+            "unit": "°C",
+            "provenance": {
+              "basis": "manufacturer",
+              "document": "NE555 datasheet, SLFS022K, revised March 2026",
+              "url": "https://www.ti.com/lit/ds/symlink/ne555.pdf",
+              "manufacturer": "Texas Instruments",
+              "location": "Section 5.1, page 4",
+              "check": {
+                "by": "CircuitForge, automated reading",
+                "at": 1798308000000,
+                "method": "software",
+                "where": "here"
+              }
+            }
+          },
+          {
+            "property": "thermal_resistance_ja",
+            "limit": "characteristic",
+            "unit": "°C/W",
+            "packageId": "d",
+            "provenance": {
+              "basis": "unknown",
+              "document": "NE555 datasheet, SLFS022K",
+              "location": "Section 5.4, page 5",
+              "note": "The table could not be read reliably by software, so no figure is given. Look it up there."
+            }
+          }
+        ],
+        "symbols": [
+          {
+            "ref": "cf-sym-ne555@1",
+            "name": "NE555 timer"
+          }
+        ],
+        "packages": [
+          {
+            "id": "d",
+            "name": "SOIC-8",
+            "partNumber": "NE555D",
+            "footprintRef": "cf-fp-ti-d0008a@1",
+            "body": {
+              "length": 5000000,
+              "width": 3980000,
+              "height": 1750000,
+              "provenance": {
+                "basis": "manufacturer",
+                "document": "NE555 datasheet, SLFS022K, revised March 2026",
+                "url": "https://www.ti.com/lit/ds/symlink/ne555.pdf",
+                "manufacturer": "Texas Instruments",
+                "location": "Drawing 4214825/C, largest sizes",
+                "check": {
+                  "by": "CircuitForge, automated reading",
+                  "at": 1798308000000,
+                  "method": "software",
+                  "where": "here"
+                }
+              }
+            }
+          }
+        ],
+        "provenance": {
+          "identity": {
+            "basis": "manufacturer",
+            "document": "NE555 datasheet, SLFS022K, revised March 2026",
+            "url": "https://www.ti.com/lit/ds/symlink/ne555.pdf",
+            "manufacturer": "Texas Instruments",
+            "location": "Page 1",
+            "check": {
+              "by": "CircuitForge, automated reading",
+              "at": 1798308000000,
+              "method": "software",
+              "where": "here"
+            }
+          },
+          "pins": {
+            "basis": "manufacturer",
+            "document": "NE555 datasheet, SLFS022K, revised March 2026",
+            "url": "https://www.ti.com/lit/ds/symlink/ne555.pdf",
+            "manufacturer": "Texas Instruments",
+            "location": "Section 4, table 4-1, page 3",
+            "check": {
+              "by": "CircuitForge, automated reading",
+              "at": 1798308000000,
+              "method": "software",
+              "where": "here"
+            }
+          }
+        }
+      },
+      {
+        "id": "cf-resistor",
+        "version": 3,
+        "name": "Resistor",
+        "description": "Two-terminal resistor",
+        "category": "passive",
+        "referencePrefix": "R",
+        "pins": [
+          {
+            "id": "p1",
+            "number": "1",
+            "name": "1",
+            "type": "passive",
+            "required": true
+          },
+          {
+            "id": "p2",
+            "number": "2",
+            "name": "2",
+            "type": "passive",
+            "required": true
+          }
+        ],
+        "source": "builtin",
+        "symbolRef": "cf-sym-resistor@1",
+        "footprintRef": "cf-fp-crcw0805@1",
+        "specifications": [],
+        "simulationModel": {
+          "kind": "primitive",
+          "ref": "R"
+        },
+        "categoryId": "resistors",
+        "tags": [
+          "generic"
+        ],
+        "symbols": [
+          {
+            "ref": "cf-sym-resistor@1",
+            "name": "Resistor"
+          }
+        ],
+        "packages": [
+          {
+            "id": "standard",
+            "name": "0805",
+            "footprintRef": "cf-fp-crcw0805@1",
+            "body": {
+              "length": 2000000,
+              "width": 1250000,
+              "height": 500000,
+              "provenance": {
+                "basis": "manufacturer",
+                "document": "D/CRCW e3 datasheet, document 20035, 14 April 2026",
+                "url": "https://www.vishay.com/docs/20035/dcrcwe3.pdf",
+                "manufacturer": "Vishay",
+                "location": "Page 11, dimensions, nominal",
+                "note": "One maker's drawing, used for the generic part. Check the pads for the part you buy.",
+                "check": {
+                  "by": "CircuitForge, automated reading",
+                  "at": 1798308000000,
+                  "method": "software",
+                  "where": "here"
+                }
+              }
+            }
+          }
+        ],
+        "provenance": {
+          "pins": {
+            "basis": "user",
+            "enteredBy": "CircuitForge",
+            "note": "Usual numbering for this kind of part. Check the part you buy."
+          }
+        }
+      },
+      {
+        "id": "cf-capacitor",
+        "version": 3,
+        "name": "Capacitor",
+        "description": "Non-polarised capacitor",
+        "category": "passive",
+        "referencePrefix": "C",
+        "pins": [
+          {
+            "id": "p1",
+            "number": "1",
+            "name": "1",
+            "type": "passive",
+            "required": true
+          },
+          {
+            "id": "p2",
+            "number": "2",
+            "name": "2",
+            "type": "passive",
+            "required": true
+          }
+        ],
+        "source": "builtin",
+        "symbolRef": "cf-sym-capacitor@1",
+        "footprintRef": "cf-fp-c0805@1",
+        "specifications": [],
+        "simulationModel": {
+          "kind": "primitive",
+          "ref": "C"
+        },
+        "categoryId": "capacitors",
+        "tags": [
+          "generic"
+        ],
+        "symbols": [
+          {
+            "ref": "cf-sym-capacitor@1",
+            "name": "Capacitor"
+          }
+        ],
+        "packages": [
+          {
+            "id": "standard",
+            "name": "0805",
+            "footprintRef": "cf-fp-c0805@1",
+            "body": {
+              "length": 2000000,
+              "width": 1250000,
+              "provenance": {
+                "basis": "manufacturer",
+                "document": "X7R ceramic chip capacitors, C1002_X7R_SMD, 22 June 2015",
+                "url": "https://docs.rs-online.com/9d72/0900766b8144b59e.pdf",
+                "manufacturer": "KEMET",
+                "location": "Page 3, dimensions, 0805",
+                "note": "One maker's drawing, used for the generic part. Check the pads for the part you buy.",
+                "check": {
+                  "by": "CircuitForge, automated reading",
+                  "at": 1798308000000,
+                  "method": "software",
+                  "where": "here"
+                }
+              }
+            }
+          }
+        ],
+        "provenance": {
+          "pins": {
+            "basis": "user",
+            "enteredBy": "CircuitForge",
+            "note": "Usual numbering for this kind of part. Check the part you buy."
+          }
+        }
+      },
+      {
+        "id": "cf-led",
+        "version": 3,
+        "name": "LED",
+        "description": "Light-emitting diode",
+        "category": "semiconductor",
+        "referencePrefix": "D",
+        "pins": [
+          {
+            "id": "p1",
+            "number": "1",
+            "name": "K",
+            "type": "passive",
+            "required": true
+          },
+          {
+            "id": "p2",
+            "number": "2",
+            "name": "A",
+            "type": "passive",
+            "required": true
+          }
+        ],
+        "source": "builtin",
+        "symbolRef": "cf-sym-led@1",
+        "footprintRef": "cf-fp-led0805@1",
+        "specifications": [],
+        "simulationModel": {
+          "kind": "primitive",
+          "ref": "D"
+        },
+        "categoryId": "leds",
+        "tags": [
+          "generic"
+        ],
+        "symbols": [
+          {
+            "ref": "cf-sym-led@1",
+            "name": "LED"
+          }
+        ],
+        "packages": [
+          {
+            "id": "standard",
+            "name": "0805",
+            "footprintRef": "cf-fp-led0805@1",
+            "body": {
+              "length": 2000000,
+              "width": 1250000,
+              "height": 700000,
+              "provenance": {
+                "basis": "manufacturer",
+                "document": "WL-SMCW 150080RS75000 datasheet, revision 003.000",
+                "url": "https://www.we-online.com/components/products/datasheet/150080RS75000.pdf",
+                "manufacturer": "Würth Elektronik",
+                "location": "Page 1, dimensions",
+                "note": "One maker's drawing, used for the generic part. Check the pads for the part you buy.",
+                "check": {
+                  "by": "CircuitForge, automated reading",
+                  "at": 1798308000000,
+                  "method": "software",
+                  "where": "here"
+                }
+              }
+            }
+          }
+        ],
+        "provenance": {
+          "pins": {
+            "basis": "user",
+            "enteredBy": "CircuitForge",
+            "note": "Usual numbering for this kind of part. Check the part you buy."
+          }
+        }
+      },
+      {
+        "id": "cf-power-input-2",
+        "version": 4,
+        "name": "Power input, 2-pin",
+        "description": "Two-pin header that brings supply power onto the board",
+        "category": "connector",
+        "referencePrefix": "J",
+        "pins": [
+          {
+            "id": "p1",
+            "number": "1",
+            "name": "V+",
+            "type": "power_out",
+            "required": true,
+            "role": "power"
+          },
+          {
+            "id": "p2",
+            "number": "2",
+            "name": "GND",
+            "type": "power_out",
+            "required": true,
+            "role": "ground"
+          }
+        ],
+        "source": "builtin",
+        "symbolRef": "cf-sym-power-input-2@1",
+        "footprintRef": "cf-fp-header-1x02@1",
+        "specifications": [],
+        "categoryId": "connectors",
+        "tags": [
+          "generic"
+        ],
+        "symbols": [
+          {
+            "ref": "cf-sym-power-input-2@1",
+            "name": "Power input, 2-pin"
+          }
+        ],
+        "packages": [
+          {
+            "id": "standard",
+            "name": "1×2 pin header",
+            "footprintRef": "cf-fp-header-1x02@1",
+            "body": {
+              "length": 5080000,
+              "width": 2540000,
+              "height": 8540000,
+              "provenance": {
+                "basis": "manufacturer",
+                "document": "WR-PHD 61300211121 datasheet, revision 003.000",
+                "url": "https://www.we-online.com/components/products/datasheet/61300211121.pdf",
+                "manufacturer": "Würth Elektronik",
+                "location": "Page 1, dimensions: 11.54 mm overall, less 3.0 mm below the board",
+                "note": "One maker's drawing, used for the generic part. Check the pads for the part you buy.",
+                "check": {
+                  "by": "CircuitForge, automated reading",
+                  "at": 1798308000000,
+                  "method": "software",
+                  "where": "here"
+                }
+              }
+            }
+          }
+        ],
+        "provenance": {
+          "pins": {
+            "basis": "user",
+            "enteredBy": "CircuitForge",
+            "note": "Usual numbering for this kind of part. Check the part you buy."
+          }
+        }
+      }
+    ],
+    "components": [
+      {
+        "id": "u1",
+        "definitionId": "cf-ti-ne555",
+        "reference": "U1",
+        "value": "NE555",
+        "parameters": {},
+        "doNotPopulate": false
+      },
+      {
+        "id": "r1",
+        "definitionId": "cf-resistor",
+        "reference": "R1",
+        "value": "10 kΩ",
+        "parameters": {},
+        "doNotPopulate": false
+      },
+      {
+        "id": "r2",
+        "definitionId": "cf-resistor",
+        "reference": "R2",
+        "value": "68 kΩ",
+        "parameters": {},
+        "doNotPopulate": false
+      },
+      {
+        "id": "r3",
+        "definitionId": "cf-resistor",
+        "reference": "R3",
+        "value": "330 Ω",
+        "parameters": {},
+        "doNotPopulate": false
+      },
+      {
+        "id": "c1",
+        "definitionId": "cf-capacitor",
+        "reference": "C1",
+        "value": "10 µF",
+        "parameters": {},
+        "doNotPopulate": false
+      },
+      {
+        "id": "c2",
+        "definitionId": "cf-capacitor",
+        "reference": "C2",
+        "value": "10 nF",
+        "parameters": {},
+        "doNotPopulate": false
+      },
+      {
+        "id": "c3",
+        "definitionId": "cf-capacitor",
+        "reference": "C3",
+        "value": "100 nF",
+        "parameters": {},
+        "doNotPopulate": false
+      },
+      {
+        "id": "d1",
+        "definitionId": "cf-led",
+        "reference": "D1",
+        "value": "Red",
+        "parameters": {},
+        "doNotPopulate": false
+      },
+      {
+        "id": "j1",
+        "definitionId": "cf-power-input-2",
+        "reference": "J1",
+        "value": "5 V DC",
+        "parameters": {},
+        "doNotPopulate": false
+      }
+    ],
+    "connectivity": {
+      "nets": [
+        {
+          "id": "n-5v",
+          "name": "+5V",
+          "netClassId": "default",
+          "pins": [
+            {
+              "componentId": "j1",
+              "pinId": "p1"
+            },
+            {
+              "componentId": "u1",
+              "pinId": "p8"
+            },
+            {
+              "componentId": "u1",
+              "pinId": "p4"
+            },
+            {
+              "componentId": "r1",
+              "pinId": "p1"
+            },
+            {
+              "componentId": "c3",
+              "pinId": "p1"
+            }
+          ],
+          "kind": "power",
+          "nominalVoltage": 5
+        },
+        {
+          "id": "n-gnd",
+          "name": "GND",
+          "netClassId": "default",
+          "pins": [
+            {
+              "componentId": "j1",
+              "pinId": "p2"
+            },
+            {
+              "componentId": "u1",
+              "pinId": "p1"
+            },
+            {
+              "componentId": "c1",
+              "pinId": "p2"
+            },
+            {
+              "componentId": "c2",
+              "pinId": "p2"
+            },
+            {
+              "componentId": "c3",
+              "pinId": "p2"
+            },
+            {
+              "componentId": "d1",
+              "pinId": "p1"
+            }
+          ],
+          "kind": "ground",
+          "nominalVoltage": 0
+        },
+        {
+          "id": "n-disch",
+          "name": "DISCH",
+          "netClassId": "default",
+          "pins": [
+            {
+              "componentId": "u1",
+              "pinId": "p7"
+            },
+            {
+              "componentId": "r1",
+              "pinId": "p2"
+            },
+            {
+              "componentId": "r2",
+              "pinId": "p1"
+            }
+          ],
+          "kind": "signal"
+        },
+        {
+          "id": "n-timing",
+          "name": "TIMING",
+          "netClassId": "default",
+          "pins": [
+            {
+              "componentId": "u1",
+              "pinId": "p2"
+            },
+            {
+              "componentId": "u1",
+              "pinId": "p6"
+            },
+            {
+              "componentId": "r2",
+              "pinId": "p2"
+            },
+            {
+              "componentId": "c1",
+              "pinId": "p1"
+            }
+          ],
+          "kind": "signal"
+        },
+        {
+          "id": "n-out",
+          "name": "OUT",
+          "netClassId": "default",
+          "pins": [
+            {
+              "componentId": "u1",
+              "pinId": "p3"
+            },
+            {
+              "componentId": "r3",
+              "pinId": "p1"
+            }
+          ],
+          "kind": "signal"
+        },
+        {
+          "id": "n-led",
+          "name": "LED_A",
+          "netClassId": "default",
+          "pins": [
+            {
+              "componentId": "r3",
+              "pinId": "p2"
+            },
+            {
+              "componentId": "d1",
+              "pinId": "p2"
+            }
+          ],
+          "kind": "signal"
+        },
+        {
+          "id": "n-cont",
+          "name": "CONT",
+          "netClassId": "default",
+          "pins": [
+            {
+              "componentId": "u1",
+              "pinId": "p5"
+            },
+            {
+              "componentId": "c2",
+              "pinId": "p1"
+            }
+          ],
+          "kind": "signal"
+        }
+      ],
+      "netClasses": [
+        {
+          "id": "default",
+          "name": "Default",
+          "trackWidth": 250000,
+          "clearance": 200000,
+          "viaDiameter": 600000,
+          "viaDrill": 300000
+        }
+      ],
+      "domains": [
+        {
+          "id": "domlp2vn4it430x3x6m",
+          "name": "Logic",
+          "isolated": false
+        }
+      ],
+      "differentialPairs": []
+    },
+    "schematic": {
+      "sheets": [
+        {
+          "id": "root",
+          "name": "Main",
+          "symbols": [
+            {
+              "id": "sym379q0hngzbb4rxbk",
+              "componentId": "r3",
+              "unit": 1,
+              "position": {
+                "x": 39370000,
+                "y": 39370000
+              },
+              "rotation": 0,
+              "mirrored": false
+            },
+            {
+              "id": "sym3cpa7zyaa0v1qhsk",
+              "componentId": "d1",
+              "unit": 1,
+              "position": {
+                "x": 59690000,
+                "y": 39370000
+              },
+              "rotation": 0,
+              "mirrored": false
+            }
+          ],
+          "wires": [
+            {
+              "id": "wirozy6oc48p61cjr23",
+              "netId": "n-led",
+              "points": [
+                {
+                  "x": 44450000,
+                  "y": 39370000
+                },
+                {
+                  "x": 64770000,
+                  "y": 39370000
+                }
+              ],
+              "from": {
+                "kind": "pin",
+                "id": "sym379q0hngzbb4rxbk",
+                "pinId": "p2"
+              },
+              "to": {
+                "kind": "pin",
+                "id": "sym3cpa7zyaa0v1qhsk",
+                "pinId": "p2"
+              }
+            },
+            {
+              "id": "wirv6xtmk0w794hflug",
+              "netId": "n-out",
+              "points": [
+                {
+                  "x": 34290000,
+                  "y": 39370000
+                },
+                {
+                  "x": 30480000,
+                  "y": 39370000
+                }
+              ],
+              "from": {
+                "kind": "pin",
+                "id": "sym379q0hngzbb4rxbk",
+                "pinId": "p1"
+              },
+              "to": {
+                "kind": "label",
+                "id": "lbl8h5k2y2pzmiqr0ek"
+              }
+            }
+          ],
+          "labels": [
+            {
+              "id": "lbl8h5k2y2pzmiqr0ek",
+              "netId": "n-out",
+              "position": {
+                "x": 30480000,
+                "y": 39370000
+              },
+              "scope": "local"
+            }
+          ]
+        },
+        {
+          "id": "shtmas4qmx2o4ujc2n3",
+          "name": "Spare",
+          "symbols": [],
+          "wires": [],
+          "labels": [],
+          "parentId": "root",
+          "block": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "width": 25400000,
+            "height": 12700000
+          }
+        }
+      ]
+    },
+    "pcb": {
+      "layers": [
+        {
+          "id": "f-silk",
+          "name": "Front silkscreen",
+          "kind": "silkscreen"
+        },
+        {
+          "id": "f-mask",
+          "name": "Front solder mask",
+          "kind": "mask"
+        },
+        {
+          "id": "f-cu",
+          "name": "Front copper",
+          "kind": "copper"
+        },
+        {
+          "id": "in1-cu",
+          "name": "Inner copper 1",
+          "kind": "copper"
+        },
+        {
+          "id": "in2-cu",
+          "name": "Inner copper 2",
+          "kind": "copper"
+        },
+        {
+          "id": "b-cu",
+          "name": "Back copper",
+          "kind": "copper"
+        },
+        {
+          "id": "b-mask",
+          "name": "Back solder mask",
+          "kind": "mask"
+        },
+        {
+          "id": "b-silk",
+          "name": "Back silkscreen",
+          "kind": "silkscreen"
+        },
+        {
+          "id": "edge",
+          "name": "Board outline",
+          "kind": "outline"
+        }
+      ],
+      "thickness": 1600000,
+      "outline": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 40000000,
+          "y": 0
+        },
+        {
+          "x": 40000000,
+          "y": 30000000
+        },
+        {
+          "x": 0,
+          "y": 30000000
+        }
+      ],
+      "designRules": {
+        "minTrackWidth": 150000,
+        "minClearance": 150000,
+        "minViaDrill": 300000,
+        "minEdgeClearance": 300000
+      },
+      "footprints": [
+        {
+          "id": "place-u1",
+          "componentId": "u1",
+          "position": {
+            "x": 20000000,
+            "y": 15000000
+          },
+          "rotation": 0,
+          "side": "front",
+          "locked": false
+        },
+        {
+          "id": "place-r1",
+          "componentId": "r1",
+          "position": {
+            "x": 28000000,
+            "y": 12000000
+          },
+          "rotation": 270,
+          "side": "front",
+          "locked": false
+        },
+        {
+          "id": "place-r2",
+          "componentId": "r2",
+          "position": {
+            "x": 28000000,
+            "y": 16000000
+          },
+          "rotation": 270,
+          "side": "front",
+          "locked": false
+        },
+        {
+          "id": "place-r3",
+          "componentId": "r3",
+          "position": {
+            "x": 11000000,
+            "y": 15635000
+          },
+          "rotation": 180,
+          "side": "front",
+          "locked": false
+        },
+        {
+          "id": "place-c1",
+          "componentId": "c1",
+          "position": {
+            "x": 28000000,
+            "y": 20500000
+          },
+          "rotation": 270,
+          "side": "front",
+          "locked": false
+        },
+        {
+          "id": "place-c2",
+          "componentId": "c2",
+          "position": {
+            "x": 22700000,
+            "y": 20000000
+          },
+          "rotation": 270,
+          "side": "front",
+          "locked": false
+        },
+        {
+          "id": "place-c3",
+          "componentId": "c3",
+          "position": {
+            "x": 22700000,
+            "y": 9500000
+          },
+          "rotation": 90,
+          "side": "front",
+          "locked": false
+        },
+        {
+          "id": "place-d1",
+          "componentId": "d1",
+          "position": {
+            "x": 7000000,
+            "y": 15635000
+          },
+          "rotation": 0,
+          "side": "front",
+          "locked": false
+        },
+        {
+          "id": "place-j1",
+          "componentId": "j1",
+          "position": {
+            "x": 12000000,
+            "y": 25000000
+          },
+          "rotation": 90,
+          "side": "front",
+          "locked": false
+        }
+      ],
+      "tracks": [
+        {
+          "id": "track-1-1",
+          "netId": "n-disch",
+          "layerId": "f-cu",
+          "width": 250000,
+          "start": {
+            "x": 22700000,
+            "y": 14365000
+          },
+          "end": {
+            "x": 28000000,
+            "y": 14365000
+          }
+        },
+        {
+          "id": "track-2-1",
+          "netId": "n-disch",
+          "layerId": "f-cu",
+          "width": 250000,
+          "start": {
+            "x": 28000000,
+            "y": 12975000
+          },
+          "end": {
+            "x": 28000000,
+            "y": 15025000
+          }
+        },
+        {
+          "id": "track-3-1",
+          "netId": "n-timing",
+          "layerId": "f-cu",
+          "width": 250000,
+          "start": {
+            "x": 22700000,
+            "y": 15635000
+          },
+          "end": {
+            "x": 25200000,
+            "y": 15635000
+          }
+        },
+        {
+          "id": "track-3-2",
+          "netId": "n-timing",
+          "layerId": "f-cu",
+          "width": 250000,
+          "start": {
+            "x": 25200000,
+            "y": 15635000
+          },
+          "end": {
+            "x": 26540000,
+            "y": 16975000
+          }
+        },
+        {
+          "id": "track-3-3",
+          "netId": "n-timing",
+          "layerId": "f-cu",
+          "width": 250000,
+          "start": {
+            "x": 26540000,
+            "y": 16975000
+          },
+          "end": {
+            "x": 28000000,
+            "y": 16975000
+          }
+        },
+        {
+          "id": "track-3-4",
+          "netId": "n-timing",
+          "layerId": "f-cu",
+          "width": 250000,
+          "start": {
+            "x": 28000000,
+            "y": 16975000
+          },
+          "end": {
+            "x": 28000000,
+            "y": 19600000
+          }
+        },
+        {
+          "id": "track-4-1",
+          "netId": "n-timing",
+          "layerId": "f-cu",
+          "width": 250000,
+          "start": {
+            "x": 25200000,
+            "y": 15635000
+          },
+          "end": {
+            "x": 25200000,
+            "y": 17900000
+          }
+        },
+        {
+          "id": "track-5-1",
+          "netId": "n-timing",
+          "layerId": "b-cu",
+          "width": 250000,
+          "start": {
+            "x": 25200000,
+            "y": 17900000
+          },
+          "end": {
+            "x": 16600000,
+            "y": 17900000
+          }
+        },
+        {
+          "id": "track-5-2",
+          "netId": "n-timing",
+          "layerId": "b-cu",
+          "width": 250000,
+          "start": {
+            "x": 16600000,
+            "y": 17900000
+          },
+          "end": {
+            "x": 15200000,
+            "y": 16500000
+          }
+        },
+        {
+          "id": "track-5-3",
+          "netId": "n-timing",
+          "layerId": "b-cu",
+          "width": 250000,
+          "start": {
+            "x": 15200000,
+            "y": 16500000
+          },
+          "end": {
+            "x": 15200000,
+            "y": 14365000
+          }
+        },
+        {
+          "id": "track-6-1",
+          "netId": "n-timing",
+          "layerId": "f-cu",
+          "width": 250000,
+          "start": {
+            "x": 15200000,
+            "y": 14365000
+          },
+          "end": {
+            "x": 17300000,
+            "y": 14365000
+          }
+        },
+        {
+          "id": "track-7-1",
+          "netId": "n-out",
+          "layerId": "f-cu",
+          "width": 250000,
+          "start": {
+            "x": 17300000,
+            "y": 15635000
+          },
+          "end": {
+            "x": 11975000,
+            "y": 15635000
+          }
+        },
+        {
+          "id": "track-8-1",
+          "netId": "n-led",
+          "layerId": "f-cu",
+          "width": 250000,
+          "start": {
+            "x": 10025000,
+            "y": 15635000
+          },
+          "end": {
+            "x": 8050000,
+            "y": 15635000
+          }
+        },
+        {
+          "id": "track-9-1",
+          "netId": "n-cont",
+          "layerId": "f-cu",
+          "width": 250000,
+          "start": {
+            "x": 22700000,
+            "y": 16905000
+          },
+          "end": {
+            "x": 22700000,
+            "y": 19100000
+          }
+        },
+        {
+          "id": "track-10-1",
+          "netId": "n-5v",
+          "layerId": "f-cu",
+          "width": 400000,
+          "start": {
+            "x": 22700000,
+            "y": 13095000
+          },
+          "end": {
+            "x": 22700000,
+            "y": 10400000
+          }
+        },
+        {
+          "id": "track-10-2",
+          "netId": "n-5v",
+          "layerId": "f-cu",
+          "width": 400000,
+          "start": {
+            "x": 22700000,
+            "y": 10400000
+          },
+          "end": {
+            "x": 24600000,
+            "y": 10400000
+          }
+        },
+        {
+          "id": "track-11-1",
+          "netId": "n-5v",
+          "layerId": "f-cu",
+          "width": 400000,
+          "start": {
+            "x": 17300000,
+            "y": 16905000
+          },
+          "end": {
+            "x": 13600000,
+            "y": 16905000
+          }
+        },
+        {
+          "id": "track-12-1",
+          "netId": "n-5v",
+          "layerId": "f-cu",
+          "width": 400000,
+          "start": {
+            "x": 28000000,
+            "y": 11025000
+          },
+          "end": {
+            "x": 30000000,
+            "y": 11025000
+          }
+        },
+        {
+          "id": "track-13-1",
+          "netId": "n-gnd",
+          "layerId": "f-cu",
+          "width": 400000,
+          "start": {
+            "x": 17300000,
+            "y": 13095000
+          },
+          "end": {
+            "x": 16100000,
+            "y": 13095000
+          }
+        },
+        {
+          "id": "track-13-2",
+          "netId": "n-gnd",
+          "layerId": "f-cu",
+          "width": 400000,
+          "start": {
+            "x": 16100000,
+            "y": 13095000
+          },
+          "end": {
+            "x": 15200000,
+            "y": 12200000
+          }
+        },
+        {
+          "id": "track-14-1",
+          "netId": "n-gnd",
+          "layerId": "f-cu",
+          "width": 400000,
+          "start": {
+            "x": 22700000,
+            "y": 8600000
+          },
+          "end": {
+            "x": 24600000,
+            "y": 8600000
+          }
+        },
+        {
+          "id": "track-15-1",
+          "netId": "n-gnd",
+          "layerId": "f-cu",
+          "width": 400000,
+          "start": {
+            "x": 22700000,
+            "y": 20900000
+          },
+          "end": {
+            "x": 24600000,
+            "y": 20900000
+          }
+        },
+        {
+          "id": "track-16-1",
+          "netId": "n-gnd",
+          "layerId": "f-cu",
+          "width": 400000,
+          "start": {
+            "x": 28000000,
+            "y": 21400000
+          },
+          "end": {
+            "x": 30000000,
+            "y": 21400000
+          }
+        },
+        {
+          "id": "track-17-1",
+          "netId": "n-gnd",
+          "layerId": "f-cu",
+          "width": 400000,
+          "start": {
+            "x": 5950000,
+            "y": 15635000
+          },
+          "end": {
+            "x": 4200000,
+            "y": 15635000
+          }
+        }
+      ],
+      "vias": [
+        {
+          "id": "via-1",
+          "netId": "n-timing",
+          "position": {
+            "x": 25200000,
+            "y": 17900000
+          },
+          "diameter": 600000,
+          "drill": 300000
+        },
+        {
+          "id": "via-2",
+          "netId": "n-timing",
+          "position": {
+            "x": 15200000,
+            "y": 14365000
+          },
+          "diameter": 600000,
+          "drill": 300000
+        },
+        {
+          "id": "via-3",
+          "netId": "n-5v",
+          "position": {
+            "x": 24600000,
+            "y": 10400000
+          },
+          "diameter": 600000,
+          "drill": 300000
+        },
+        {
+          "id": "via-4",
+          "netId": "n-5v",
+          "position": {
+            "x": 13600000,
+            "y": 16905000
+          },
+          "diameter": 600000,
+          "drill": 300000
+        },
+        {
+          "id": "via-5",
+          "netId": "n-5v",
+          "position": {
+            "x": 30000000,
+            "y": 11025000
+          },
+          "diameter": 600000,
+          "drill": 300000
+        },
+        {
+          "id": "via-6",
+          "netId": "n-gnd",
+          "position": {
+            "x": 15200000,
+            "y": 12200000
+          },
+          "diameter": 600000,
+          "drill": 300000
+        },
+        {
+          "id": "via-7",
+          "netId": "n-gnd",
+          "position": {
+            "x": 24600000,
+            "y": 8600000
+          },
+          "diameter": 600000,
+          "drill": 300000
+        },
+        {
+          "id": "via-8",
+          "netId": "n-gnd",
+          "position": {
+            "x": 24600000,
+            "y": 20900000
+          },
+          "diameter": 600000,
+          "drill": 300000
+        },
+        {
+          "id": "via-9",
+          "netId": "n-gnd",
+          "position": {
+            "x": 30000000,
+            "y": 21400000
+          },
+          "diameter": 600000,
+          "drill": 300000
+        },
+        {
+          "id": "via-10",
+          "netId": "n-gnd",
+          "position": {
+            "x": 4200000,
+            "y": 15635000
+          },
+          "diameter": 600000,
+          "drill": 300000
+        }
+      ],
+      "zones": [
+        {
+          "id": "plane-gnd",
+          "netId": "n-gnd",
+          "layerId": "in1-cu",
+          "outline": [
+            {
+              "x": 500000,
+              "y": 500000
+            },
+            {
+              "x": 39500000,
+              "y": 500000
+            },
+            {
+              "x": 39500000,
+              "y": 29500000
+            },
+            {
+              "x": 500000,
+              "y": 29500000
+            }
+          ]
+        },
+        {
+          "id": "plane-5v",
+          "netId": "n-5v",
+          "layerId": "in2-cu",
+          "outline": [
+            {
+              "x": 500000,
+              "y": 500000
+            },
+            {
+              "x": 39500000,
+              "y": 500000
+            },
+            {
+              "x": 39500000,
+              "y": 29500000
+            },
+            {
+              "x": 500000,
+              "y": 29500000
+            }
+          ]
+        },
+        {
+          "id": "pour-back",
+          "netId": "n-gnd",
+          "layerId": "b-cu",
+          "outline": [
+            {
+              "x": 500000,
+              "y": 500000
+            },
+            {
+              "x": 39500000,
+              "y": 500000
+            },
+            {
+              "x": 39500000,
+              "y": 29500000
+            },
+            {
+              "x": 500000,
+              "y": 29500000
+            }
+          ]
+        }
+      ],
+      "corners": {
+        "style": "rounded",
+        "size": 3000000
+      },
+      "synced": {
+        "at": 1798297116273,
+        "revision": 0,
+        "parts": [
+          {
+            "componentId": "u1",
+            "reference": "U1",
+            "value": "NE555",
+            "definitionId": "cf-ti-ne555",
+            "footprintRef": "cf-fp-ti-d0008a@1"
+          },
+          {
+            "componentId": "r1",
+            "reference": "R1",
+            "value": "10 kΩ",
+            "definitionId": "cf-resistor",
+            "footprintRef": "cf-fp-crcw0805@1"
+          },
+          {
+            "componentId": "r2",
+            "reference": "R2",
+            "value": "68 kΩ",
+            "definitionId": "cf-resistor",
+            "footprintRef": "cf-fp-crcw0805@1"
+          },
+          {
+            "componentId": "r3",
+            "reference": "R3",
+            "value": "330 Ω",
+            "definitionId": "cf-resistor",
+            "footprintRef": "cf-fp-crcw0805@1"
+          },
+          {
+            "componentId": "c1",
+            "reference": "C1",
+            "value": "10 µF",
+            "definitionId": "cf-capacitor",
+            "footprintRef": "cf-fp-c0805@1"
+          },
+          {
+            "componentId": "c2",
+            "reference": "C2",
+            "value": "10 nF",
+            "definitionId": "cf-capacitor",
+            "footprintRef": "cf-fp-c0805@1"
+          },
+          {
+            "componentId": "c3",
+            "reference": "C3",
+            "value": "100 nF",
+            "definitionId": "cf-capacitor",
+            "footprintRef": "cf-fp-c0805@1"
+          },
+          {
+            "componentId": "d1",
+            "reference": "D1",
+            "value": "Red",
+            "definitionId": "cf-led",
+            "footprintRef": "cf-fp-led0805@1"
+          },
+          {
+            "componentId": "j1",
+            "reference": "J1",
+            "value": "5 V DC",
+            "definitionId": "cf-power-input-2",
+            "footprintRef": "cf-fp-header-1x02@1"
+          }
+        ],
+        "nets": [
+          {
+            "netId": "n-5v",
+            "name": "+5V",
+            "pins": [
+              {
+                "componentId": "j1",
+                "pinId": "p1"
+              },
+              {
+                "componentId": "u1",
+                "pinId": "p8"
+              },
+              {
+                "componentId": "u1",
+                "pinId": "p4"
+              },
+              {
+                "componentId": "r1",
+                "pinId": "p1"
+              },
+              {
+                "componentId": "c3",
+                "pinId": "p1"
+              }
+            ]
+          },
+          {
+            "netId": "n-gnd",
+            "name": "GND",
+            "pins": [
+              {
+                "componentId": "j1",
+                "pinId": "p2"
+              },
+              {
+                "componentId": "u1",
+                "pinId": "p1"
+              },
+              {
+                "componentId": "c1",
+                "pinId": "p2"
+              },
+              {
+                "componentId": "c2",
+                "pinId": "p2"
+              },
+              {
+                "componentId": "c3",
+                "pinId": "p2"
+              },
+              {
+                "componentId": "d1",
+                "pinId": "p1"
+              }
+            ]
+          },
+          {
+            "netId": "n-disch",
+            "name": "DISCH",
+            "pins": [
+              {
+                "componentId": "u1",
+                "pinId": "p7"
+              },
+              {
+                "componentId": "r1",
+                "pinId": "p2"
+              },
+              {
+                "componentId": "r2",
+                "pinId": "p1"
+              }
+            ]
+          },
+          {
+            "netId": "n-timing",
+            "name": "TIMING",
+            "pins": [
+              {
+                "componentId": "u1",
+                "pinId": "p2"
+              },
+              {
+                "componentId": "u1",
+                "pinId": "p6"
+              },
+              {
+                "componentId": "r2",
+                "pinId": "p2"
+              },
+              {
+                "componentId": "c1",
+                "pinId": "p1"
+              }
+            ]
+          },
+          {
+            "netId": "n-out",
+            "name": "OUT",
+            "pins": [
+              {
+                "componentId": "u1",
+                "pinId": "p3"
+              },
+              {
+                "componentId": "r3",
+                "pinId": "p1"
+              }
+            ]
+          },
+          {
+            "netId": "n-led",
+            "name": "LED_A",
+            "pins": [
+              {
+                "componentId": "r3",
+                "pinId": "p2"
+              },
+              {
+                "componentId": "d1",
+                "pinId": "p2"
+              }
+            ]
+          },
+          {
+            "netId": "n-cont",
+            "name": "CONT",
+            "pins": [
+              {
+                "componentId": "u1",
+                "pinId": "p5"
+              },
+              {
+                "componentId": "c2",
+                "pinId": "p1"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "simulation": {
+      "setups": []
+    },
+    "firmware": {
+      "targets": [],
+      "files": [],
+      "pinMappings": []
+    },
+    "mechanical": {
+      "enclosure": null,
+      "mountingHoles": [
+        {
+          "id": "hole-1",
+          "position": {
+            "x": 4000000,
+            "y": 4000000
+          },
+          "diameter": 3200000
+        },
+        {
+          "id": "hole-2",
+          "position": {
+            "x": 36000000,
+            "y": 4000000
+          },
+          "diameter": 3200000
+        },
+        {
+          "id": "hole-3",
+          "position": {
+            "x": 4000000,
+            "y": 26000000
+          },
+          "diameter": 3200000
+        },
+        {
+          "id": "hole-4",
+          "position": {
+            "x": 36000000,
+            "y": 26000000
+          },
+          "diameter": 3200000
+        }
+      ]
+    },
+    "shapes": {
+      "symbols": [
+        {
+          "id": "cf-sym-ne555@1",
+          "version": 1,
+          "name": "NE555 timer",
+          "source": "builtin",
+          "width": 20320000,
+          "height": 15240000,
+          "pins": [
+            {
+              "pinId": "p2",
+              "unit": 1,
+              "position": {
+                "x": -10160000,
+                "y": -2540000
+              },
+              "side": "left",
+              "length": 2540000
+            },
+            {
+              "pinId": "p4",
+              "unit": 1,
+              "position": {
+                "x": -10160000,
+                "y": 0
+              },
+              "side": "left",
+              "length": 2540000
+            },
+            {
+              "pinId": "p6",
+              "unit": 1,
+              "position": {
+                "x": -10160000,
+                "y": 2540000
+              },
+              "side": "left",
+              "length": 2540000
+            },
+            {
+              "pinId": "p3",
+              "unit": 1,
+              "position": {
+                "x": 10160000,
+                "y": -2540000
+              },
+              "side": "right",
+              "length": 2540000
+            },
+            {
+              "pinId": "p5",
+              "unit": 1,
+              "position": {
+                "x": 10160000,
+                "y": 0
+              },
+              "side": "right",
+              "length": 2540000
+            },
+            {
+              "pinId": "p7",
+              "unit": 1,
+              "position": {
+                "x": 10160000,
+                "y": 2540000
+              },
+              "side": "right",
+              "length": 2540000
+            },
+            {
+              "pinId": "p8",
+              "unit": 1,
+              "position": {
+                "x": 0,
+                "y": -7620000
+              },
+              "side": "top",
+              "length": 2540000
+            },
+            {
+              "pinId": "p1",
+              "unit": 1,
+              "position": {
+                "x": 0,
+                "y": 7620000
+              },
+              "side": "bottom",
+              "length": 2540000
+            }
+          ],
+          "graphics": [
+            {
+              "kind": "rect",
+              "points": [
+                {
+                  "x": -7620000,
+                  "y": -5080000
+                },
+                {
+                  "x": 7620000,
+                  "y": 5080000
+                }
+              ],
+              "stroke": 254000,
+              "fill": "body"
+            }
+          ],
+          "provenance": {
+            "basis": "user",
+            "enteredBy": "CircuitForge",
+            "note": "A generic drawing made for this app."
+          }
+        },
+        {
+          "id": "cf-sym-resistor@1",
+          "version": 1,
+          "name": "Resistor",
+          "source": "builtin",
+          "width": 10160000,
+          "height": 2540000,
+          "pins": [
+            {
+              "pinId": "p1",
+              "unit": 1,
+              "position": {
+                "x": -5080000,
+                "y": 0
+              },
+              "side": "left",
+              "length": 2540000
+            },
+            {
+              "pinId": "p2",
+              "unit": 1,
+              "position": {
+                "x": 5080000,
+                "y": 0
+              },
+              "side": "right",
+              "length": 2540000
+            }
+          ],
+          "graphics": [
+            {
+              "kind": "rect",
+              "points": [
+                {
+                  "x": -2540000,
+                  "y": -1016000
+                },
+                {
+                  "x": 2540000,
+                  "y": 1016000
+                }
+              ],
+              "stroke": 254000
+            }
+          ],
+          "hidePinNames": true,
+          "hidePinNumbers": true,
+          "provenance": {
+            "basis": "user",
+            "enteredBy": "CircuitForge",
+            "note": "A generic drawing made for this app."
+          }
+        },
+        {
+          "id": "cf-sym-capacitor@1",
+          "version": 1,
+          "name": "Capacitor",
+          "source": "builtin",
+          "width": 10160000,
+          "height": 4064000,
+          "pins": [
+            {
+              "pinId": "p1",
+              "unit": 1,
+              "position": {
+                "x": -5080000,
+                "y": 0
+              },
+              "side": "left",
+              "length": 4318000
+            },
+            {
+              "pinId": "p2",
+              "unit": 1,
+              "position": {
+                "x": 5080000,
+                "y": 0
+              },
+              "side": "right",
+              "length": 4318000
+            }
+          ],
+          "graphics": [
+            {
+              "kind": "polyline",
+              "points": [
+                {
+                  "x": -762000,
+                  "y": -2032000
+                },
+                {
+                  "x": -762000,
+                  "y": 2032000
+                }
+              ],
+              "stroke": 254000
+            },
+            {
+              "kind": "polyline",
+              "points": [
+                {
+                  "x": 762000,
+                  "y": -2032000
+                },
+                {
+                  "x": 762000,
+                  "y": 2032000
+                }
+              ],
+              "stroke": 254000
+            }
+          ],
+          "hidePinNames": true,
+          "hidePinNumbers": true,
+          "provenance": {
+            "basis": "user",
+            "enteredBy": "CircuitForge",
+            "note": "A generic drawing made for this app."
+          }
+        },
+        {
+          "id": "cf-sym-led@1",
+          "version": 1,
+          "name": "LED",
+          "source": "builtin",
+          "width": 10160000,
+          "height": 7620000,
+          "pins": [
+            {
+              "pinId": "p1",
+              "unit": 1,
+              "position": {
+                "x": -5080000,
+                "y": 0
+              },
+              "side": "left",
+              "length": 3810000
+            },
+            {
+              "pinId": "p2",
+              "unit": 1,
+              "position": {
+                "x": 5080000,
+                "y": 0
+              },
+              "side": "right",
+              "length": 3810000
+            }
+          ],
+          "graphics": [
+            {
+              "kind": "polyline",
+              "points": [
+                {
+                  "x": -1270000,
+                  "y": -1270000
+                },
+                {
+                  "x": -1270000,
+                  "y": 1270000
+                }
+              ],
+              "stroke": 254000
+            },
+            {
+              "kind": "polyline",
+              "points": [
+                {
+                  "x": 1270000,
+                  "y": -1270000
+                },
+                {
+                  "x": 1270000,
+                  "y": 1270000
+                },
+                {
+                  "x": -1270000,
+                  "y": 0
+                },
+                {
+                  "x": 1270000,
+                  "y": -1270000
+                }
+              ],
+              "stroke": 254000,
+              "fill": "body"
+            },
+            {
+              "kind": "polyline",
+              "points": [
+                {
+                  "x": 0,
+                  "y": -1905000
+                },
+                {
+                  "x": -1524000,
+                  "y": -3429000
+                },
+                {
+                  "x": -762000,
+                  "y": -3429000
+                },
+                {
+                  "x": -1524000,
+                  "y": -3429000
+                },
+                {
+                  "x": -1524000,
+                  "y": -2667000
+                }
+              ],
+              "stroke": 254000
+            },
+            {
+              "kind": "polyline",
+              "points": [
+                {
+                  "x": 1270000,
+                  "y": -1905000
+                },
+                {
+                  "x": -254000,
+                  "y": -3429000
+                },
+                {
+                  "x": 508000,
+                  "y": -3429000
+                },
+                {
+                  "x": -254000,
+                  "y": -3429000
+                },
+                {
+                  "x": -254000,
+                  "y": -2667000
+                }
+              ],
+              "stroke": 254000
+            }
+          ],
+          "hidePinNames": true,
+          "hidePinNumbers": true,
+          "provenance": {
+            "basis": "user",
+            "enteredBy": "CircuitForge",
+            "note": "A generic drawing made for this app."
+          }
+        },
+        {
+          "id": "cf-sym-power-input-2@1",
+          "version": 1,
+          "name": "Power input, 2-pin",
+          "source": "builtin",
+          "width": 12700000,
+          "height": 10160000,
+          "pins": [
+            {
+              "pinId": "p1",
+              "unit": 1,
+              "position": {
+                "x": 6350000,
+                "y": 0
+              },
+              "side": "right",
+              "length": 2540000
+            },
+            {
+              "pinId": "p2",
+              "unit": 1,
+              "position": {
+                "x": 6350000,
+                "y": 2540000
+              },
+              "side": "right",
+              "length": 2540000
+            }
+          ],
+          "graphics": [
+            {
+              "kind": "rect",
+              "points": [
+                {
+                  "x": -3810000,
+                  "y": -2540000
+                },
+                {
+                  "x": 3810000,
+                  "y": 5080000
+                }
+              ],
+              "stroke": 254000,
+              "fill": "body"
+            }
+          ],
+          "provenance": {
+            "basis": "user",
+            "enteredBy": "CircuitForge",
+            "note": "A generic drawing made for this app."
+          }
+        }
+      ],
+      "footprints": [
+        {
+          "id": "cf-fp-ti-d0008a@1",
+          "version": 1,
+          "name": "TI D0008A (SOIC-8)",
+          "source": "builtin",
+          "pads": [
+            {
+              "id": "pad1",
+              "number": "1",
+              "shape": "rect",
+              "mount": "smd",
+              "position": {
+                "x": -2700000,
+                "y": -1905000
+              },
+              "width": 1550000,
+              "height": 600000,
+              "rotation": 0
+            },
+            {
+              "id": "pad2",
+              "number": "2",
+              "shape": "rect",
+              "mount": "smd",
+              "position": {
+                "x": -2700000,
+                "y": -635000
+              },
+              "width": 1550000,
+              "height": 600000,
+              "rotation": 0
+            },
+            {
+              "id": "pad3",
+              "number": "3",
+              "shape": "rect",
+              "mount": "smd",
+              "position": {
+                "x": -2700000,
+                "y": 635000
+              },
+              "width": 1550000,
+              "height": 600000,
+              "rotation": 0
+            },
+            {
+              "id": "pad4",
+              "number": "4",
+              "shape": "rect",
+              "mount": "smd",
+              "position": {
+                "x": -2700000,
+                "y": 1905000
+              },
+              "width": 1550000,
+              "height": 600000,
+              "rotation": 0
+            },
+            {
+              "id": "pad5",
+              "number": "5",
+              "shape": "rect",
+              "mount": "smd",
+              "position": {
+                "x": 2700000,
+                "y": 1905000
+              },
+              "width": 1550000,
+              "height": 600000,
+              "rotation": 0
+            },
+            {
+              "id": "pad6",
+              "number": "6",
+              "shape": "rect",
+              "mount": "smd",
+              "position": {
+                "x": 2700000,
+                "y": 635000
+              },
+              "width": 1550000,
+              "height": 600000,
+              "rotation": 0
+            },
+            {
+              "id": "pad7",
+              "number": "7",
+              "shape": "rect",
+              "mount": "smd",
+              "position": {
+                "x": 2700000,
+                "y": -635000
+              },
+              "width": 1550000,
+              "height": 600000,
+              "rotation": 0
+            },
+            {
+              "id": "pad8",
+              "number": "8",
+              "shape": "rect",
+              "mount": "smd",
+              "position": {
+                "x": 2700000,
+                "y": -1905000
+              },
+              "width": 1550000,
+              "height": 600000,
+              "rotation": 0
+            }
+          ],
+          "graphics": [
+            {
+              "kind": "rect",
+              "points": [
+                {
+                  "x": -3730000,
+                  "y": -2750000
+                },
+                {
+                  "x": 3730000,
+                  "y": 2750000
+                }
+              ],
+              "stroke": 50000,
+              "layer": "courtyard"
+            },
+            {
+              "kind": "rect",
+              "points": [
+                {
+                  "x": -1990000,
+                  "y": -2500000
+                },
+                {
+                  "x": 1990000,
+                  "y": 2500000
+                }
+              ],
+              "stroke": 100000,
+              "layer": "fabrication"
+            },
+            {
+              "kind": "circle",
+              "points": [
+                {
+                  "x": -3375000,
+                  "y": -2555000
+                }
+              ],
+              "radius": 120000,
+              "fill": "ink",
+              "layer": "silkscreen"
+            }
+          ],
+          "provenance": {
+            "basis": "manufacturer",
+            "document": "NE555 datasheet, SLFS022K, revised March 2026",
+            "url": "https://www.ti.com/lit/ds/symlink/ne555.pdf",
+            "manufacturer": "Texas Instruments",
+            "location": "Drawing 4214825/C, example board layout",
+            "note": "Pad sizes 1.55 and 0.6 mm, pitch 1.27 mm and span 5.4 mm are printed on the drawing. Reading them as pad length, pad width and centre distance fits the 6.2 mm lead span, but compare it with the drawing."
+          }
+        },
+        {
+          "id": "cf-fp-crcw0805@1",
+          "version": 1,
+          "name": "Vishay CRCW0805 reflow pads",
+          "source": "builtin",
+          "pads": [
+            {
+              "id": "pad1",
+              "number": "1",
+              "shape": "rect",
+              "mount": "smd",
+              "position": {
+                "x": -975000,
+                "y": 0
+              },
+              "width": 950000,
+              "height": 1450000,
+              "rotation": 0
+            },
+            {
+              "id": "pad2",
+              "number": "2",
+              "shape": "rect",
+              "mount": "smd",
+              "position": {
+                "x": 975000,
+                "y": 0
+              },
+              "width": 950000,
+              "height": 1450000,
+              "rotation": 0
+            }
+          ],
+          "graphics": [
+            {
+              "kind": "rect",
+              "points": [
+                {
+                  "x": -1700000,
+                  "y": -980000
+                },
+                {
+                  "x": 1700000,
+                  "y": 980000
+                }
+              ],
+              "stroke": 50000,
+              "layer": "courtyard"
+            },
+            {
+              "kind": "rect",
+              "points": [
+                {
+                  "x": -1000000,
+                  "y": -625000
+                },
+                {
+                  "x": 1000000,
+                  "y": 625000
+                }
+              ],
+              "stroke": 100000,
+              "layer": "fabrication"
+            }
+          ],
+          "provenance": {
+            "basis": "manufacturer",
+            "document": "D/CRCW e3 datasheet, document 20035, 14 April 2026",
+            "url": "https://www.vishay.com/docs/20035/dcrcwe3.pdf",
+            "manufacturer": "Vishay",
+            "location": "Page 11, recommended solder pads",
+            "note": "G 1.00, Y 0.95, X 1.45 and Z 2.90 mm are printed. Reading G as the gap, Y as pad length and X as pad width fits, because 1.00 + 2 × 0.95 = 2.90."
+          }
+        },
+        {
+          "id": "cf-fp-c0805@1",
+          "version": 1,
+          "name": "KEMET 0805 pads, density B",
+          "source": "builtin",
+          "pads": [
+            {
+              "id": "pad1",
+              "number": "1",
+              "shape": "rect",
+              "mount": "smd",
+              "position": {
+                "x": -900000,
+                "y": 0
+              },
+              "width": 1150000,
+              "height": 1450000,
+              "rotation": 0
+            },
+            {
+              "id": "pad2",
+              "number": "2",
+              "shape": "rect",
+              "mount": "smd",
+              "position": {
+                "x": 900000,
+                "y": 0
+              },
+              "width": 1150000,
+              "height": 1450000,
+              "rotation": 0
+            }
+          ],
+          "graphics": [
+            {
+              "kind": "rect",
+              "points": [
+                {
+                  "x": -1730000,
+                  "y": -980000
+                },
+                {
+                  "x": 1730000,
+                  "y": 980000
+                }
+              ],
+              "stroke": 50000,
+              "layer": "courtyard"
+            },
+            {
+              "kind": "rect",
+              "points": [
+                {
+                  "x": -1000000,
+                  "y": -625000
+                },
+                {
+                  "x": 1000000,
+                  "y": 625000
+                }
+              ],
+              "stroke": 100000,
+              "layer": "fabrication"
+            }
+          ],
+          "provenance": {
+            "basis": "manufacturer",
+            "document": "C0G ceramic chip capacitors, C1003_C0G, 21 July 2016",
+            "url": "https://www.datasheetq.com/ja/pdf-html/880724/ETC/10page/C0603C101F1GACTU.html",
+            "manufacturer": "KEMET",
+            "location": "Page 10, table 3, 0805, density level B: C 0.90, Y 1.15, X 1.45 mm",
+            "note": "One maker's drawing, used for the generic part. Check the pads for the part you buy.",
+            "check": {
+              "by": "CircuitForge, automated reading",
+              "at": 1798308000000,
+              "method": "software",
+              "where": "here"
+            }
+          }
+        },
+        {
+          "id": "cf-fp-led0805@1",
+          "version": 1,
+          "name": "Würth 0805 LED pads",
+          "source": "builtin",
+          "pads": [
+            {
+              "id": "pad1",
+              "number": "1",
+              "shape": "rect",
+              "mount": "smd",
+              "position": {
+                "x": -1050000,
+                "y": 0
+              },
+              "width": 1100000,
+              "height": 1300000,
+              "rotation": 0
+            },
+            {
+              "id": "pad2",
+              "number": "2",
+              "shape": "rect",
+              "mount": "smd",
+              "position": {
+                "x": 1050000,
+                "y": 0
+              },
+              "width": 1100000,
+              "height": 1300000,
+              "rotation": 0
+            }
+          ],
+          "graphics": [
+            {
+              "kind": "rect",
+              "points": [
+                {
+                  "x": -1850000,
+                  "y": -900000
+                },
+                {
+                  "x": 1850000,
+                  "y": 900000
+                }
+              ],
+              "stroke": 50000,
+              "layer": "courtyard"
+            },
+            {
+              "kind": "rect",
+              "points": [
+                {
+                  "x": -1000000,
+                  "y": -625000
+                },
+                {
+                  "x": 1000000,
+                  "y": 625000
+                }
+              ],
+              "stroke": 100000,
+              "layer": "fabrication"
+            }
+          ],
+          "provenance": {
+            "basis": "manufacturer",
+            "document": "WL-SMCW 150080RS75000 datasheet, revision 003.000",
+            "url": "https://www.we-online.com/components/products/datasheet/150080RS75000.pdf",
+            "manufacturer": "Würth Elektronik",
+            "location": "Page 1, recommended land pattern: 3.2 overall, 1.0 gap, 1.3 mm wide",
+            "note": "One maker's drawing, used for the generic part. Check the pads for the part you buy. Pad 1 is the cathode.",
+            "check": {
+              "by": "CircuitForge, automated reading",
+              "at": 1798308000000,
+              "method": "software",
+              "where": "here"
+            }
+          }
+        },
+        {
+          "id": "cf-fp-header-1x02@1",
+          "version": 1,
+          "name": "Pin header 1×2, 2.54 mm",
+          "source": "builtin",
+          "pads": [
+            {
+              "id": "pad1",
+              "number": "1",
+              "shape": "rect",
+              "mount": "through_hole",
+              "position": {
+                "x": 0,
+                "y": -1270000
+              },
+              "width": 1700000,
+              "height": 1700000,
+              "rotation": 0,
+              "drill": 1100000
+            },
+            {
+              "id": "pad2",
+              "number": "2",
+              "shape": "circle",
+              "mount": "through_hole",
+              "position": {
+                "x": 0,
+                "y": 1270000
+              },
+              "width": 1700000,
+              "height": 1700000,
+              "rotation": 0,
+              "drill": 1100000
+            }
+          ],
+          "graphics": [
+            {
+              "kind": "rect",
+              "points": [
+                {
+                  "x": -1520000,
+                  "y": -2790000
+                },
+                {
+                  "x": 1520000,
+                  "y": 2790000
+                }
+              ],
+              "stroke": 50000,
+              "layer": "courtyard"
+            },
+            {
+              "kind": "rect",
+              "points": [
+                {
+                  "x": -1270000,
+                  "y": -2540000
+                },
+                {
+                  "x": 1270000,
+                  "y": 2540000
+                }
+              ],
+              "stroke": 100000,
+              "layer": "fabrication"
+            }
+          ],
+          "provenance": {
+            "basis": "manufacturer",
+            "document": "WR-PHD 61300211121 datasheet, revision 003.000",
+            "url": "https://www.we-online.com/components/products/datasheet/61300211121.pdf",
+            "manufacturer": "Würth Elektronik",
+            "location": "Page 1, recommended hole pattern: 1.10 mm holes, 2.54 mm apart",
+            "note": "One maker's drawing, used for the generic part. Check the pads for the part you buy. The drawing gives no copper size, so CircuitForge chose 1.7 mm pads.",
+            "check": {
+              "by": "CircuitForge, automated reading",
+              "at": 1798308000000,
+              "method": "software",
+              "where": "here"
+            }
+          }
+        }
+      ]
+    },
+    "designRules": [
+      {
+        "id": "rultiae9s5htncc3lpw",
+        "createdAt": 1798297116269,
+        "updatedAt": 1798297116269,
+        "name": "Wide supply",
+        "kind": "track_width",
+        "minimum": 400000,
+        "scope": "net",
+        "targetId": "n-5v",
+        "enabled": true
+      }
+    ],
+    "faults": [],
+    "manufacturing": {
+      "jobs": []
+    }
+  }
+}
