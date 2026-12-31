@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { routeHref } from '@/shared/navigation/routes';
+import type { ResourceProfile } from '@/shared/resources/manager';
 import { useServices, useSettings } from '@/shared/services/context';
 import type { EducationMode } from '@/shared/settings/model';
 import { PLACEHOLDER_VIEWS, preference, type THEMES } from '@/shared/settings/model';
@@ -16,6 +18,12 @@ const THEME_NAMES: readonly { value: (typeof THEMES)[number]; label: string }[] 
   { value: 'light', label: 'Light' },
   { value: 'contrast', label: 'High contrast' },
   { value: 'system', label: 'Same as device' },
+];
+
+const PROFILES: readonly { value: ResourceProfile; label: string; effect: string }[] = [
+  { value: 'performance', label: 'Performance', effect: 'Saves battery and keeps touch quick: lighter graphics, one heavy job at a time, and background work waits.' },
+  { value: 'balanced', label: 'Balanced', effect: 'Normal graphics and background work.' },
+  { value: 'high_fidelity', label: 'High Fidelity', effect: 'The sharpest 3D picture, and more time and room for heavy work. Uses more battery. On a low battery it eases off like Performance.' },
 ];
 
 export function PreferencesScreen() {
@@ -74,14 +82,12 @@ export function PreferencesScreen() {
       <Section title="Performance">
         <div className="space-y-4">
           <Choice
-            label="Background work"
-            value={preference(settings, 'performance')}
-            options={[
-              { value: 'balanced', label: 'Balanced' },
-              { value: 'saver', label: 'Battery saver' },
-            ]}
-            onChange={(value) => setPreference('performance', value)}
+            label="Profile"
+            value={preference(settings, 'profile')}
+            options={PROFILES}
+            onChange={(value) => setPreference('profile', value)}
           />
+          <p data-testid="profile-effect">{PROFILES.find((p) => p.value === preference(settings, 'profile'))?.effect}</p>
           <Choice
             label="Rendering quality"
             value={preference(settings, 'rendering')}
@@ -93,6 +99,11 @@ export function PreferencesScreen() {
             onChange={(value) => setPreference('rendering', value)}
           />
           <BudgetInUse />
+          <p>
+            <a href={routeHref({ page: 'benchmark' })} className="text-gold underline underline-offset-4">
+              Performance test
+            </a>
+          </p>
         </div>
       </Section>
       <Section title="Working without internet">
@@ -166,7 +177,7 @@ function BudgetInUse() {
     <p data-testid="budget" className="text-muted">
       In use now: {budget.renderQuality} rendering, up to {budget.maxJobs} heavy {budget.maxJobs === 1 ? 'job' : 'jobs'} at once,
       background work {budget.backgroundPaused ? 'paused' : 'allowed'}. Reduced rendering turns off animation, and draws the
-      3D board with fewer dots, no shadows and at most 30 pictures a second. Engineering checks always run at once, whatever you choose.
+      3D board with fewer dots, no shadows and at most 30 pictures a second. Engineering checks always run at once, whatever you choose, and no profile changes how exactly anything is computed.
     </p>
   );
 }

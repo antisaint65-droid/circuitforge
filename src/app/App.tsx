@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { HubScreen } from '@/hub/HubScreen';
+import { PerformanceTestScreen } from '@/hub/PerformanceTestScreen';
 import { PreferencesScreen } from '@/hub/PreferencesScreen';
 import { ProjectScreen } from '@/hub/ProjectScreen';
 import { ProjectsScreen } from '@/hub/ProjectsScreen';
@@ -34,7 +35,7 @@ export function App() {
   }, [hash]);
 
   const activeTab =
-    route.page === 'project' || route.page === 'revisions' || route.page === 'rules' ? 'projects' : route.page === 'studio' ? 'hub' : route.page;
+    route.page === 'benchmark' ? 'preferences' : route.page === 'project' || route.page === 'revisions' || route.page === 'rules' ? 'projects' : route.page === 'studio' ? 'hub' : route.page;
   const currentId = useProjects((s) => s.current?.id);
   // Shown only when the project on screen is the one that is open, never over another's page.
   const inWorkspace = 'projectId' in route && route.projectId !== null && route.projectId === currentId;
@@ -126,6 +127,8 @@ function Screen({ route }: { route: Route }) {
       return <ProjectsScreen />;
     case 'preferences':
       return <PreferencesScreen />;
+    case 'benchmark':
+      return <PerformanceTestScreen />;
     case 'search':
       return <SearchScreen />;
     case 'revisions':

@@ -12,4 +12,5 @@ export const manifest: StudioManifest = {
   needsProject: true,
   planned: [],
   load: () => import('./Studio'),
+  measure: () => import('./View3D').then((m) => m.measure),
 };

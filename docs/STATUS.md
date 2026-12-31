@@ -1,6 +1,6 @@
 # Status
 
-Version 0.8.0: Phase 7, the guardrail engine. The Component Library, the Schematic Studio and the 3D PCB Studio work. What each version changed is in [RELEASES.md](RELEASES.md).
+Version 0.8.1: Phase 8A, the infrastructure for simulation, on top of the guardrail engine. **There is no simulator yet.** The Component Library, the Schematic Studio and the 3D PCB Studio work. What each version changed is in [RELEASES.md](RELEASES.md).
 
 Test results belong to a commit, so they are not copied here. See the [CI runs](https://github.com/antisaint65-droid/circuitforge/actions/workflows/ci.yml).
 
@@ -11,6 +11,8 @@ Test results belong to a commit, so they are not copied here. See the [CI runs](
 - **Revisions:** what each save changed, from which studio, and when
 - **Workspace:** the same header and panel on every project page and studio
 - **Settings:** learning (with studio overrides), theme, motion, rendering, performance, offline copy, units, what each studio shows first
+- **Heavy work:** profiles, budgets, a queue for simulations, time limits, and a 3D view that eases off meanwhile. See SIMULATION.md.
+- **Performance test:** measures the app on this device when asked. See BENCHMARKING.md.
 - **Search:** projects, studios, settings, templates and library parts, and the parts and nets of the open project
 - **Component Library:** search, categories, filters, compare, make and edit parts with symbols, footprints and ratings, versions, sources, checks, KiCad and CircuitForge import and export, 3D model files. See COMPONENT_LIBRARY.md.
 - **3D PCB Studio:** place, move, turn, flip and lock parts; board size, corners, holes, 2 to 12 copper layers, thicknesses and colours; X-ray, exploded and sliced views; net highlighting; a part inspector. See BOARD_STUDIO.md.
@@ -53,11 +55,12 @@ Known, not fixed, and to be worked on.
 
 | What | Measured | Cause | Ways to fix it |
 |---|---|---|---|
-| Each edit of a very large project stops the page | About 0.6 s with 1,600 chips and 21,920 tracks, and 0.1 to 0.25 s with 400 chips. Desktop Chrome, page slowed down four times | The edit itself, on the page: checking the project's data, saving it, and copying it to the worker. The design checks are not the cause | Check and send only the parts that changed. Measure on a phone first |
+| Each edit of a very large project stops the page | About 0.4 s with 1,600 chips and 21,920 tracks, and 0.1 s with 400 chips. It was 0.85 s and 0.15 s in 0.8.0. Desktop Chrome, page slowed down four times | Mostly the browser copying the whole project, once to storage and once to the checks' worker | Send and store only the slices that changed. Measure on a phone first |
+| The 3D view builds the whole board again after each edit | Not measured on a phone | `BoardScene.setProject` | Build only what changed |
 
-`tests/e2e/load.spec.ts` prints the figures for 100 and 400 chips on every CI run. For the largest board, run it with `LOAD_SIZES=1600`. It sets no limit on project size.
+`tests/e2e/load.spec.ts` prints the figures for 25, 100 and 400 chips on every CI run. For the largest board, run it with `LOAD_SIZES=1600`. Until 0.8.1 it measured only Undo, which skips the safeguards of an edit, so the 0.6 s once given here was too low. It sets no limit on project size.
 
 ## Next
 
-1. The project owner tries 0.8.0 on an Android phone.
-2. Phase 8, the Test Bench, starts only with the owner's approval. **AC voltage screening comes first:** simulation must not be connected before the app can tell DC, AC and unknown voltages apart. See [AC_VOLTAGE.md](AC_VOLTAGE.md).
+1. The project owner runs the performance test on an Android phone: [BENCHMARKING.md](BENCHMARKING.md).
+2. Phase 8B starts only with the owner's approval. Whether the app is ready for it is in [SIMULATION.md](SIMULATION.md#ready-for-phase-8b). **AC voltage screening comes first:** simulation must not be connected before the app can tell DC, AC and unknown voltages apart. See [AC_VOLTAGE.md](AC_VOLTAGE.md).

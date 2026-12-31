@@ -2,6 +2,30 @@
 
 Test results belong to a commit: see the [CI runs](https://github.com/antisaint65-droid/circuitforge/actions/workflows/ci.yml).
 
+## 0.8.1: infrastructure for simulation (Phase 8A)
+
+**There is no simulator in this version.** The Test Bench is still a placeholder.
+
+**New**
+
+- Profiles in Settings: Performance, Balanced and High Fidelity. The old battery saver is now called Performance, and your choice is kept.
+- A performance test in Settings. It starts only when you ask, uses made-up projects, and sends nothing.
+- Faster editing of large projects. Every check is still made, each time.
+- While heavy work runs, the 3D view draws less, and returns to your settings by itself.
+- The checkpoint from before an upgrade is in the list straight away.
+- An import or export that never ends is stopped after 5 minutes.
+
+**Upgrading**
+
+- The project format is the same as in 0.8.0. Projects open in both.
+- Going back to 0.8.0 keeps your settings, except that High Fidelity becomes Balanced.
+
+**Limits**
+
+- The limits of 0.8.0 all still hold.
+- Budgets and profiles have not been tuned on a real phone.
+- A worker is not a full sandbox: [SIMULATION.md](SIMULATION.md#security).
+
 ## 0.8.0: guardrails (Phase 7)
 
 **New**

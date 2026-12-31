@@ -33,7 +33,7 @@ function ExportForm({ library, ids, name }: { library: ComponentLibrary; ids: re
     setMessage(null);
     try {
       setReady(
-        await resources.run({ kind: 'export', priority: 'normal' }, async (): Promise<Prepared> => {
+        await resources.run({ kind: 'export', priority: 'normal', maxRunMs: 300_000 }, async (): Promise<Prepared> => {
           const own = await library.exportParts(ids);
           if (format === 'own') return { files: [{ name: `${base}${LIBRARY_FILE_EXTENSION}`, text: own.text }], notes: own.notes };
           const symbols = exportSymbolLibrary(own.parts, base);

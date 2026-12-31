@@ -390,7 +390,7 @@ describe('checking while someone edits', () => {
     made.at(-1)!.finish();
     await wait(0);
     expect(got).toEqual(['last true']);
-    expect(manager.activity()).toEqual({ running: 0, queued: 0 });
+    expect(manager.activity()).toEqual({ running: 0, queued: 0, simulations: { running: 0, queued: 0 } });
   });
   it('sees a run through when a command waits for its answer', async () => {
     const { made, create } = slowWorkers();

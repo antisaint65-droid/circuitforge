@@ -32,12 +32,12 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('resource budget', () => {
   it('stops drawing and background work while the page is hidden', () => {
-    expect(budgetFor({ ...PHONE, pageHidden: true })).toEqual({ maxJobs: 2, backgroundPaused: true, renderQuality: 'paused' });
+    expect(budgetFor({ ...PHONE, pageHidden: true })).toMatchObject({ maxJobs: 2, backgroundPaused: true, renderQuality: 'paused', pageHidden: true });
   });
   it('eases off on a low battery or a hot device', () => {
     const eased = { maxJobs: 1, backgroundPaused: true, renderQuality: 'reduced' };
-    expect(budgetFor({ ...PHONE, battery: { level: 0.1, charging: false } })).toEqual(eased);
-    expect(budgetFor({ ...PHONE, thermal: 'hot' })).toEqual(eased);
+    expect(budgetFor({ ...PHONE, battery: { level: 0.1, charging: false } })).toMatchObject(eased);
+    expect(budgetFor({ ...PHONE, thermal: 'hot' })).toMatchObject(eased);
     expect(budgetFor({ ...PHONE, battery: { level: 0.1, charging: true } }).renderQuality).toBe('full');
   });
   it('always allows one job', () => {
@@ -55,7 +55,7 @@ describe('job queue', () => {
     void start('check', 'interactive');
     await tick();
     expect(started).toEqual(['a', 'b', 'check']);
-    expect(manager.activity()).toEqual({ running: 2, queued: 2 });
+    expect(manager.activity()).toEqual({ running: 2, queued: 2, simulations: { running: 0, queued: 0 } });
     finish.a!();
     await tick();
     expect(started.at(-1)).toBe('next');
@@ -96,6 +96,6 @@ describe('job queue', () => {
       throw new Error('bug');
     });
     await expect(broken).rejects.toThrow('bug');
-    expect(manager.activity().running).toBe(0);
+    expect(manager.activity()).toEqual({ running: 0, queued: 0, simulations: { running: 0, queued: 0 } });
   });
 });

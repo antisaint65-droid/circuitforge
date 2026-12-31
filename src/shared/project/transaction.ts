@@ -1,7 +1,7 @@
 import { findSilentChanges } from '../components/ownership';
 import { deepFreeze } from '../core/immutable';
 import { err, ok, type Result } from '../core/result';
-import { checkStrict } from '../core/schema';
+import { strictProblems } from '../core/schema';
 import { validateProject } from '../validation/engine';
 import type { Finding } from '../validation/model';
 import { GUARD_RULES } from '../validation/rules';
@@ -100,10 +100,7 @@ function newFaults(before: ProjectDocument, after: ProjectDocument): string[] {
 export function acceptChange(before: ProjectDocument, after: ProjectDocument): Result<TransactionOutcome, TransactionFailure> {
   deepFreeze(after);
   const changed = EDITABLE.filter((key) => !Object.is(before[key], after[key]));
-  const problems = changed.flatMap((key) => {
-    const checked = checkStrict<unknown>(projectDocumentSchema.shape[key], after[key], key);
-    return checked.ok ? [] : checked.error;
-  });
+  const problems = changed.flatMap((key) => strictProblems(projectDocumentSchema.shape[key], after[key], key));
   if (problems.length) return err(failure('invalid', 'That change would damage the project data, so it was not made.', problems));
 
   const silent = [

@@ -154,7 +154,7 @@ describe('stopping one check', () => {
     expect(held).toBeLessThanOrEqual(signals.filter((s) => s.aborted).length);
     expect(made.filter((w) => !w.ended).length).toBeLessThanOrEqual(1);
     expect(made.filter((w) => w.ended).map((w) => w.heard())).toEqual(made.filter((w) => w.ended).map(() => 0));
-    expect(manager.activity()).toEqual({ running: 0, queued: 0 });
+    expect(manager.activity()).toEqual({ running: 0, queued: 0, simulations: { running: 0, queued: 0 } });
   });
   it('waits a moment, so a screen that is redrawn keeps its run', async () => {
     const { made, create } = workers();

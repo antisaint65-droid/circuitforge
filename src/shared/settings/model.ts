@@ -20,6 +20,9 @@ export const appSettingsSchema = object({
   theme: optional(oneOf(...THEMES)),
   motion: optional(oneOf('system', 'reduced')),
   rendering: optional(oneOf('auto', 'full', 'reduced')),
+  /** How much the app may ask of the phone. */
+  profile: optional(oneOf('performance', 'balanced', 'high_fidelity')),
+  /** What 0.8.0 and earlier read. Kept in step with `profile`, so going back to one of them loses nothing. */
   performance: optional(oneOf('balanced', 'saver')),
   offline: optional(oneOf('keep', 'online_only')),
   studios: optional(
@@ -60,7 +63,7 @@ export const PREFERENCE_DEFAULTS = {
   theme: 'dark',
   motion: 'system',
   rendering: 'auto',
-  performance: 'balanced',
+  profile: 'balanced',
   offline: 'keep',
 } as const satisfies Partial<AppSettings>;
 export type PreferenceKey = keyof typeof PREFERENCE_DEFAULTS;
@@ -75,9 +78,12 @@ export type StudioSettings = Infer<typeof studioSettingsSchema>;
 export function readSettings(stored: unknown): AppSettings {
   if (typeof stored !== 'object' || stored === null) return DEFAULT_SETTINGS;
   const raw = stored as Partial<AppSettings>;
+  // Before there were profiles, there was a battery saver. It is the Performance profile now.
+  const profile = raw.profile ?? (raw.performance === 'saver' ? 'performance' : raw.performance === 'balanced' ? 'balanced' : undefined);
   const parsed = check(appSettingsSchema, {
     ...DEFAULT_SETTINGS,
     ...raw,
+    ...(profile && { profile }),
     education: { ...DEFAULT_SETTINGS.education, ...raw.education },
   });
   return parsed.ok ? parsed.value : DEFAULT_SETTINGS;

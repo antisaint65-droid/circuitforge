@@ -10,6 +10,7 @@ export type Route =
   | { page: 'projects' }
   | { page: 'preferences' }
   | { page: 'search' }
+  | { page: 'benchmark' }
   | { page: 'project'; projectId: string }
   | { page: 'revisions'; projectId: string }
   | { page: 'rules'; projectId: string }
@@ -25,6 +26,7 @@ export function parseRoute(hash: string): Route {
   if (rest.length === 0) {
     if (head === 'projects' && !first) return { page: 'projects' };
     if (head === 'preferences' && !first) return { page: 'preferences' };
+    if (head === 'benchmark' && !first) return { page: 'benchmark' };
     if (head === 'search' && !first) return { page: 'search' };
     if (head === 'studio' && isStudio(first) && !second) return { page: 'studio', studio: first, projectId: null };
     if (head === 'p' && first && !second) return { page: 'project', projectId: first };
@@ -42,6 +44,7 @@ export function routeHref(route: Route): string {
     case 'projects':
     case 'preferences':
     case 'search':
+    case 'benchmark':
       return `#${route.page}`;
     case 'project':
       return `#p-${route.projectId}`;

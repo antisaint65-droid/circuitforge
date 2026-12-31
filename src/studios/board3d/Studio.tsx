@@ -236,7 +236,7 @@ function QuickEdit({ placement, edit }: { placement: ProjectDocument['pcb']['foo
 
 // ── The picture, and what happens without one ─────────────────────────────
 
-type ViewerProps = Omit<Parameters<typeof import('./View3D').default>[0], 'resources' | 'quality' | 'paused' | 'still' | 'onLost' | 'onRestored' | 'onReady'> & { fallback: ReactNode };
+type ViewerProps = Omit<Parameters<typeof import('./View3D').default>[0], 'resources' | 'quality' | 'sharpest' | 'eased' | 'paused' | 'still' | 'onLost' | 'onRestored' | 'onReady'> & { fallback: ReactNode };
 
 /**
  * Rules out browsers that have never heard of WebGL 2. One that has may still
@@ -260,7 +260,7 @@ function useStill(): boolean {
 
 function Viewer({ fallback, ...props }: ViewerProps) {
   const { resources, offline } = useServices();
-  const asked = useSyncExternalStore(resources.subscribe, () => resources.budget().renderQuality);
+  const { renderQuality: asked, maxPixelRatio, renderEased } = useSyncExternalStore(resources.subscribe, resources.budget);
   // A hidden page keeps the quality it had, or coming back would start the picture again.
   const [quality, setQuality] = useState<'full' | 'reduced'>(asked === 'full' ? 'full' : 'reduced');
   useEffect(() => {
@@ -288,7 +288,7 @@ function Viewer({ fallback, ...props }: ViewerProps) {
           </p>
         }
       >
-        <View3D {...props} resources={resources} quality={quality} paused={asked === 'paused'} still={still} onLost={() => setLost(true)} onRestored={again} onReady={offline.keep3d} />
+        <View3D {...props} resources={resources} quality={quality} sharpest={maxPixelRatio} eased={renderEased} paused={asked === 'paused'} still={still} onLost={() => setLost(true)} onRestored={again} onReady={offline.keep3d} />
       </Suspense>
       {lost && (
         <div role="alert" className="absolute inset-0 grid place-items-center bg-ground/95 p-4 text-center">

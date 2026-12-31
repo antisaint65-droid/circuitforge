@@ -176,23 +176,34 @@ Checks run in a Web Worker and fall back to the main thread, one rule at a time,
 
 | Concern | Today |
 |---|---|
-| CPU and worker allocation | Working: a job limit based on core count |
+| CPU and worker allocation | Working: a job limit based on core count, and a queue of its own for simulations, one at a time |
+| Time | Working: a job can have a limit of time at work. Sleep does not count. Stopped work that does not end loses its place |
 | Priority and cancellation | Working: interactive jobs start at once; the rest queue; an `AbortSignal` cancels |
 | Background tasks | Working: held while the page is hidden, the battery is low or the device is hot |
 | Battery | Read where the browser offers it (Chromium only) |
 | Heat | Interface only. Browsers do not report it; a native plugin could. |
-| GPU quality | A target (`full`, `reduced`, `paused`). Interface animation follows it now; 3D views must. |
-| The person's choice | Settings → Performance feeds the same manager: battery saver allows one job and holds background work; rendering quality sets the target |
-| Memory | Jobs can declare an estimate. Nothing enforces it. |
+| GPU quality | A target (`full`, `reduced`, `paused`). Interface animation and the 3D views follow it. `renderEased` asks a 3D view to draw less while heavy work runs, without starting again |
+| The person's choice | Settings → Performance feeds the same manager. The profile is Performance (the former battery saver: one job, background work held), Balanced or High Fidelity. Rendering quality sets the target |
+| Memory | Jobs can declare an estimate. Nothing enforces it. A simulation's result has a size limit, checked before it is sent |
 | Several tabs | Each tab has its own manager. They do not coordinate. |
 
 Engineering checks run as interactive jobs, so no budget can delay them. The thresholds are starting points and have not been tuned on a phone. WebAssembly cannot be interrupted, so cancelling a simulation will mean terminating its worker.
+
+Budgets, snapshots and the isolation of engines are in [SIMULATION.md](SIMULATION.md). Measuring is in [BENCHMARKING.md](BENCHMARKING.md).
 
 ### The workspace
 
 `WorkspaceBar` sits above every project page and studio: name, place, revision, errors and warnings, and a panel with saving, checks, undo, checkpoints and recent activity. All of it is read from the store, the checks and the revision log.
 
 It subscribes by itself, so a save or a new check result redraws the strip and not the studio below. A studio redraws when the design, name or project settings change (`sameForStudio`). A save that only raises the revision does not reach it; for the current revision ask `api.query.project()`.
+
+### What an edit and a save check
+
+Every edit checks each slice it changed, and every save checks the whole project, each time. Nothing is remembered from an earlier check. It is quick because `accepts` in `core/schema.ts` gives only the verdict; `parse` runs for the messages when it says no. A test holds the two to the same verdict on thousands of damaged projects.
+
+A save does not read the stored project back when the revision log proves which revision and format it has. Every write logs its revision in the same transaction. Without that proof it reads the project, as it always did.
+
+`findPin` looks up parts and definitions in an index, kept for each frozen list. An edit makes a new list, and so a new index.
 
 ### Reusing check results
 

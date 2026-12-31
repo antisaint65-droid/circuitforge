@@ -35,9 +35,23 @@ export interface ConnectionContext {
 
 const drives = (pin: Pin) => pin.type === 'output' || pin.type === 'power_out';
 
+/** By id, made once for each list. Only for a frozen one: any other could change under it. The first of two with one id wins, as in a search. */
+const byId = new WeakMap<readonly { id: string }[], Map<string, { id: string }>>();
+function withId<T extends { id: string }>(list: readonly T[], id: string | undefined): T | undefined {
+  if (id === undefined) return undefined;
+  if (!Object.isFrozen(list)) return list.find((item) => item.id === id);
+  let index = byId.get(list) as Map<string, T> | undefined;
+  if (!index) {
+    index = new Map();
+    for (const item of list) if (!index.has(item.id)) index.set(item.id, item);
+    byId.set(list, index);
+  }
+  return index.get(id);
+}
+
 export function findPin(context: Omit<ConnectionContext, 'connectivity'>, ref: PinRef): { label: string; pin: Pin } | null {
-  const component = context.components.find((c) => c.id === ref.componentId);
-  const pin = context.definitions.find((d) => d.id === component?.definitionId)?.pins.find((p) => p.id === ref.pinId);
+  const component = withId(context.components, ref.componentId);
+  const pin = withId(context.definitions, component?.definitionId)?.pins.find((p) => p.id === ref.pinId);
   return component && pin ? { label: `${component.reference} pin ${pin.number}`, pin } : null;
 }
 

@@ -161,7 +161,9 @@ export function createProjectStore(repository: ProjectRepository, journal: Recov
         };
         set({ saveState: 'saving' });
         try {
-          const saved = await repository.save(doc, changes);
+          // Told by the save itself, so the list on screen has the checkpoint that an upgrade makes.
+          let checkpointed = false;
+          const saved = await repository.save(doc, changes, () => (checkpointed = true));
           if (!saved.ok) {
             keep();
             set(
@@ -179,6 +181,11 @@ export function createProjectStore(repository: ProjectRepository, journal: Recov
               current: Object.freeze({ ...latest, revision, updatedAt }),
               unsavedCount: Math.max(0, get().unsavedCount - changes.length),
             });
+            if (checkpointed) {
+              // The save was good, whatever happens to a list.
+              const checkpoints = await repository.listCheckpoints(doc.id).catch(() => null);
+              if (checkpoints && get().current?.id === doc.id) set({ checkpoints });
+            }
           }
         } catch (error) {
           keep();
