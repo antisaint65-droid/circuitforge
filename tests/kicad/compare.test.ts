@@ -150,6 +150,8 @@ describe.skipIf(VERSION < 8)('board checks, held against KiCad’s own', () => {
   // KiCad stops counting at some point. After that a missing one says nothing.
   const full = (n: number) => n === 199 || n === 499;
   const agreedOn = new Map<string, number>();
+  /** KiCad 8 calls it a clearance of zero when a net touches a pad that has none. Later versions call it a short. */
+  const saidAs = (v: Violation) => (VERSION < 9 && v.type === 'clearance' && actualOf(v) === 0 ? 'shorting_items' : v.type);
   const told = (v: Violation) => `${v.description} · ${v.items.map((x) => x.description).join(' · ')}`;
   for (const folder of readdirSync(join(WORK, 'exports')).filter((f) => !f.startsWith('pair_'))) {
     const board = boardIn(folder);
@@ -161,19 +163,21 @@ describe.skipIf(VERSION < 8)('board checks, held against KiCad’s own', () => {
       const wrong = { onlyKicad: [] as string[], onlyHere: [] as string[], figures: [] as string[], unknownChecks: [] as string[] };
       for (const [rule, types] of Object.entries(KICAD_SAYS)) {
         const mine = ours.filter((f) => f.rule === rule);
-        const kicad = theirs.filter((v) => types.includes(v.type));
+        const kicad = theirs.filter((v) => types.includes(saidAs(v)));
         if (!mine.length && !kicad.length) continue;
         const m = match(mine, kicad, names);
         const capped = types.some((t) => full(theirs.filter((v) => v.type === t).length));
         const excused = new Map<string, number>();
         const excuse = (list: { reason: string } | undefined) => (list ? (excused.set(list.reason, (excused.get(list.reason) ?? 0) + 1), true) : false);
         const missed = m.onlyKicad.filter((v) => !excuse(ONLY_KICAD.find((d) => d.rule === rule && d.when(v, unfitted))));
+        // KiCad gives the gap to one stretch of the edge, and here it is to the nearest. So KiCad's may be larger, and never smaller.
+        const figures = m.figures.filter(([f, v]) => !excuse(rule === 'copper-near-edge' && f.measured! < actualOf(v)! ? { reason: 'KiCad measured to a stretch of the edge that is further away' } : undefined));
         const extra = m.onlyHere.filter((f) => !excuse(ONLY_HERE.find((d) => d.rule === rule && d.when(f))));
         agreedOn.set(rule, (agreedOn.get(rule) ?? 0) + m.agreed.length);
-        console.log(`  ${folder} ${rule}: here ${mine.length}, KiCad ${kicad.length}${capped ? ' (stopped counting)' : ''}, agreed ${m.agreed.length}, figures differ ${m.figures.length}, only KiCad ${missed.length}, only here ${extra.length}${capped ? ' (not judged)' : ''}, KiCad repeats ${m.repeats}, known differences ${JSON.stringify(Object.fromEntries(excused))}`);
+        console.log(`  ${folder} ${rule}: here ${mine.length}, KiCad ${kicad.length}${capped ? ' (stopped counting)' : ''}, agreed ${m.agreed.length}, figures differ ${figures.length}, only KiCad ${missed.length}, only here ${extra.length}${capped ? ' (not judged)' : ''}, KiCad repeats ${m.repeats}, known differences ${JSON.stringify(Object.fromEntries(excused))}`);
         wrong.onlyKicad.push(...missed.map((v) => `${rule}: ${told(v)}`));
         if (!capped) wrong.onlyHere.push(...extra.map((f) => `${rule}: ${f.message}`));
-        wrong.figures.push(...m.figures.map(([f, v]) => `${rule}: ${f.message} ≠ ${actualOf(v)} · ${told(v)}`));
+        wrong.figures.push(...figures.map(([f, v]) => `${rule}: ${f.message} ≠ ${actualOf(v)} · ${told(v)}`));
       }
       const compared = new Set(Object.values(KICAD_SAYS).flat());
       wrong.unknownChecks.push(...new Set(theirs.map((v) => v.type).filter((t) => !compared.has(t) && !(t in NOT_COMPARED))));

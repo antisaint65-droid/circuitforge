@@ -28,7 +28,8 @@ while IFS=$'\t' read -r kind file; do
     sch) kicad-cli sch export netlist --format kicadsexpr -o "$out.net" "$file" > "$out.log" 2>&1 || echo "failed: $file" ;;
     pcb)
       # From version 8 KiCad can check a board without its window, and compare it with its schematic.
-      kicad-cli pcb drc --schematic-parity --severity-all --format json -o "$out.json" "$file" > "$out.log" 2>&1 || echo "failed: $file"
+      # Unless it is asked for all, it names only the first fault of each track.
+      kicad-cli pcb drc --all-track-errors --schematic-parity --severity-all --format json -o "$out.json" "$file" > "$out.log" 2>&1 || echo "failed: $file"
       ;;
     sym) kicad-cli sym export svg -o "$out" "$file" > "$out.log" 2>&1 || echo "failed: $file" ;;
     fp) kicad-cli fp export svg -o "$out" "$file" > "$out.log" 2>&1 || echo "failed: $file" ;;

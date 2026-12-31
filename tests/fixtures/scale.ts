@@ -10,7 +10,7 @@ import { createProjectDocument, type ProjectDocument } from '@/shared/project/mo
  * It is regular on purpose, so that twice the parts means twice the work.
  */
 export function scaleBoard(parts: number, options: { routed?: boolean; pour?: boolean; id?: string } = {}): ProjectDocument {
-  const { routed = true, pour = true, id = 'prj-scale' } = options;
+  const { routed = true, pour = true, id = 'prjscale' } = options;
   const doc = structuredClone(createProjectDocument({ name: `Scale ${parts}` }, 1));
   doc.id = id;
   const pins = 16;
