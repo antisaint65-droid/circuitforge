@@ -20,6 +20,7 @@ export interface BoardLook {
   substrate: number;
   parts: number;
   airwires: boolean;
+  unproven: boolean;
   /** Nanometres. Zero moves freely. */
   grid: number;
   cut: { axis: 'x' | 'y'; at: number } | null;
@@ -27,7 +28,7 @@ export interface BoardLook {
   wide: boolean;
 }
 const SOLID: Pick<BoardLook, 'layers' | 'solo' | 'exploded' | 'substrate' | 'parts' | 'cut'> = { layers: {}, solo: null, exploded: 0, substrate: 1, parts: 1, cut: null };
-export const DEFAULT_LOOK: BoardLook = { ...SOLID, tab: 'parts', selected: null, holeId: null, netId: null, airwires: true, grid: mm(0.5), camera: { preset: 'isometric' }, wide: false };
+export const DEFAULT_LOOK: BoardLook = { ...SOLID, tab: 'parts', selected: null, holeId: null, netId: null, airwires: true, unproven: false, grid: mm(0.5), camera: { preset: 'isometric' }, wide: false };
 
 const SHEER: Record<string, number> = { mask: 0.1, silkscreen: 0.3 };
 const INNER = 0.22;
@@ -72,4 +73,4 @@ export const useSession = create<BoardSession>()((set) => {
   };
 });
 
-export const viewOf = ({ layers, solo, exploded, substrate, parts, airwires, netId }: BoardLook): BoardView => ({ layers, solo, exploded, substrate, parts, airwires, netId });
+export const viewOf = ({ layers, solo, exploded, substrate, parts, airwires, unproven, netId }: BoardLook): BoardView => ({ layers, solo, exploded, substrate, parts, airwires, unproven, netId });

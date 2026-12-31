@@ -17,7 +17,7 @@ import { findRoom, firstOutline, roomOf, waitingParts } from '@/shared/pcb/place
 import { xray } from './state';
 
 const example = createFromTemplate('routed-board', { name: 'x' });
-const WHOLE: BoardView = { layers: {}, solo: null, exploded: 0, substrate: 1, parts: 1, airwires: true, netId: null };
+const WHOLE: BoardView = { layers: {}, solo: null, exploded: 0, substrate: 1, parts: 1, airwires: true, unproven: true, netId: null };
 
 const part = (over: Partial<ComponentDefinition>, plan: Partial<FootprintPlan>, body?: [number, number, number?]) => {
   const footprint: Footprint = {

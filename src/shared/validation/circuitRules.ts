@@ -308,13 +308,16 @@ export const CIRCUIT_RULES: readonly ProjectRule[] = [
         for (const pin of part.definition.pins) {
           const net = pin.type !== 'power_out' && supplyRole(pin)?.role === 'power' ? facts.netOf(part.component.id, pin.id) : undefined;
           // Imported parts call many pins power inputs. Only a net that is known to be a supply counts.
-          if (net && (net.kind === 'power' || (net.kind !== 'ground' && (pin.role || isSupplyName(pin.name)))) && net.pins.length > 1) fed.set(net, [...(fed.get(net) ?? []), { ...part, pin }]);
+          if (net && (net.kind === 'power' || (net.kind !== 'ground' && (pin.role || isSupplyName(pin.name)))) && net.pins.length > 1) {
+            if (!fed.has(net)) fed.set(net, []);
+            fed.get(net)!.push({ ...part, pin });
+          }
         }
       }
       return [...fed].flatMap(([net, chips]): Hit[] => {
         const held = facts.pinsOf(net).some((p) => p.kind === 'capacitor' && fitted(p) && across(facts, p, net) !== net);
         const names = [...new Set(chips.map((c) => c.component.reference))];
-        return held ? [] : [{ message: `${net.name} feeds ${list(names)} and has no capacitor on it.`, subjects: [ofNet(net), ...chips.filter((c, i) => chips.findIndex((x) => x.component === c.component) === i).map(ofPart)] }];
+        return held ? [] : [{ message: `${net.name} feeds ${list(names)} and has no capacitor on it.`, subjects: [ofNet(net), ...new Map(chips.map((c) => [c.component, ofPart(c)])).values()] }];
       });
     },
   },

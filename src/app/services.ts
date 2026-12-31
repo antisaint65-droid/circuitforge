@@ -16,7 +16,7 @@ import type { Services } from '@/shared/services/context';
 import { preference } from '@/shared/settings/model';
 import { createSettingsStore } from '@/shared/settings/store';
 import { createValidationService } from '@/shared/validation/service';
-import { connectRpc } from '@/shared/workers/rpc';
+import { runInWorker } from '@/shared/workers/rpc';
 import { applyAppearance } from './appearance';
 import { createOfflineSupport } from './offline';
 import { saveFile } from './platform';
@@ -27,33 +27,12 @@ const createValidationWorker = () =>
   new Worker(new URL('../shared/validation/validation.worker.ts', import.meta.url), { type: 'module' });
 
 /** Started for each import and stopped after it, so a large library leaves no memory behind. */
-async function readImportFiles(files: readonly ImportFile[], signal: AbortSignal): Promise<ImportBatch> {
-  let worker: Worker | null = null;
-  try {
-    worker = new Worker(new URL('../shared/library/import.worker.ts', import.meta.url), { type: 'module' });
-    signal.addEventListener('abort', () => worker?.terminate(), { once: true });
-    return (await connectRpc(worker).call('read', { files, now: Date.now() })) as ImportBatch;
-  } catch {
-    // The worker could not start or stopped. Reading here is slower but gives the same answer.
-    return readLibraryFiles(files, Date.now());
-  } finally {
-    worker?.terminate();
-  }
-}
+const readImportFiles = (files: readonly ImportFile[], signal: AbortSignal): Promise<ImportBatch> =>
+  runInWorker(() => new Worker(new URL('../shared/library/import.worker.ts', import.meta.url), { type: 'module' }), 'read', { files, now: Date.now() }, signal, () => readLibraryFiles(files, Date.now()));
 
 /** As above, for whole KiCad projects. The code for it is only downloaded, and only run, when it is asked for. */
-async function kicadJob<T>(method: 'read' | 'write', payload: object, signal: AbortSignal, here: () => Promise<T>): Promise<T> {
-  let worker: Worker | null = null;
-  try {
-    worker = new Worker(new URL('../shared/kicad/project.worker.ts', import.meta.url), { type: 'module' });
-    signal.addEventListener('abort', () => worker?.terminate(), { once: true });
-    return (await connectRpc(worker).call(method, { ...payload, now: Date.now() })) as T;
-  } catch {
-    return here();
-  } finally {
-    worker?.terminate();
-  }
-}
+const kicadJob = <T>(method: 'read' | 'write', payload: object, signal: AbortSignal, here: () => Promise<T>): Promise<T> =>
+  runInWorker(() => new Worker(new URL('../shared/kicad/project.worker.ts', import.meta.url), { type: 'module' }), method, { ...payload, now: Date.now() }, signal, here);
 const createKicadService = (resources: Services['resources']): KicadService => ({
   read: (files, design) =>
     resources.run({ kind: 'import', priority: 'normal' }, (signal) => kicadJob('read', { files, design }, signal, async () => (await import('@/shared/kicad/projectImport')).readKicadProject(files, Date.now(), design))),

@@ -34,6 +34,8 @@ export function LayersTab(props: { project: ProjectDocument; look: BoardLook; un
             </div>
           )}
           <Toggle label="Show connections still to route" checked={look.airwires} onChange={(airwires) => set({ airwires })} />
+          <Toggle label="Show connections not confirmed" checked={look.unproven} onChange={(unproven) => set({ unproven })} />
+          <p className="text-sm text-muted">Yellow lines have no copper yet. Dashed blue lines depend on a copper area whose fill is not worked out, so they may be open too.</p>
         </div>
       </Section>
       <Section title="Highlight a net">

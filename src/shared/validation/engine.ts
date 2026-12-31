@@ -16,15 +16,41 @@ const RANK: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
  * do not listen to that either.
  */
 export function validateProject(doc: ProjectDocument, rules: readonly Rule[] = CORE_RULES, onQuick?: (report: ValidationReport) => void): ValidationReport {
+  const steps = checkInSteps(doc, rules, onQuick !== undefined);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+    if (step.value) onQuick?.(step.value);
+  }
+}
+
+/**
+ * The same, one rule at a time, for whoever has something else to do in between.
+ * Yields after every rule: the quick half when that is ready, otherwise null.
+ */
+export function* checkInSteps(doc: ProjectDocument, rules: readonly Rule[] = CORE_RULES, halves = true): Generator<ValidationReport | null, ValidationReport> {
   const all = rules as readonly (Rule & Partial<ProjectRule>)[];
-  if (!onQuick) return describe(doc, all, runRules(doc, all));
-  const quick = runRules(doc, all.filter((r) => !r.heavy));
-  onQuick({ ...describe(doc, all, quick), partial: true });
-  const slow = runRules(doc, all.filter((r) => r.heavy));
+  const results = new Map<string, ValidationReport>();
   // In the rules' own order, so the answer is the same however it was reached.
-  const order = new Map(all.map((r, i) => [r.id, i]));
-  const findings = [...quick.findings, ...slow.findings].sort((a, b) => order.get(a.ruleId)! - order.get(b.ruleId)!);
-  return describe(doc, all, { ...tally(findings), failedRules: all.map((r) => r.id).filter((id) => quick.failedRules.includes(id) || slow.failedRules.includes(id)) });
+  const soFar = () => {
+    const ran = all.flatMap((r) => results.get(r.id) ?? []);
+    return describe(doc, all, { ...tally(ran.flatMap((r) => r.findings)), failedRules: ran.flatMap((r) => r.failedRules) });
+  };
+  for (const heavy of [false, true]) {
+    for (const rule of all) {
+      if (Boolean(rule.heavy) !== heavy) continue;
+      results.set(rule.id, runRules(doc, [rule]));
+      yield null;
+    }
+    if (halves && !heavy) yield { ...soFar(), partial: true };
+  }
+  return soFar();
+}
+
+/** For checks that had to be given up. What did not run is named, so nobody takes it for a clean result. */
+export function unfinished(quick: ValidationReport | null): ValidationReport {
+  const missing = CORE_RULES.filter((r) => !quick || r.heavy).map((r) => r.id);
+  return { ...(quick ?? tally([])), failedRules: [...(quick?.failedRules ?? []), ...missing], partial: true, stopped: true };
 }
 
 const HEAVY = new Set(CORE_RULES.filter((r) => r.heavy).map((r) => r.id));

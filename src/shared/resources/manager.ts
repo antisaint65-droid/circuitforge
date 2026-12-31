@@ -107,8 +107,9 @@ export function createResourceManager(source: DeviceConditionSource, policy: (co
   };
   source.subscribe(() => {
     budget = policy(source.read());
-    for (const listener of listeners) listener(budget);
+    // Waiting work first, so a listener that fails cannot hold it up.
     pump();
+    for (const listener of [...listeners]) listener(budget);
   });
 
   return {

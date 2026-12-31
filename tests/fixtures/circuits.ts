@@ -98,6 +98,9 @@ const track = (doc: ProjectDocument, netId: string, from: [number, number], to: 
   doc.pcb.tracks.push({ id: `t${doc.pcb.tracks.length}`, netId, layerId, width: mm(width), start: { x: mm(from[0]), y: mm(from[1]) }, end: { x: mm(to[0]), y: mm(to[1]) } });
 const via = (doc: ProjectDocument, netId: string, x: number, y: number, diameter = 0.6, drill = 0.3) => doc.pcb.vias.push({ id: `v${doc.pcb.vias.length}`, netId, position: { x: mm(x), y: mm(y) }, diameter: mm(diameter), drill: mm(drill) });
 const area = (doc: ProjectDocument, netId: string, [x, y, w, h]: [number, number, number, number], layerId = 'f-cu') => doc.pcb.zones.push({ id: `z${doc.pcb.zones.length}`, netId, layerId, outline: rectangleOutline(mm(w), mm(h), { x: mm(x), y: mm(y) }) });
+const JOINED: [[number, number], [number, number]] = [[11, 10], [19, 10]];
+/** One pad of each part on net A. */
+const joinPads = (doc: ProjectDocument) => doc.connectivity.nets[0]!.pins.push({ componentId: 'X1', pinId: 'p2' }, { componentId: 'X2', pinId: 'p1' });
 const drilled = (size: number, hole: number): PadPlan[] => [{ x: 0, y: 0, mount: 'through_hole', shape: 'circle', width: mm(size), height: mm(size), drill: mm(hole) }];
 const oshPark = (doc: ProjectDocument) => void (doc.guardrails.profile = structuredClone(FAB_PROFILES[0]!));
 
@@ -163,5 +166,6 @@ export const PAIRS: readonly Pair[] = [
   pair('zone-crosses-edge', 'a pour drawn past the edge', board({}, (d) => area(d, 'A', [-1, -1, 42, 32])), board({}, (d) => area(d, 'A', [0, 0, 40, 30])), 'reaches past the board edge'),
   pair('outside-profile', 'four layers for a two-layer service', board({}, (d) => (oshPark(d), (d.pcb.layers = createLayers(4)))), board({}, oshPark), 'The board has 4 copper layers, and OSH Park, 2 layers is for 2'),
   pair('not-routed', 'two pads with nothing between them', board({ X1: { x: 10, y: 10 }, X2: { x: 20, y: 10 } }, (d) => void d.connectivity.nets[0]!.pins.push({ componentId: 'X1', pinId: 'p2' }, { componentId: 'X2', pinId: 'p1' })), board({ X1: { x: 10, y: 10 }, X2: { x: 20, y: 10 } }, (d) => (d.connectivity.nets[0]!.pins.push({ componentId: 'X1', pinId: 'p2' }, { componentId: 'X2', pinId: 'p1' }), track(d, 'A', [11, 10], [19, 10]))), '1 connection is not routed yet'),
+  pair('joined-by-area', 'two pads that only a copper area joins', board({ X1: { x: 10, y: 10 }, X2: { x: 20, y: 10 } }, (d) => void (joinPads(d), area(d, 'A', [2, 2, 30, 20]))), board({ X1: { x: 10, y: 10 }, X2: { x: 20, y: 10 } }, (d) => (joinPads(d), area(d, 'A', [2, 2, 30, 20]), track(d, 'A', JOINED[0], JOINED[1]))), '1 connection depends on a copper area whose fill is not worked out, so it is not confirmed'),
   pair('track-current', '3 A down a 0.25 mm track', board({}, (d) => (track(d, 'A', [5, 10], [20, 10]), (d.connectivity.nets[0]!.maxCurrent = 3))), board({}, (d) => (track(d, 'A', [5, 10], [20, 10], 2), (d.connectivity.nets[0]!.maxCurrent = 3))), 'A is expected to carry 3 A'),
 ];

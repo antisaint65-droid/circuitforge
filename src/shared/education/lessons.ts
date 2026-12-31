@@ -153,6 +153,10 @@ export const LESSONS: Readonly<Record<string, Lesson>> = {
     title: 'Finishing the connections',
     body: 'A schematic says what should connect. On the board, copper has to make each of those connections real.',
   },
+  'rule:joined-by-area': {
+    title: 'An outline is not copper yet',
+    body: 'A copper area is drawn as an outline and filled later. The fill keeps away from other nets, so it can end up in separate pieces.',
+  },
   'rule:track-current': {
     title: 'Tracks are thin wires',
     body: 'Current heats a track. Wider or thicker copper runs cooler.',

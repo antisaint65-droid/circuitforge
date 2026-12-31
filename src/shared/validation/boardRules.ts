@@ -2,12 +2,13 @@ import type { Point } from '../core/geometry';
 import { formatLength } from '../core/units';
 import type { NetClass } from '../connectivity/model';
 import { areasOverlap, type Body, collectBodies, middleOf, overlapDepth } from '../pcb/bodies';
-import { boxOf, cutOutline, isInside, stackupOf } from '../pcb/board';
+import { type Box, boxOf, cutOutline, isInside, stackupOf } from '../pcb/board';
 import { closestSpot, collectCopper, type Copper, MET, outlineDistance } from '../pcb/copper';
 import { limitFor } from '../pcb/designRules';
 import { collectHoles, type Hole } from '../pcb/holes';
 import { countCopperLayers } from '../pcb/model';
-import { findAirwires } from '../pcb/ratsnest';
+import { nearPairs } from '../pcb/nearby';
+import { type Airwire, routingOf } from '../pcb/ratsnest';
 import type { ProjectDocument } from '../project/model';
 import { kindOf } from './facts';
 import type { Hit, ProjectRule, Subject } from './model';
@@ -47,14 +48,18 @@ const ofCopper = ({ id, kind, label }: Copper): Subject => ({ kind, id, label })
 const ofHole = (h: Hole): Subject => ({ kind: h.kind === 'mounting' ? 'item' : h.kind, id: h.id, label: h.label });
 const ofBody = (b: Body): Subject => ({ kind: 'component', id: b.component.id, label: b.component.reference });
 
+/** The placed part a pad belongs to. */
+const placementOf = (c: Copper) => c.id.slice(0, c.id.indexOf('/'));
+
 /** Parts whose every pad lies outside the board. */
 const strayParts = memo((doc) => {
   const edge = edgeOf(doc);
   if (edge.length < 3) return new Set<string>();
+  const padsOf = Map.groupBy(copperOf(doc).filter((c) => c.kind === 'pad'), placementOf);
   return new Set(
     bodiesOf(doc)
       .filter((b) => {
-        const pads = copperOf(doc).filter((c) => c.kind === 'pad' && c.id.startsWith(`${b.placed.id}/`));
+        const pads = padsOf.get(b.placed.id) ?? [];
         const spots = pads.length ? pads.map((p) => middleOf(p.outline)) : [b.placed.position];
         return spots.every((p) => !isInside(p, edge));
       })
@@ -62,21 +67,15 @@ const strayParts = memo((doc) => {
   );
 });
 
-interface Row {
-  minX: number;
-  maxX: number;
-}
-/** Calls `visit` for each pair that comes within `reach` sideways, without comparing everything with everything. */
-function pairs<T>(items: readonly T[], rowOf: (item: T) => Row, reach: number, visit: (a: T, b: T) => void): void {
-  const rows = items.map((item) => ({ item, ...rowOf(item) })).sort((a, b) => a.minX - b.minX);
-  let near: typeof rows = [];
-  for (const b of rows) {
-    near = near.filter((a) => a.maxX + reach >= b.minX);
-    for (const a of near) visit(a.item, b.item);
-    near.push(b);
-  }
-}
-const rowOfHole = (h: Hole): Row => ({ minX: Math.min(...h.outline.map((p) => p.x)) - h.radius, maxX: Math.max(...h.outline.map((p) => p.x)) + h.radius });
+const boxOfHole = (h: Hole): Box => {
+  const box = boxOf(h.outline)!;
+  return { minX: box.minX - h.radius, minY: box.minY - h.radius, maxX: box.maxX + h.radius, maxY: box.maxY + h.radius };
+};
+const namesOf = memo((doc) => new Map(doc.connectivity.nets.map((n) => [n.id, n.name])));
+
+/** How a count of missing connections is reported: once, with the nets it concerns. */
+const linksHit = (doc: ProjectDocument, wires: readonly Airwire[], message: (count: number) => string): Hit[] =>
+  wires.length ? [{ message: message(wires.length), subjects: [...new Set(wires.map((w) => w.netId))].map((id): Subject => ({ kind: 'net', id, label: namesOf(doc).get(id) ?? 'net' })), at: { point: wires[0]!.from } }] : [];
 
 export const BOARD_RULES: readonly ProjectRule[] = [
   {
@@ -91,7 +90,7 @@ export const BOARD_RULES: readonly ProjectRule[] = [
     check: (doc) =>
       doc.pcb.vias.flatMap((via): Hit[] => {
         const limit = limitFor(doc, 'via_diameter', targetOf(doc, via));
-        const name = doc.connectivity.nets.find((n) => n.id === via.netId)?.name ?? 'via';
+        const name = namesOf(doc).get(via.netId) ?? 'via';
         return limit && via.diameter < limit.minimum - MET
           ? [{ message: `A ${name} via is ${mmOf(via.diameter)} across; the minimum is ${mmOf(limit.minimum)}${by(limit.setBy)}.`, subjects: [{ kind: 'via', id: via.id, label: name }] }]
           : [];
@@ -151,7 +150,7 @@ export const BOARD_RULES: readonly ProjectRule[] = [
       const limit = limitFor(doc, 'hole_spacing', { netId: null, netClass: undefined, layerIds: targetOf(doc, { netId: null }).layerIds });
       const least = limit?.minimum ?? 0;
       const hits: Hit[] = [];
-      pairs(holesOf(doc), rowOfHole, least, (a, b) => {
+      nearPairs(holesOf(doc), boxOfHole, least, (a, b) => {
         const gap = outlineDistance(a.outline, b.outline) - a.radius - b.radius;
         if (gap > 0 && gap >= least - MET) return;
         const samePart = a.placementId !== null && a.placementId === b.placementId;
@@ -175,15 +174,27 @@ export const BOARD_RULES: readonly ProjectRule[] = [
     why: 'The drill cuts or frays copper that is too close, and a metal screw in the hole can touch it.',
     remedy: 'Move the copper away from the hole.',
     check: (doc) => {
-      const bare = holesOf(doc).filter((h) => !h.plated);
+      const bare = holesOf(doc).filter((h) => !h.plated).map((hole, order) => ({ hole, order, box: boxOfHole(hole) })).sort((a, b) => a.box.minX - b.box.minX);
       if (!bare.length) return [];
+      const widest = Math.max(...bare.map((h) => h.box.maxX - h.box.minX));
       const hits: Hit[] = [];
       for (const c of copperOf(doc)) {
         const limit = limitFor(doc, 'hole_clearance', targetOf(doc, c));
         const least = limit?.minimum ?? 0;
-        for (const h of bare) {
-          const row = rowOfHole(h);
-          if (c.box.minX - least > row.maxX || c.box.maxX + least < row.minX || (h.placementId !== null && c.id.startsWith(`${h.placementId}/`))) continue;
+        // Sorted by left edge: skip to the first hole that could reach this far.
+        let [low, high] = [0, bare.length];
+        while (low < high) {
+          const half = (low + high) >> 1;
+          if (bare[half]!.box.minX < c.box.minX - least - widest) low = half + 1;
+          else high = half;
+        }
+        const close: typeof bare = [];
+        for (let i = low; i < bare.length && bare[i]!.box.minX <= c.box.maxX + least; i++) {
+          const { box } = bare[i]!;
+          if (box.maxX >= c.box.minX - least && box.minY <= c.box.maxY + least && box.maxY >= c.box.minY - least) close.push(bare[i]!);
+        }
+        for (const { hole: h } of close.sort((a, b) => a.order - b.order)) {
+          if (h.placementId !== null && c.kind === 'pad' && placementOf(c) === h.placementId) continue;
           const gap = outlineDistance(c.outline, h.outline) - c.radius - h.radius;
           if (gap >= 0 && gap >= least - MET) continue;
           const at = { point: closestSpot(c.outline, h.outline), ...(c.layerIds.length === 1 && { layerId: c.layerIds[0]! }) };
@@ -216,7 +227,7 @@ export const BOARD_RULES: readonly ProjectRule[] = [
         return { line: [a, b], box: boxOf([a, b])! };
       });
       return copperOf(doc).flatMap((c): Hit[] => {
-        if (c.kind === 'pad' && stray.has(c.id.split('/')[0]!)) return [];
+        if (c.kind === 'pad' && stray.has(placementOf(c))) return [];
         const limit = limitFor(doc, 'edge_clearance', targetOf(doc, c))!;
         let gap = Number.POSITIVE_INFINITY;
         let point: Point | null = null;
@@ -275,7 +286,7 @@ export const BOARD_RULES: readonly ProjectRule[] = [
       // One pad and no known size is a test point or a mark, with nothing standing on it. It may still ask for room.
       const hasBody = (b: Body) => !(b.basis === 'estimated' && b.footprint.pads.length < 2);
       const shapeOf = (b: Body) => [...b.body, ...(b.courtyard?.hull ?? [])];
-      pairs(bodies, (b) => boxOf(shapeOf(b))!, 0, (a, b) => {
+      nearPairs(bodies, (b) => boxOf(shapeOf(b))!, 0, (a, b) => {
         if (a.placed.side !== b.placed.side) return;
         const names = `${a.component.reference} and ${b.component.reference}`;
         const subjects = [ofBody(a), ofBody(b)];
@@ -313,7 +324,7 @@ export const BOARD_RULES: readonly ProjectRule[] = [
     remedy: 'Draw the outlines so they do not overlap.',
     check: (doc) => {
       const hits: Hit[] = [];
-      const names = new Map(doc.connectivity.nets.map((n) => [n.id, n.name]));
+      const names = namesOf(doc);
       const zones = doc.pcb.zones.filter((z) => z.outline.length >= 3);
       zones.forEach((a, i) => {
         for (const b of zones.slice(i + 1)) {
@@ -349,7 +360,7 @@ export const BOARD_RULES: readonly ProjectRule[] = [
       return doc.pcb.zones.flatMap((z): Hit[] => {
         const out = z.outline.length >= 3 ? z.outline.find((p) => !isInside(p, edge) && outlineDistance([p], edge) > 1000) : undefined;
         if (!out) return [];
-        const name = doc.connectivity.nets.find((n) => n.id === z.netId)?.name ?? 'A';
+        const name = namesOf(doc).get(z.netId) ?? 'A';
         return [{ message: `The ${name} copper area reaches past the board edge.`, subjects: [{ kind: 'item', id: z.id, label: `${name} area` }, { kind: 'net', id: z.netId, label: name }], at: { point: out, layerId: z.layerId } }];
       });
     },
@@ -387,18 +398,22 @@ export const BOARD_RULES: readonly ProjectRule[] = [
     severity: 'info',
     assessment: 'definite',
     heavy: true,
-    explanation: 'Counts connections between placed pads that no track, via or copper area joins. A copper area counts as joining what lies inside its outline, although the real fill may be cut into pieces.',
+    explanation: 'Counts connections between placed pads that no track or via joins, and that no copper area could join either. Those that depend on a copper area are counted apart.',
     why: 'A board made now would leave these connections open.',
     remedy: 'Add the missing tracks, or place the board in KiCad and route it there.',
-    check: (doc) => {
-      const missing = Map.groupBy(findAirwires(doc), (w) => w.netId);
-      const names = new Map(doc.connectivity.nets.map((n) => [n.id, n.name]));
-      const total = [...missing.values()].reduce((n, w) => n + w.length, 0);
-      const [first] = missing.values();
-      return total
-        ? [{ message: `${total} ${total === 1 ? 'connection is' : 'connections are'} not routed yet.`, subjects: [...missing.keys()].map((id): Subject => ({ kind: 'net', id: id!, label: names.get(id!) ?? 'net' })), at: { point: first![0]!.from } }]
-        : [];
-    },
+    check: (doc) => linksHit(doc, routingOf(doc).open, (n) => `${n} ${n === 1 ? 'connection is' : 'connections are'} not routed yet.`),
+  },
+  {
+    id: 'joined-by-area',
+    title: 'Connections that depend on a copper area',
+    domain: 'drc',
+    severity: 'info',
+    assessment: 'unverified',
+    heavy: true,
+    explanation: 'Counts connections that no track or via completes and that only the outline of a copper area seems to join. The fill inside the outline is not worked out, so this shows neither that they are joined nor that they are open.',
+    why: 'Tracks and gaps can cut a fill into pieces or keep it away from a pad. The connection would then be open, although the outline covers it.',
+    remedy: 'Fill the areas and run the board checks in KiCad, or join these with tracks.',
+    check: (doc) => linksHit(doc, routingOf(doc).unproven, (n) => `${n} ${n === 1 ? 'connection depends' : 'connections depend'} on a copper area whose fill is not worked out, so ${n === 1 ? 'it is' : 'they are'} not confirmed.`),
   },
   {
     id: 'track-current',
@@ -414,9 +429,10 @@ export const BOARD_RULES: readonly ProjectRule[] = [
       if (!loaded.length) return [];
       const stack = stackupOf(doc.pcb);
       const coppers = doc.pcb.layers.filter((l) => l.kind === 'copper').map((l) => l.id);
+      const tracksOf = Map.groupBy(doc.pcb.tracks, (t) => t.netId);
       return loaded.flatMap((net): Hit[] => {
-        const worst = doc.pcb.tracks
-          .filter((t) => t.netId === net.id && coppers.includes(t.layerId))
+        const worst = (tracksOf.get(net.id) ?? [])
+          .filter((t) => coppers.includes(t.layerId))
           .map((track) => {
             const i = coppers.indexOf(track.layerId);
             const outer = i === 0 || i === coppers.length - 1;

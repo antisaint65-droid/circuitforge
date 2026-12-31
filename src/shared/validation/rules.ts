@@ -55,7 +55,10 @@ const ofItem = (id: string, label: string): Subject => ({ kind: 'item', id, labe
 
 const ofConflict = ({ a, b }: CopperConflict): Subject[] => [a, b].map(({ kind, id, label }) => ({ kind, id, label }));
 
-const duplicates = (ids: string[]): string[] => [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
+const duplicates = (ids: string[]): string[] => {
+  const seen = new Set<string>();
+  return [...new Set(ids.filter((id) => seen.size === seen.add(id).size))];
+};
 
 const FIRST_RULES: readonly ProjectRule[] = [
   {

@@ -3,6 +3,7 @@ import type { Point } from '../core/geometry';
 import type { ProjectDocument } from '../project/model';
 import type { Pad } from '../shapes/model';
 import { limitFor } from './designRules';
+import { nearPairs } from './nearby';
 import type { Placement } from './model';
 
 /**
@@ -199,7 +200,7 @@ const results = new WeakMap<ProjectDocument, CopperConflict[]>();
 export function findCopperConflicts(doc: ProjectDocument): CopperConflict[] {
   const cached = Object.isFrozen(doc) ? results.get(doc) : undefined;
   if (cached) return cached;
-  const items = collectCopper(doc).sort((a, b) => a.box.minX - b.box.minX);
+  const items = collectCopper(doc);
   const classById = new Map(doc.connectivity.netClasses.map((c) => [c.id, c]));
   const classOfNet = new Map(doc.connectivity.nets.map((n) => [n.id, classById.get(n.netClassId)]));
   const clearance = new Map(
@@ -208,29 +209,23 @@ export function findCopperConflicts(doc: ProjectDocument): CopperConflict[] {
   const reach = items.reduce((most, item) => Math.max(most, clearance.get(item)!.minimum), 0);
 
   const conflicts: CopperConflict[] = [];
-  let near: Copper[] = [];
-  for (const b of items) {
-    // Sorted by left edge, so anything ending too far to the left is finished with.
-    near = near.filter((a) => a.box.maxX + reach >= b.box.minX);
-    for (const a of near) {
-      if (a.group === b.group || a.box.minY - reach > b.box.maxY || b.box.minY - reach > a.box.maxY) continue;
-      const layerId = a.layerIds.find((layer) => b.layerIds.includes(layer));
-      if (layerId === undefined) continue;
-      const gap = outlineDistance(a.outline, b.outline) - a.radius - b.radius;
-      const [one, two] = [clearance.get(a)!, clearance.get(b)!];
-      const { minimum: required, setBy } = one.minimum >= two.minimum ? one : two;
-      // Pads of one part are spaced by its footprint, so only real contact counts there.
-      const samePart = a.kind === 'pad' && b.kind === 'pad' && a.id.split('/')[0] === b.id.split('/')[0];
-      // A pad with no connection that meets another pad of its own part is one piece of metal, drawn as two.
-      if (samePart && (a.netId === null || b.netId === null)) continue;
-      // One nanometre of slack absorbs rounding from rotation.
-      if (gap <= 1 || (!samePart && gap < required - MET)) {
-        const pick = ({ id, kind, label, netId }: Copper) => ({ id, kind, label, netId });
-        conflicts.push({ a: pick(a), b: pick(b), gap: Math.round(gap), required, setBy, at: closestSpot(a.outline, b.outline), layerId });
-      }
+  nearPairs(items, (item) => item.box, reach, (a, b) => {
+    if (a.group === b.group) return;
+    const layerId = a.layerIds.find((layer) => b.layerIds.includes(layer));
+    if (layerId === undefined) return;
+    const gap = outlineDistance(a.outline, b.outline) - a.radius - b.radius;
+    const [one, two] = [clearance.get(a)!, clearance.get(b)!];
+    const { minimum: required, setBy } = one.minimum >= two.minimum ? one : two;
+    // Pads of one part are spaced by its footprint, so only real contact counts there.
+    const samePart = a.kind === 'pad' && b.kind === 'pad' && a.id.split('/')[0] === b.id.split('/')[0];
+    // A pad with no connection that meets another pad of its own part is one piece of metal, drawn as two.
+    if (samePart && (a.netId === null || b.netId === null)) return;
+    // One nanometre of slack absorbs rounding from rotation.
+    if (gap <= 1 || (!samePart && gap < required - MET)) {
+      const pick = ({ id, kind, label, netId }: Copper) => ({ id, kind, label, netId });
+      conflicts.push({ a: pick(a), b: pick(b), gap: Math.round(gap), required, setBy, at: closestSpot(a.outline, b.outline), layerId });
     }
-    near.push(b);
-  }
+  });
   if (Object.isFrozen(doc)) results.set(doc, conflicts);
   return conflicts;
 }

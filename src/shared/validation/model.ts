@@ -93,6 +93,8 @@ export interface ValidationReport {
   counts: Record<Severity, number>;
   /** Rules this project muted, and what they would have said. Absent when none are. */
   muted?: { ruleId: string; title: string; count: number }[];
-  /** True while the slower board checks are still to come. */
+  /** True when some checks have not run: they are still to come, or `stopped` says they are not. */
   partial?: true;
+  /** The checks were given up. Those that did not run are in `failedRules`. */
+  stopped?: true;
 }

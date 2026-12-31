@@ -18,7 +18,7 @@ export function useChecks(project: ProjectDocument): ValidationReport | null {
   useEffect(
     () =>
       validation.watch(project, (report) =>
-        setResult((shown) => ({ projectId: project.id, report: report.partial && shown?.projectId === project.id ? carryOver(report, shown.report) : report })),
+        setResult((shown) => ({ projectId: project.id, report: report.partial && !report.stopped && shown?.projectId === project.id ? carryOver(report, shown.report) : report })),
       ),
     [project, validation],
   );

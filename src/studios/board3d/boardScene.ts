@@ -10,6 +10,7 @@ import {
   Group,
   InstancedMesh,
   LineBasicMaterial,
+  LineDashedMaterial,
   LineSegments,
   type Material,
   Matrix4,
@@ -31,7 +32,7 @@ import { boxOf, cutOutline, isInside, stackupOf } from '@/shared/pcb/board';
 import { collectCopper, type Copper } from '@/shared/pcb/copper';
 import { DEFAULT_APPEARANCE, type Placement } from '@/shared/pcb/model';
 import { minimumFor } from '@/shared/pcb/designRules';
-import { findAirwires } from '@/shared/pcb/ratsnest';
+import { type Airwire, routingOf } from '@/shared/pcb/ratsnest';
 import type { ProjectDocument } from '@/shared/project/model';
 import { type BoardItems, collectItems, contentBox, type PlacedPart } from './boardItems';
 import { buildPackage, type PartMaterial } from './packageGeometry';
@@ -62,6 +63,8 @@ export interface BoardView {
   substrate: number;
   parts: number;
   airwires: boolean;
+  /** Connections that only a copper area's outline seems to join. */
+  unproven: boolean;
   netId: string | null;
 }
 export type Target = { kind: 'part'; componentId: string } | { kind: 'net'; netId: string } | { kind: 'hole'; holeId: string };
@@ -141,6 +144,7 @@ export class BoardScene {
   private levels: Level[] = [];
   private barrels: Group | null = null;
   private wires: LineSegments | null = null;
+  private maybes: LineSegments | null = null;
   private doc: ProjectDocument | null = null;
   private items: BoardItems = { parts: [], shapeless: [], pads: [] };
   private drawn = new Map<string, Drawn>();
@@ -524,16 +528,24 @@ export class BoardScene {
   }
 
   private buildAirwires(doc: ProjectDocument): void {
-    const wires = findAirwires(doc);
-    if (!wires.length) return;
+    const { open, unproven } = routingOf(doc);
+    this.wires = this.linesOf(open, new LineBasicMaterial({ color: '#fff27a', depthTest: false, transparent: true, opacity: 0.9 }));
+    // Dashed and in another colour: nobody knows whether these are joined.
+    this.maybes = this.linesOf(unproven, new LineDashedMaterial({ color: '#7fd4ff', depthTest: false, transparent: true, opacity: 0.9, dashSize: 0.6, gapSize: 0.5 }));
+    this.maybes?.computeLineDistances();
+  }
+  private linesOf(wires: readonly Airwire[], look: LineBasicMaterial): LineSegments | null {
+    this.bin.keep(look);
+    if (!wires.length) return null;
     const z = this.thickness / 2 + 0.25;
     const points = wires.flatMap((w) => [...this.toScene(w.from), z, ...this.toScene(w.to), z]);
     const geometry = this.bin.keep(new BufferGeometry());
     geometry.setAttribute('position', new BufferAttribute(Float32Array.from(points), 3));
-    this.wires = new LineSegments(geometry, this.bin.keep(new LineBasicMaterial({ color: '#fff27a', depthTest: false, transparent: true, opacity: 0.9 })));
-    this.wires.renderOrder = 20;
-    this.wires.raycast = () => undefined;
-    this.root.add(this.wires);
+    const lines = new LineSegments(geometry, look);
+    lines.renderOrder = 20;
+    lines.raycast = () => undefined;
+    this.root.add(lines);
+    return lines;
   }
 
   // ── What the person is looking at ───────────────────────────────────────
@@ -561,6 +573,7 @@ export class BoardScene {
       this.barrels.visible = seen;
     }
     if (this.wires) this.wires.visible = view.airwires && view.exploded < 0.02;
+    if (this.maybes) this.maybes.visible = view.unproven && view.exploded < 0.02;
     this.highlight(view.netId);
     if (this.selected) this.selected.group.position.z = this.partLevel(this.selected.id);
   }
@@ -814,6 +827,7 @@ export class BoardScene {
     this.levels = [];
     this.barrels = null;
     this.wires = null;
+    this.maybes = null;
     this.drawn.clear();
     this.selected = null;
     this.highlighted = null;

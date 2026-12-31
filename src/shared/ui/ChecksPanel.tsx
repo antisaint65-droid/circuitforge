@@ -30,7 +30,7 @@ export function ChecksPanel({ project, place }: { project: ProjectDocument; plac
   const report = useChecks(project);
   const groups = useMemo(() => [...Map.groupBy(report?.findings ?? [], (f) => `${f.ruleId}/${f.severity}/${f.assessment}`).values()], [report]);
   if (!report) return <p className="text-muted">Running checks…</p>;
-  const { counts, findings, failedRules, muted = [], partial } = report;
+  const { counts, findings, failedRules, muted = [], partial, stopped } = report;
   const lessons = new Set<string>();
   const hidden = muted.reduce((n, m) => n + m.count, 0);
   return (
@@ -39,13 +39,16 @@ export function ChecksPanel({ project, place }: { project: ProjectDocument; plac
         {project.components.length === 0 && findings.length === 0
           ? 'Nothing to check yet. Add parts to the design first.'
           : findings.length === 0
-            ? partial
-              ? 'Checking…'
-              : 'No problems found by the current checks.'
+            ? stopped || failedRules.length > 0
+              ? 'Not everything was checked.'
+              : partial
+                ? 'Checking…'
+                : 'No problems found by the current checks.'
             : [plural(counts.error, 'error'), plural(counts.warning, 'warning'), plural(counts.info, 'note')].join(', ')}
       </p>
-      {partial && <p className="mt-1 text-sm text-muted">Still checking the board. This list may change.</p>}
-      {failedRules.length > 0 && <p className="mt-2 text-warn">These checks could not run: {failedRules.join(', ')}.</p>}
+      {stopped && <p className="mt-2 text-warn">The checks took too long and were stopped. What is missing from this list was not judged. They start again when you change the design or open it again.</p>}
+      {partial && !stopped && <p className="mt-1 text-sm text-muted">Still checking the board. This list may change.</p>}
+      {failedRules.length > 0 && <p className="mt-2 text-warn">{stopped ? `${failedRules.length} checks did not finish` : 'These checks could not run'}: {failedRules.join(', ')}.</p>}
       {muted.length > 0 && (
         <p data-testid="muted" className="mt-2 text-warn">
           {plural(muted.length, 'check')} muted in this project, hiding {plural(hidden, 'finding')}: {muted.map((m) => `${m.title} (${m.count})`).join(', ')}.
