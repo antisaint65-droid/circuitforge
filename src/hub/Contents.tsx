@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { findPin } from '@/shared/connectivity/connection';
 import type { ProjectDocument } from '@/shared/project/model';
 import { Section } from '@/shared/ui/controls';
@@ -38,14 +38,18 @@ export function Contents({ project }: { project: ProjectDocument }) {
 }
 
 function Group<T>(props: { title: string; empty: string; items: readonly T[]; children: (item: T) => ReactNode }) {
+  // A closed list costs nothing. On a large project, filling it took longer than the edit that caused it.
+  const [open, setOpen] = useState(false);
   return (
-    <details className="self-start rounded-lg border border-line bg-panel">
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="self-start rounded-lg border border-line bg-panel">
       <summary className="flex min-h-12 items-center px-4 font-semibold">{props.title}</summary>
-      <ul className="divide-y divide-line px-4 pb-2">
-        {props.items.slice(0, SHOWN).map(props.children)}
-        {props.items.length === 0 && <li className="py-2 text-muted">{props.empty}</li>}
-        {props.items.length > SHOWN && <li className="py-2 text-muted">And {props.items.length - SHOWN} more.</li>}
-      </ul>
+      {open && (
+        <ul className="divide-y divide-line px-4 pb-2">
+          {props.items.slice(0, SHOWN).map(props.children)}
+          {props.items.length === 0 && <li className="py-2 text-muted">{props.empty}</li>}
+          {props.items.length > SHOWN && <li className="py-2 text-muted">And {props.items.length - SHOWN} more.</li>}
+        </ul>
+      )}
     </details>
   );
 }

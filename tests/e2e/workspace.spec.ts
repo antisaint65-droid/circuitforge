@@ -222,7 +222,7 @@ test('appearance and performance settings change the app and are remembered', as
   expect(await background()).not.toBe(dark);
   await page.getByText('Reduced', { exact: true }).first().click();
   await expect(page.getByTestId('budget')).toContainText('full rendering');
-  await page.getByText('Battery saver').click();
+  await page.getByText('Performance', { exact: true }).last().click();
   await expect(page.getByTestId('budget')).toContainText('reduced rendering, up to 1 heavy job at once, background work paused');
   await expect(root).toHaveAttribute('data-quality', 'reduced');
   await page.getByLabel('Studio', { exact: true }).selectOption('mechanical');

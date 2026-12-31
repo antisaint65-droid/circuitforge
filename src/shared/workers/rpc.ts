@@ -8,8 +8,25 @@ interface Request {
   method: string;
   payload: unknown;
 }
-type Reply = { id: number; progress: unknown } | { id: number; ok: true; value: unknown } | { id: number; ok: false; error: string };
-const wordsOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+interface Failure {
+  message: string;
+  code?: string;
+}
+type Reply = { id: number; progress: unknown } | { id: number; ok: true; value: unknown } | { id: number; ok: false; error: Failure };
+
+/** An error with a code that code can act on. It keeps the code on its way out of a worker. */
+export class WorkerError extends Error {
+  constructor(message: string, readonly code: string = 'failed') {
+    super(message);
+    this.name = 'WorkerError';
+  }
+}
+const failureOf = (error: unknown): Failure => (error instanceof WorkerError ? { message: error.message, code: error.code } : { message: error instanceof Error ? error.message : String(error) });
+
+/** Hands these buffers over with an answer instead of copying them. Whoever answers cannot use them afterwards. */
+export class Transfer<T> {
+  constructor(readonly value: T, readonly buffers: ArrayBuffer[]) {}
+}
 
 export function serveRpc(port: Pick<Port, 'postMessage' | 'addEventListener'>, handlers: Record<string, Handler>): void {
   port.addEventListener('message', async (event) => {
@@ -17,11 +34,12 @@ export function serveRpc(port: Pick<Port, 'postMessage' | 'addEventListener'>, h
     try {
       const handler = handlers[method];
       if (!handler) throw new Error(`Unknown worker method "${method}"`);
-      const value = await handler(payload as never, (progress) => port.postMessage({ id, progress } satisfies Reply));
-      port.postMessage({ id, ok: true, value } satisfies Reply);
+      const answer = await handler(payload as never, (progress) => port.postMessage({ id, progress } satisfies Reply));
+      if (answer instanceof Transfer) port.postMessage({ id, ok: true, value: answer.value } satisfies Reply, answer.buffers);
+      else port.postMessage({ id, ok: true, value: answer } satisfies Reply);
     } catch (error) {
       // Also when the answer itself could not be sent: silence would leave the caller waiting.
-      port.postMessage({ id, ok: false, error: wordsOf(error) } satisfies Reply);
+      port.postMessage({ id, ok: false, error: failureOf(error) } satisfies Reply);
     }
   });
 }
@@ -46,10 +64,10 @@ export function connectRpc(port: Port): RpcConnection {
     if ('progress' in reply) return waiting?.onProgress?.(reply.progress);
     pending.delete(reply.id);
     if (reply.ok) waiting?.resolve(reply.value);
-    else waiting?.reject(new Error(reply.error));
+    else waiting?.reject(new WorkerError(reply.error.message, reply.error.code));
   };
   // A worker that fails to load reports it here, not as a reply. An unreadable reply cannot be matched to its call.
-  const onFailure = () => close(new Error('The background worker stopped'));
+  const onFailure = () => close(new WorkerError('The background worker stopped', 'worker-stopped'));
   const listening = [['message', onMessage], ['error', onFailure], ['messageerror', onFailure]] as const;
   const close = (reason: Error) => {
     if (closed) return;

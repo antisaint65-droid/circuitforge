@@ -1,4 +1,4 @@
-import { bytes, floats, type Infer, int, list, object, oneOf, positiveInt, str } from '../core/schema';
+import { bytes, floats, type Infer, int, list, object, oneOf, optional, positiveInt, str } from '../core/schema';
 
 /**
  * Large files that belong to a project: simulation results, built firmware, and
@@ -26,8 +26,11 @@ export const simulationResultSchema = object({
   engineVersion: str,
   /** Ids of the faults that were switched on. */
   faultIds: list(str),
+  /** SHA-256 of the circuit it was made from. Without one, nobody can say whether it still fits, so it counts as out of date. */
+  circuitDigest: optional(str),
   axis: object({ name: str, unit: str, values: floats }),
-  traces: list(object({ probeId: str, unit: str, values: floats })),
+  /** `imaginary` for complex values, and `meaning` for what an amplitude is: a peak or RMS. */
+  traces: list(object({ probeId: str, unit: str, values: floats, imaginary: optional(floats), meaning: optional(str) })),
   /** Convergence trouble and missing models are reported, never hidden. */
   warnings: list(str),
 });

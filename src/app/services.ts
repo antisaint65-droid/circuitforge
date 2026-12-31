@@ -1,3 +1,4 @@
+import { createBenchmarkService } from '@/shared/benchmark/service';
 import { createProgressStore } from '@/shared/education/progress';
 import { createEngineeringCore } from '@/shared/engineering/api';
 import { type ImportBatch, type ImportFile, readLibraryFiles } from '@/shared/library/exchange';
@@ -15,9 +16,11 @@ import type { KicadService } from '@/shared/kicad/service';
 import type { Services } from '@/shared/services/context';
 import { preference } from '@/shared/settings/model';
 import { createSettingsStore } from '@/shared/settings/store';
+import { createSimulationService } from '@/shared/simulation/service';
 import { createValidationService } from '@/shared/validation/service';
 import { runInWorker } from '@/shared/workers/rpc';
 import { applyAppearance } from './appearance';
+import { deviceFacts, onlyOneTab, removeDatabase } from './device';
 import { createOfflineSupport } from './offline';
 import { saveFile } from './platform';
 import { createBrowserJournal, instantStorage, onPageLeaving } from './recovery';
@@ -25,6 +28,20 @@ import { STUDIOS } from './studios';
 
 const createValidationWorker = () =>
   new Worker(new URL('../shared/validation/validation.worker.ts', import.meta.url), { type: 'module' });
+
+const BENCHMARK_STORAGE = 'circuitforge-benchmark';
+/** When the next picture is drawn. A hidden page draws none, so then only a moment passes. */
+const nextPicture = () =>
+  new Promise<number>((resolve) => {
+    const late = setTimeout(() => resolve(performance.now()), 5000);
+    requestAnimationFrame(() => {
+      clearTimeout(late);
+      resolve(performance.now());
+    });
+  });
+
+/** A worker that never answers must not hold up every import after it. Real files take seconds. */
+const FILE_LIMIT = 300_000;
 
 /** Started for each import and stopped after it, so a large library leaves no memory behind. */
 const readImportFiles = (files: readonly ImportFile[], signal: AbortSignal): Promise<ImportBatch> =>
@@ -35,9 +52,9 @@ const kicadJob = <T>(method: 'read' | 'write', payload: object, signal: AbortSig
   runInWorker(() => new Worker(new URL('../shared/kicad/project.worker.ts', import.meta.url), { type: 'module' }), method, { ...payload, now: Date.now() }, signal, here);
 const createKicadService = (resources: Services['resources']): KicadService => ({
   read: (files, design) =>
-    resources.run({ kind: 'import', priority: 'normal' }, (signal) => kicadJob('read', { files, design }, signal, async () => (await import('@/shared/kicad/projectImport')).readKicadProject(files, Date.now(), design))),
+    resources.run({ kind: 'import', priority: 'normal', maxRunMs: FILE_LIMIT }, (signal) => kicadJob('read', { files, design }, signal, async () => (await import('@/shared/kicad/projectImport')).readKicadProject(files, Date.now(), design))),
   write: (project) =>
-    resources.run({ kind: 'import', priority: 'normal' }, (signal) => kicadJob('write', { project }, signal, async () => (await import('@/shared/kicad/projectExport')).exportKicadProject(project, Date.now()))),
+    resources.run({ kind: 'export', priority: 'normal', maxRunMs: FILE_LIMIT }, (signal) => kicadJob('write', { project }, signal, async () => (await import('@/shared/kicad/projectExport')).exportKicadProject(project, Date.now()))),
 });
 
 /** The composition root: the one place where interfaces meet implementations. */
@@ -57,7 +74,7 @@ export async function createServices(): Promise<Services> {
   const device = createBrowserConditions();
   const chosen = () => {
     const current = settings.getState().settings;
-    return { rendering: preference(current, 'rendering'), performance: preference(current, 'performance') };
+    return { rendering: preference(current, 'rendering'), profile: preference(current, 'profile') };
   };
   const resources = createResourceManager(
     {
@@ -73,7 +90,7 @@ export async function createServices(): Promise<Services> {
   const repository = createProjectRepository(driver);
   const projects = createProjectStore(repository, createBrowserJournal());
   const validation = createValidationService(createValidationWorker, resources);
-  const library = createComponentLibrary(createLibraryRepository(driver), (files) => resources.run({ kind: 'import', priority: 'normal' }, (signal) => readImportFiles(files, signal)));
+  const library = createComponentLibrary(createLibraryRepository(driver), (files) => resources.run({ kind: 'import', priority: 'normal', maxRunMs: FILE_LIMIT }, (signal) => readImportFiles(files, signal)));
   const records = createRecordRepository(driver);
   const services: Services = {
     projects,
@@ -86,6 +103,36 @@ export async function createServices(): Promise<Services> {
     kicad: createKicadService(resources),
     records,
     resources,
+    // The place for an engine. None is installed: see docs/SIMULATION.md.
+    simulation: createSimulationService(null, resources, () => projects.getState().current),
+    benchmark: createBenchmarkService({
+      diary: instantStorage(),
+      alone: (work) => onlyOneTab(BENCHMARK_STORAGE, work),
+      device: () => deviceFacts(settings.getState().settings),
+      removeStorage: () => removeDatabase(BENCHMARK_STORAGE),
+      tools: async () => ({
+        // A database of its own. The person's projects are in another one, which the test is never given.
+        openStore: async () => createProjectStore(createProjectRepository(await createIndexedDbDriver(BENCHMARK_STORAGE))),
+        removeStorage: () => removeDatabase(BENCHMARK_STORAGE),
+        createValidationWorker,
+        createLoadWorker: () => new Worker(new URL('../shared/benchmark/synthetic.worker.ts', import.meta.url), { type: 'module' }),
+        resources,
+        draw: (await STUDIOS.find((s) => s.measure)?.measure?.().catch(() => null)) ?? null,
+        device: deviceFacts(settings.getState().settings),
+        isHidden: () => document.hidden,
+        onHidden: (tell) => {
+          const look = () => document.hidden && tell();
+          document.addEventListener('visibilitychange', look);
+          return () => document.removeEventListener('visibilitychange', look);
+        },
+        nextPicture,
+        memoryMb: () => {
+          const used = (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
+          return used === undefined ? null : used / 1e6;
+        },
+        now: () => performance.now(),
+      }),
+    }),
     studios: STUDIOS,
     storageDurable: driver.durable,
     saveFile,

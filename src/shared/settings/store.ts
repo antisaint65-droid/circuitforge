@@ -77,7 +77,7 @@ export function createSettingsStore(driver: StorageDriver, pending?: PendingStor
         else set({ settings: readSettings(stored) });
       },
       setUnits: (units) => update({ ...get().settings, units }),
-      setPreference: (key, value) => update({ ...get().settings, [key]: value }),
+      setPreference: (key, value) => update({ ...get().settings, [key]: value, ...(key === 'profile' && { performance: value === 'performance' ? ('saver' as const) : ('balanced' as const) }) }),
       setStudioSetting: (studio, change) => {
         const { settings } = get();
         update({ ...settings, studios: { ...settings.studios, [studio]: { ...settings.studios?.[studio], ...change } } });

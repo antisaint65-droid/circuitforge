@@ -120,6 +120,39 @@ async function firstEdit(page: Page, id: string) {
   await expect(button(page, /^Undo /)).toBeEnabled();
 }
 
+/** An edit goes through every safeguard before it is accepted. Undo, which the next test uses, does not. */
+for (const parts of [25, ...SIZES]) {
+  test(`one real edit on a board with ${parts} chips`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await listen(page);
+    const before = Date.now();
+    await open(page, parts);
+    const opened = Date.now() - before;
+    await slow(page, SLOWER);
+    const field = page.getByLabel('Minimum gap to board edge');
+    const figures: { accepted: number; picture: number; block: number; checks: number }[] = [];
+    for (const value of ['0.31', '0.32', '0.33']) {
+      await field.fill(value);
+      await fresh(page);
+      const [accepted, picture] = await page.evaluate(async () => {
+        const start = performance.now();
+        (document.activeElement as HTMLElement).blur();
+        const done = performance.now() - start;
+        await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+        return [done, performance.now() - start] as const;
+      });
+      await expect.poll(async () => (await seen(page)).asked.at(-1)?.done ?? null, { timeout: 60_000 }).not.toBeNull();
+      await expect(page.getByRole('banner').getByRole('status')).toHaveText('Saved', { timeout: 30_000 });
+      await page.waitForTimeout(500);
+      const now = await seen(page);
+      figures.push({ accepted, picture, block: now.longest, checks: now.asked.at(-1)!.done! - now.asked.at(-1)!.at });
+    }
+    const middle = (key: keyof (typeof figures)[number]) => figures.map((f) => f[key]).sort((a, b) => a - b)[1]!;
+    console.log(`LOAD ${parts} chips, a real edit · page slowed ${SLOWER}x · opened and checked, not slowed: ${ms(opened)} · accepted after ${ms(middle('accepted'))}, next picture after ${ms(middle('picture'))}, longest block ${ms(middle('block'))}, all checks ${ms(middle('checks'))}`);
+    await expect(field).toHaveValue('0.33');
+  });
+}
+
 for (const parts of SIZES) {
   test(`checks follow quick edits on a board with ${parts} chips`, async ({ page }, info) => {
     test.setTimeout(240_000);

@@ -10,6 +10,9 @@ import type { DeviceResourceManager } from '@/shared/resources/manager';
 import { BoardScene, type BoardView, distanceToFit, type Quality, type Target } from './boardScene';
 import { ModelShelf, type ModelState } from './models';
 
+/** For the performance test. Here, so that Three.js stays in this one file. */
+export { measure } from './measure';
+
 /**
  * The only file the studio loads Three.js through. It draws the project and
  * reports what the person touched. It saves nothing itself: moves come out of
@@ -33,6 +36,10 @@ export interface View3DProps {
   /** Ringed on the board. */
   mark: Point | null;
   quality: Quality;
+  /** The sharpest picture allowed, in dots for each point of the screen. */
+  sharpest: number;
+  /** Heavy work is running: draw less for now. Unlike `quality`, this changes without starting the picture again. */
+  eased: boolean;
   /** The page is hidden: draw nothing. */
   paused: boolean;
   still: boolean;
@@ -62,12 +69,13 @@ const AROUND = [[11, 0], [-11, 0], [0, 11], [0, -11], [8, 8], [-8, 8], [8, -8], 
 
 export default function View3D(props: View3DProps) {
   const frame = useRef<HTMLDivElement>(null);
-  const { quality, paused } = props;
+  const { quality, paused, sharpest, eased } = props;
   return (
     <div
       ref={frame}
       data-testid="board-view"
       data-quality={quality}
+      data-eased={eased || undefined}
       role="application"
       aria-label="3D view of the board. Arrow keys move the selected part, and R turns it."
       tabIndex={0}
@@ -81,7 +89,7 @@ export default function View3D(props: View3DProps) {
         // How a picture is smoothed is fixed when it starts, so another quality is another picture.
         key={quality}
         frameloop={paused ? 'never' : 'demand'}
-        dpr={quality === 'full' ? [1, 2] : 1}
+        dpr={quality === 'full' && !eased ? [1, sharpest] : 1}
         shadows={quality === 'full' ? 'percentage' : false}
         gl={{ antialias: quality === 'full', alpha: false, powerPreference: quality === 'full' ? 'high-performance' : 'low-power' }}
         camera={{ fov: FOV, near: 1, far: 4000, position: [60, -90, 90], up: [0, 0, 1] }}
@@ -122,18 +130,19 @@ function onKey({ project, selected, grid, onMove, onTurn, onPick }: View3DProps,
 }
 
 function Stage(props: View3DProps & { frame: RefObject<HTMLDivElement | null> }) {
-  const { api, resources, project, view, selected, cut, camera: asked, mark, quality, still, frame } = props;
+  const { api, resources, project, view, selected, cut, camera: asked, mark, quality, still, frame, eased, sharpest } = props;
   const { gl, scene, camera, size, invalidate } = useThree();
   const latest = useRef(props);
   latest.current = props;
   const [loaded, setLoaded] = useState(0);
 
-  /** On a phone that is saving power, at most 30 pictures a second. */
+  /** On a phone that is saving power or busy, at most 30 pictures a second. */
   const redraw = useMemo(() => {
-    if (quality === 'full') return () => invalidate();
     let last = 0;
     let waiting: ReturnType<typeof setTimeout> | null = null;
     return () => {
+      // Asked each time, because this function must stay the same one while a finger is dragging.
+      if (quality === 'full' && !latest.current.eased) return invalidate();
       if (waiting) return;
       waiting = setTimeout(() => {
         waiting = null;
@@ -225,6 +234,27 @@ function Stage(props: View3DProps & { frame: RefObject<HTMLDivElement | null> })
     board.mark(mark);
     invalidate();
   }, [board, mark, project, loaded, invalidate]);
+  // While other work is heavy, shadows are drawn again only when something in the picture changes.
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = !eased;
+    gl.shadowMap.needsUpdate = true;
+    invalidate();
+  }, [gl, eased, invalidate]);
+  useEffect(() => {
+    gl.shadowMap.needsUpdate = true;
+  }, [gl, project, view, selected, cut, loaded]);
+  // Sharper shadows where the profile allows a sharper picture.
+  useEffect(() => {
+    const key = scene.userData.key as DirectionalLight | undefined;
+    if (!key?.castShadow) return;
+    const dots = sharpest > 2 ? 2048 : 1024;
+    if (key.shadow.mapSize.x === dots) return;
+    key.shadow.mapSize.set(dots, dots);
+    key.shadow.map?.dispose();
+    key.shadow.map = null;
+    gl.shadowMap.needsUpdate = true;
+    invalidate();
+  }, [gl, scene, sharpest, quality, invalidate]);
   useEffect(() => {
     const { width, depth } = board.size;
     // Keeps the left or far part, and opens the near side to the camera.

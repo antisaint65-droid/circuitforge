@@ -18,4 +18,4 @@ Simulate the circuit and measure it with virtual instruments.
 
 ## Notes for whoever builds it
 
-Implement `SimulationEngine` from `shared/simulation/engine.ts`, in a worker. A run takes a neutral netlist, never the project document.
+Start runs through `services.simulation`, with a snapshot from `takeSnapshot`, never the project document. How to add an engine is in `docs/SIMULATION.md`. AC voltage comes first: see `docs/AC_VOLTAGE.md`.

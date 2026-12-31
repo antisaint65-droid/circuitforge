@@ -1,10 +1,11 @@
 import { newId } from '../core/id';
 import { err, ok, type Result } from '../core/result';
-import { checkStrict } from '../core/schema';
+import { checkStrict, strictProblems } from '../core/schema';
 import type { StorageDriver, StorageTransaction } from '../persistence/driver';
 import { needsMigration, readProjectDocument } from './migrations';
 import {
   InvalidProjectError,
+  PROJECT_FORMAT_VERSION,
   newProjectId,
   type ProjectDocument,
   projectDocumentSchema,
@@ -42,8 +43,11 @@ export interface ProjectRepository {
   /** Stored data exactly as it is, for rescuing a project that no longer opens. */
   readRaw(id: string): Promise<unknown>;
   add(doc: ProjectDocument): Promise<ProjectDocument>;
-  /** Writes only if `doc.revision` still matches what is stored. `changes` goes in the revision log. */
-  save(doc: ProjectDocument, changes?: RevisionChange[]): Promise<Result<ProjectDocument, SaveFailure>>;
+  /**
+   * Writes only if `doc.revision` still matches what is stored. `changes` goes in the revision log.
+   * `onCheckpoint` is called when the save also kept the original from before an upgrade.
+   */
+  save(doc: ProjectDocument, changes?: RevisionChange[], onCheckpoint?: () => void): Promise<Result<ProjectDocument, SaveFailure>>;
   /** What each save changed, newest first. */
   listRevisions(projectId: string): Promise<ProjectRevision[]>;
   markOpened(id: string): Promise<void>;
@@ -66,8 +70,8 @@ export function createProjectRepository(driver: StorageDriver, now: () => number
     parentRevision: number | null,
     lastOpenedAt?: number,
   ) => {
-    const checked = checkStrict(projectDocumentSchema, doc);
-    if (!checked.ok) throw new InvalidProjectError(checked.error);
+    const problems = strictProblems(projectDocumentSchema, doc);
+    if (problems.length) throw new InvalidProjectError(problems);
     const existing = (await tx.get('summaries', doc.id)) as ProjectSummary | undefined;
     await tx.put('projects', doc.id, doc);
     await tx.put('summaries', doc.id, summarize(doc, lastOpenedAt ?? existing?.lastOpenedAt ?? now()));
@@ -83,6 +87,17 @@ export function createProjectRepository(driver: StorageDriver, now: () => number
     };
     await tx.put('revisions', revisionKey(doc.id, doc.revision), entry);
     if (doc.revision >= REVISION_LOG_LIMIT) await tx.delete('revisions', revisionKey(doc.id, doc.revision - REVISION_LOG_LIMIT));
+  };
+  /**
+   * True when the log proves that what is stored has this revision and the
+   * current format. Reading the whole project back, only to look at those two,
+   * takes longer than everything else in a save. Every write logs its revision
+   * in the same step, and revisions go up by one, so the newest entry speaks for
+   * the project. Without that proof, the caller reads the project itself.
+   */
+  const isStillAt = async (tx: StorageTransaction, doc: ProjectDocument): Promise<boolean> => {
+    const [summary, here, next] = [await tx.get('summaries', doc.id), await tx.get('revisions', revisionKey(doc.id, doc.revision)), await tx.get('revisions', revisionKey(doc.id, doc.revision + 1))];
+    return summary !== undefined && next === undefined && (here as ProjectRevision | undefined)?.formatVersion === PROJECT_FORMAT_VERSION;
   };
   const read = async (tx: StorageTransaction, id: string): Promise<Result<ProjectDocument>> => {
     const raw = await tx.get('projects', id);
@@ -125,19 +140,27 @@ export function createProjectRepository(driver: StorageDriver, now: () => number
         return stored;
       }),
 
-    save: (doc, changes = note('Edit')) =>
-      driver.transaction(['projects', 'summaries', 'checkpoints', 'revisions'], 'write', async (tx) => {
-        const current = (await tx.get('projects', doc.id)) as ProjectDocument | undefined;
-        if (!current) return err('missing' as const);
-        if (current.revision !== doc.revision) return err('conflict' as const);
-        // The first save after an upgrade replaces the old format, so keep the original beside it.
-        if (needsMigration(current)) {
-          await putCheckpoint(tx, current, 'Before upgrade to a newer format', true, current);
+    async save(doc, changes = note('Edit'), onCheckpoint) {
+      let made = false;
+      const saved = await driver.transaction(['projects', 'summaries', 'checkpoints', 'revisions'], 'write', async (tx) => {
+        if (!(await isStillAt(tx, doc))) {
+          const current = (await tx.get('projects', doc.id)) as ProjectDocument | undefined;
+          if (!current) return err('missing' as const);
+          if (current.revision !== doc.revision) return err('conflict' as const);
+          // The first save after an upgrade replaces the old format, so keep the original beside it.
+          if (needsMigration(current)) {
+            await putCheckpoint(tx, current, 'Before upgrade to a newer format', true, current);
+            made = true;
+          }
         }
         const stored = { ...doc, revision: doc.revision + 1, updatedAt: now() };
         await write(tx, stored, changes, doc.revision);
         return ok(stored);
-      }),
+      });
+      // Only once it is really there.
+      if (made) onCheckpoint?.();
+      return saved;
+    },
 
     listRevisions: (projectId) =>
       driver.transaction(['revisions'], 'read', async (tx) =>

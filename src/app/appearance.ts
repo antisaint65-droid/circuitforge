@@ -14,7 +14,8 @@ export function applyAppearance(settings: SettingsStore, resources: DeviceResour
     const theme = preference(current, 'theme');
     root.dataset.theme = theme === 'system' ? (prefersLight.matches ? 'light' : 'dark') : theme;
     root.dataset.motion = preference(current, 'motion');
-    root.dataset.quality = resources.budget().renderQuality;
+    const { renderQuality, renderEased } = resources.budget();
+    root.dataset.quality = renderEased && renderQuality === 'full' ? 'reduced' : renderQuality;
     const ground = getComputedStyle(root).getPropertyValue('--color-ground').trim();
     document.body.style.background = ground;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', ground);

@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { BenchmarkService } from '../benchmark/model';
 import type { ProgressStore } from '../education/progress';
 import type { EngineeringCore } from '../engineering/api';
 import type { ProjectState, ProjectStore } from '../project/store';
@@ -8,6 +9,7 @@ import type { RecordRepository } from '../records/repository';
 import type { DeviceResourceManager } from '../resources/manager';
 import type { SettingsState, SettingsStore } from '../settings/store';
 import type { StudioManifest } from '../studio/contract';
+import type { SimulationService } from '../simulation/service';
 import type { ValidationService } from '../validation/service';
 import type { OfflineSupport } from './offline';
 
@@ -28,6 +30,10 @@ export interface Services {
   records: RecordRepository;
   /** Heavy work and 3D quality go through this. */
   resources: DeviceResourceManager;
+  /** Runs simulations. No engine is installed yet, so for now it refuses, and says why. */
+  simulation: SimulationService;
+  /** Measures how fast the app is here. Only a person starts it. */
+  benchmark: BenchmarkService;
   studios: readonly StudioManifest[];
   /** False when nothing will survive closing the page. */
   storageDurable: boolean;

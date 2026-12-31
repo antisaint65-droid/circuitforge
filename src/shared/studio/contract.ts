@@ -35,7 +35,12 @@ export interface StudioManifest {
   needsProject: boolean;
   planned: readonly string[];
   load: () => Promise<{ default: ComponentType<StudioProps> }>;
+  /** Draws a made-up project for the performance test. Only for a studio whose drawing is heavy. */
+  measure?: () => Promise<DrawingTest>;
 }
+
+/** Draws `project` in `box` from all sides, at most `frames` times and for about `mostMs`, and removes everything again. */
+export type DrawingTest = (box: HTMLElement, project: ProjectDocument, options: { frames: number; mostMs: number; pixelRatio: number; quality: 'full' | 'reduced'; signal: AbortSignal }) => Promise<{ buildMs: number; frameMs: number[] }>;
 
 export interface StudioProps {
   manifest: StudioManifest;

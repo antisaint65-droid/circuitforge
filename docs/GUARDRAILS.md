@@ -92,6 +92,8 @@ A worker reports after every check, so that limit is for one silent check and no
 | 400 | 5,360 | 0.13 s | 0.4 s | 0.1 s | 0.2 s |
 | 1,600 | 21,920 | 0.7 s | 1.4 s | 0.6 s | 0.6 s |
 
+Those are for 0.8.0, and the edit was an Undo. An ordinary edit goes through more safeguards. For 0.8.1 see [STATUS.md](STATUS.md#performance-debt).
+
 The time grows in step with the board. On the largest one the block is the edit itself: checking, saving and copying the project. That is tracked as [performance debt](STATUS.md#performance-debt). Dragging a part asks for no checks until it is let go.
 
 ## The checks
