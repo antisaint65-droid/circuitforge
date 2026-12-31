@@ -13,7 +13,7 @@ Test results belong to a commit: see the [CI runs](https://github.com/antisaint6
 
 **Upgrading**
 
-- Projects move to format 7 when they are opened. A "Before upgrade" checkpoint is kept first, and no design data is changed.
+- Opening an older project shows it in format 7 and leaves the saved one as it was. The first change you save stores format 7, and in the same step keeps the original as a checkpoint named "Before upgrade to a newer format". No design data is changed.
 - A project saved in 0.8.0 does not open in 0.7.0.
 - Older projects can show new findings, because more is checked. Findings never block an edit.
 
