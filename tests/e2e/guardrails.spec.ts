@@ -35,6 +35,19 @@ test('a project from 0.7.0 has no new errors or warnings, and says what was not 
   await expect(checks(page).getByTestId('muted')).toHaveCount(0);
 });
 
+test('a connection that only a copper area makes is never shown as joined', async ({ page }) => {
+  const id = await open(page);
+  await expect(rule(page, 'not-routed')).toHaveCount(0);
+  await expect(rule(page, 'joined-by-area')).toContainText('Note · Board (DRC) · Can’t verify');
+  await expect(rule(page, 'joined-by-area')).toContainText(/\d+ connections depend on a copper area whose fill is not worked out, so they are not confirmed/);
+  await go(page, `#p-${id}-board3d`);
+  await expect(board(page)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('tab', { name: 'Layers' }).click();
+  await expect(page.getByLabel('Show connections not confirmed')).not.toBeChecked();
+  await page.getByLabel('Show connections not confirmed').check();
+  await expect(page.locator('main')).toContainText('Dashed blue lines depend on a copper area whose fill is not worked out');
+});
+
 test('a factory profile is only applied when chosen, names its source, and can be undone', async ({ page }) => {
   const id = await open(page, (p) => track(p, { start: { x: 10e6, y: 0.47e6 }, end: { x: 14e6, y: 0.47e6 } }));
   await expect(rule(page, 'copper-near-edge')).toHaveCount(0);

@@ -78,7 +78,35 @@ const settled = async (page: Page) => {
 const slow = async (page: Page, rate: number) => (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate });
 const fresh = (page: Page) => page.evaluate(() => Object.assign(window.seen, { asked: [], started: 0, ended: 0, longest: 0 }));
 const seen = (page: Page) => page.evaluate(() => window.seen);
-const button = (page: Page, name: RegExp) => page.getByRole('banner').or(page.locator('body')).getByRole('button', { name }).first();
+const button = (page: Page, name: RegExp) => page.getByRole('dialog', { name: 'Project panel' }).getByRole('button', { name });
+/** What is really kept, on the page and in the checks' worker. The browser itself needs more than this. */
+async function memory(page: Page): Promise<string> {
+  const client = await page.context().newCDPSession(page);
+  const size = async (send: (method: string) => Promise<unknown>) => {
+    await send('HeapProfiler.collectGarbage');
+    return Math.round(((await send('Runtime.getHeapUsage')) as { usedSize: number }).usedSize / 1e6);
+  };
+  const here = await size((method) => client.send(method as 'Runtime.getHeapUsage'));
+  const there: number[] = [];
+  const waiting = new Map<number, (value: unknown) => void>();
+  client.on('Target.receivedMessageFromTarget', ({ message }) => {
+    const { id, result } = JSON.parse(message) as { id: number; result: unknown };
+    waiting.get(id)?.(result);
+  });
+  const workers: string[] = [];
+  client.on('Target.attachedToTarget', ({ sessionId, targetInfo }) => void (targetInfo.type === 'worker' && targetInfo.url.includes('validation') && workers.push(sessionId)));
+  await client.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: false });
+  let next = 1;
+  for (const sessionId of workers) {
+    there.push(await size((method) => new Promise((resolve) => {
+      const id = next++;
+      waiting.set(id, resolve);
+      void client.send('Target.sendMessageToTarget', { sessionId, message: JSON.stringify({ id, method }) });
+    })));
+  }
+  await client.detach();
+  return `page ${here} MB, worker ${there.map((n) => `${n} MB`).join(' + ') || 'none'}`;
+}
 const ms = (n: number | null | undefined) => (n === null || n === undefined ? '–' : `${Math.round(n)} ms`);
 /** One edit that touches the design, so that there is something to undo and redo. */
 async function firstEdit(page: Page, id: string) {
@@ -87,6 +115,9 @@ async function firstEdit(page: Page, id: string) {
   await expect(page.getByRole('row', { name: /^Gap to board edge/ })).toContainText('OSH Park');
   await page.evaluate((h) => void (location.hash = h), `#p-${id}`);
   await settled(page);
+  // Undo and redo are here. The list of checks stays on the page behind it.
+  await page.getByRole('button', { name: 'Project panel' }).click();
+  await expect(button(page, /^Undo /)).toBeEnabled();
 }
 
 for (const parts of SIZES) {
@@ -95,7 +126,6 @@ for (const parts of SIZES) {
     await listen(page);
     const project = await open(page, parts);
     await firstEdit(page, project.id);
-    const heap = () => page.evaluate(() => Math.round(((performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 1e6));
     await slow(page, SLOWER);
 
     // One edit.
@@ -142,7 +172,7 @@ for (const parts of SIZES) {
       return ended === null ? null : ended - at;
     });
     await settled(page);
-    const line = `LOAD ${parts} chips, ${project.pcb.tracks.length} tracks, ${project.pcb.vias.length} vias, ${parts * 16} pads · page slowed ${SLOWER}x · one edit: first findings ${ms(run.quick && run.quick - run.at)}, all ${ms(run.done! - run.at)}, longest block ${ms(one.longest)} · 10 quick edits: ${burst.asked.length} checks started, ${finished.length} finished, longest block ${ms(burst.longest)} · stopped after ${stopped === null ? 'it had already finished' : ms(stopped)} · page memory ${await heap()} MB`;
+    const line = `LOAD ${parts} chips, ${project.pcb.tracks.length} tracks, ${project.pcb.vias.length} vias, ${parts * 16} pads · page slowed ${SLOWER}x · one edit: first findings ${ms(run.quick && run.quick - run.at)}, all ${ms(run.done! - run.at)}, longest block ${ms(one.longest)} · 10 quick edits: ${burst.asked.length} checks started, ${finished.length} finished, longest block ${ms(burst.longest)} · stopped after ${stopped === null ? 'it had already finished' : ms(stopped)} · memory in use after a clean-up: ${await memory(page)}`;
     console.log(line);
     info.annotations.push({ type: 'load', description: line });
   });
@@ -180,7 +210,7 @@ test('dragging a part asks for no checks until it is let go', async ({ page }) =
   test.setTimeout(180_000);
   await listen(page);
   const project = await open(page, 16);
-  await page.evaluate((h) => void (location.hash = h), `#p-${project.id}-board`);
+  await page.evaluate((h) => void (location.hash = h), `#p-${project.id}-board3d`);
   const board = page.getByTestId('board-view');
   await expect(board).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Top', exact: true }).click();

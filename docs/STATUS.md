@@ -17,7 +17,7 @@ Test results belong to a commit, so they are not copied here. See the [CI runs](
 - **Schematic Studio:** sheets inside sheets, parts, wires with explicit ends, junctions, labels, power signs, no-connect marks, a part and net inspector, and updating the board after a look at what changed. See SCHEMATIC_STUDIO.md.
 - **KiCad projects:** import from KiCad 6 to 10 and export for KiCad 8 and later, compared with the real KiCad. See KICAD.md.
 - **Engineering core:** models, connectivity, transactions, commands, events, recovery, migrations. See ENGINEERING_API.md.
-- **Guardrails:** 49 checks of the board, the circuit, part ratings and the project data, with reasons, fixes and a way to the spot; manufacturing profiles, your own rules, voltage domains and severities. See GUARDRAILS.md and ELECTRICAL_RULES.md.
+- **Guardrails:** 50 checks of the board, the circuit, part ratings and the project data, with reasons, fixes and a way to the spot; manufacturing profiles, your own rules, voltage domains and severities. See GUARDRAILS.md and ELECTRICAL_RULES.md.
 
 ## Placeholders
 
@@ -36,7 +36,9 @@ Inside the library, one thing is a port with nothing behind it: STEP conversion.
 - **Buses** from KiCad are shown and cannot be drawn.
 - **The board cannot change the schematic** yet. Only the shape of that is fixed.
 - **Tracks, vias and copper pours** are shown but cannot be drawn yet.
-- **Copper areas** are checked by their outlines. The gaps inside them are not worked out yet, and the app says so.
+- **AC voltage** is not screened at all. This is a high-priority requirement: see [AC_VOLTAGE.md](AC_VOLTAGE.md).
+- **Speed on a real phone** has not been measured. GUARDRAILS.md has figures from a computer.
+- **Copper areas** are checked by their outlines. Connections that only an area completes are marked as not confirmed. The gaps inside them are not worked out yet, and the app says so.
 - **Good-practice checks**, such as pull-ups and decoupling, go by names and pin types and can be wrong.
 - **3D models** are GLB or GLTF. STEP and compressed files are stored and not shown. The library's own preview is a simple check view.
 - **Undo history** is lost when the app closes.

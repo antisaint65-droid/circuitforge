@@ -234,7 +234,7 @@ function Domain({ domain, nets, run }: { domain: ElectricalDomain; nets: string[
   return (
     <li className="space-y-3 py-3">
       <TextField label="Name" value={domain.name} validate={(t) => (t.trim() ? null : 'A domain needs a name.')} onCommit={(name) => run({ type: 'domain.update', domainId: domain.id, name })} />
-      <TextField label="Supply voltage" suffix="V" inputMode="decimal" value={domain.nominalVoltage === undefined ? '' : String(domain.nominalVoltage)} validate={optionalVolts} onCommit={(t) => run({ type: 'domain.update', domainId: domain.id, nominalVoltage: t.trim() ? readNumber(t) : null })} />
+      <TextField label="Supply voltage" hint="DC volts. AC is not checked." suffix="V" inputMode="decimal" value={domain.nominalVoltage === undefined ? '' : String(domain.nominalVoltage)} validate={optionalVolts} onCommit={(t) => run({ type: 'domain.update', domainId: domain.id, nominalVoltage: t.trim() ? readNumber(t) : null })} />
       <div className="grid grid-cols-2 gap-3">
         <TextField label="Lowest allowed" suffix="V" inputMode="decimal" value={low === null ? '' : String(low)} validate={optionalVolts} onCommit={(t) => change(t.trim() ? readNumber(t) : null, range?.max ?? null)} />
         <TextField label="Highest allowed" suffix="V" inputMode="decimal" hint={low === null ? 'Enter the lowest first.' : undefined} value={range ? String(range.max) : ''} validate={(t) => optionalVolts(t) ?? (t.trim() && low === null ? 'Enter the lowest first.' : null)} onCommit={(t) => change(low, t.trim() ? readNumber(t) : null)} />

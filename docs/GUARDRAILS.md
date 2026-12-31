@@ -68,7 +68,31 @@ Every edit starts them in the worker, as interactive work that no battery settin
 2. The checks of the board's geometry follow.
 3. A newer edit ends the run, worker included. Edits that come within 80 ms of each other share one run.
 
-An answer that a command waits for is always seen through. Without a worker the same checks run on the page.
+An answer that a command waits for is always seen through.
+
+### One worker, one job at a time
+
+A worker cannot be interrupted, so stopping a run means ending its worker. Runs therefore take turns: the worker never holds two, and ending it cannot lose another. The next run gets a new worker. A run stops when nobody watches or waits for it any more, and nothing it says afterwards is passed on.
+
+| When | Then |
+|---|---|
+| A worker fails | A new one gets the job, once |
+| The second fails too | The checks run on the page, one at a time, and the page can draw and answer touches in between |
+| A worker shows no sign of life for 30 s, and the next for 90 s | The run is given up. The list says which checks did not finish, and `query.diagnostics()` returns `checks-incomplete` |
+
+A worker reports after every check, so that limit is for one silent check and not for the size of a project. There is no limit on size.
+
+### How fast
+
+`tests/e2e/load.spec.ts` measures a made-up board with 16-pad chips. **These figures are from desktop Chrome in a cloud computer, with its page slowed down four times. Nobody has measured a real phone.** The worker is not slowed down, so checks will take longer on a phone than shown here.
+
+| Chips | Tracks | One edit: first findings | All findings | Longest block of the page | Longest block with no worker |
+|---|---|---|---|---|---|
+| 100 | 1,280 | 0.05 s | 0.13 s | under 0.05 s | 0.07 s |
+| 400 | 5,360 | 0.13 s | 0.4 s | 0.1 s | 0.2 s |
+| 1,600 | 21,920 | 0.7 s | 1.4 s | 0.6 s | 0.6 s |
+
+The time grows in step with the board. On the largest one the block is the edit itself: checking, saving and copying the project. Dragging a part asks for no checks until it is let go.
 
 ## The checks
 
@@ -94,6 +118,7 @@ An answer that a command waits for is always seen through. Without a worker the 
 | `zone-crosses-edge` | Copper area crosses the edge | Note, verified |  |
 | `outside-profile` | Board does not suit the profile | Error, verified |  |
 | `not-routed` | Connections with no copper yet | Note, verified |  |
+| `joined-by-area` | Connections that depend on a copper area | Note, can’t verify |  |
 | `track-current` | Track may be too narrow for its current | Warning, recommendation |  |
 
 ### Electrical
@@ -143,26 +168,45 @@ An answer that a command waits for is always seen through. Without a worker the 
 
 ## What is not checked
 
-- **The fill of copper areas.** Only outlines are compared. Gaps, thin necks and loose islands inside them wait for the fill to be worked out, planned for Phase 10.
+- **The fill of copper areas.** Only outlines are compared. Gaps, thin necks and loose islands inside them wait for the fill to be worked out, planned for Phase 10. A connection that only a copper area completes is counted by `joined-by-area` and never as joined. The 3D Studio can show these as dashed blue lines.
 - **Cut-outs** inside the board, blind and buried vias, silkscreen, solder mask, paste and text.
 - **Heights.** A low part under a tall one counts as an overlap.
 - **Spacing inside one footprint.** That is the footprint's own business.
 - **Current and heat**, beyond the current you enter, Ohm's law across stated voltages, and a rough IPC-2221 figure for tracks.
-- **Voltage-dependent spacing** (creepage and clearance), AC, surges and stored energy.
+- **Voltage-dependent spacing** (creepage and clearance), surges and stored energy.
+- **AC.** Nothing here screens it. What that needs is in [AC_VOLTAGE.md](AC_VOLTAGE.md), a high-priority requirement.
 - **Pin functions** beyond their type, role and name. Microcontroller pins belong to the Firmware Studio.
 
 ## Held against KiCad
 
-The manual CI run has KiCad 8, 9 and 10 check the same boards, with the same limits, and compares the findings object by object. It fails if KiCad finds something this app does not, except for:
+The manual CI run has KiCad 8, 9 and 10 check the same boards, with the same limits. Two findings count as the same only when all of this is so:
 
-| KiCad reports | Here |
+- KiCad's check looks for the same fault.
+- It is about exactly the same objects. A fault between a track and a pad is not matched by one between that track and another pad.
+- The measured figures agree to 0.011 mm, where both give one.
+- Neither has been matched already.
+
+`tests/kicad/match.ts` does this, and has tests of its own. The run fails on anything that only one of them finds, except:
+
+| Only KiCad | Why |
 |---|---|
-| Copper near a bare hole as an edge fault | `copper-near-hole` |
-| Spacing between pads of one footprint | Not reported |
-| Courtyards of parts that are not fitted | Not reported |
-| Clearance to plated holes | Not reported |
+| Copper near a bare hole, as an edge fault | Here it is `copper-near-hole` |
+| Pads of one footprint, or a hole and its own footprint's copper | Left to the footprint |
+| Copper of another net near a plated hole | **Not supported here** |
+| Courtyards of parts that are not fitted | They take up no room here |
 
-This app also finds overlapping bodies, courtyards that are not drawn as one closed shape, and bare holes that run into each other, which KiCad does not report.
+| Only this app | Why |
+|---|---|
+| Bodies that overlap, and courtyards not drawn as one closed shape | KiCad compares closed courtyards only |
+| Bare holes that run into each other | KiCad does not compare them |
+
+Three more differences:
+
+- KiCad can measure to a stretch of the edge that is not the nearest. Its figure may then be larger than the one here, never smaller.
+- KiCad 8 calls it a clearance of zero when a net touches a pad that has none. Later versions call it a short, as this app does.
+- KiCad stops listing one kind of fault at 199 or 499. Beyond that, what only this app finds is not judged.
+
+**Not compared at all:** anything that needs the fill of copper areas, overlapping areas, the spacing of differential pairs, solder mask, print, loose ends, holes inside courtyards, and how footprints and libraries are made. The list is in `compare.test.ts`. A kind of fault that is not on it fails the run.
 
 ## Adding a check
 

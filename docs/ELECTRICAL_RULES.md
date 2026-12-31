@@ -11,7 +11,7 @@ The list of checks, what a finding contains and which ones are always on are in 
 It flags a net above 60 V DC, a figure borrowed from the steady DC limit for energy class ES1 in IEC 62368-1. If no voltage is stated, it looks at the net's limits instead. It is a prompt to review, nothing more, and it cannot be muted:
 
 - It believes the voltage you enter. It calculates nothing.
-- It has no AC rule. AC is dangerous at lower values than DC, so a net entered as 48 V AC is **not** flagged.
+- It has no AC rule. AC is dangerous at lower values than DC, so a net entered as 48 V AC is **not** flagged. What a check for it needs is in [AC_VOLTAGE.md](AC_VOLTAGE.md).
 - It ignores current, stored energy, faults, surges, moisture, heat and fire.
 - It does not check creepage, clearance, insulation or enclosures.
 - A net with no voltage, limits or kind is not flagged and gets no note. All nets from Phase 1 projects start with no kind.

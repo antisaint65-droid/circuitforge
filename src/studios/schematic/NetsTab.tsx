@@ -35,7 +35,7 @@ export function NetsTab({ project, run, netId, onNet }: { project: ProjectDocume
             label="Voltage"
             suffix="V"
             inputMode="decimal"
-            hint="Leave it empty if it varies or is not known."
+            hint="DC volts. AC has no check yet, so no warning does not mean safe. Leave it empty if it varies or is not known."
             value={net.nominalVoltage === undefined ? '' : String(net.nominalVoltage)}
             validate={(text) => (text.trim() && readNumber(text) === null ? 'Enter a number of volts, or nothing.' : null)}
             onCommit={(text) => run({ type: 'net.update', netId: net.id, nominalVoltage: text.trim() ? readNumber(text) : null })}
