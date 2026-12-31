@@ -1,6 +1,6 @@
 # AC voltage screening: a requirement, not a feature
 
-**Priority: high. Status: not built, waiting for approval.** Until it is, CircuitForge cannot say anything about AC. `hazardous-voltage` compares a number you enter with a DC limit, and nothing else.
+**Priority: high. Status: not built, waiting for approval. A prerequisite for Phase 8:** simulation must not be connected to the project before this is in place. Until it is, CircuitForge cannot say anything about AC. `hazardous-voltage` compares a number you enter with a DC limit, and nothing else.
 
 AC can be dangerous at lower values than DC. A net with AC on it can therefore pass today's check and still injure someone.
 
@@ -23,6 +23,12 @@ AC can be dangerous at lower values than DC. A net with AC on it can therefore p
 
 A net can have several at once, such as DC with ripple, or mains with surges. Each one is judged, and the worst counts.
 
+## Why it comes before simulation
+
+A simulator produces AC, peaks and transients. The project has one number for a net's voltage, taken as DC. Without the distinctions above, a simulated 48 V AC would be compared with a DC limit and pass.
+
+So before Phase 8 connects a simulator, items 1 to 4 and 6 below must be done. Simulated values must also be marked as simulated, and never count as stated by a person.
+
 ## What it needs
 
 1. **A new project format.** `nominalVoltage` becomes a list of stated conditions, each with its kind, figures, what it is measured against (another net, protective earth) and where the figure came from. Today's numbers carry over as "DC, as entered before AC could be stated", never as confirmed DC.
@@ -35,5 +41,4 @@ A net can have several at once, such as DC with ripple, or mains with surges. Ea
 ## To decide before starting
 
 - Which standards and editions, and who reads them.
-- Whether it comes before the Test Bench. Simulated waveforms should not count as stated conditions without a person's approval.
 - That projects saved with it will not open in earlier versions.

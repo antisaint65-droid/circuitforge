@@ -92,7 +92,7 @@ A worker reports after every check, so that limit is for one silent check and no
 | 400 | 5,360 | 0.13 s | 0.4 s | 0.1 s | 0.2 s |
 | 1,600 | 21,920 | 0.7 s | 1.4 s | 0.6 s | 0.6 s |
 
-The time grows in step with the board. On the largest one the block is the edit itself: checking, saving and copying the project. Dragging a part asks for no checks until it is let go.
+The time grows in step with the board. On the largest one the block is the edit itself: checking, saving and copying the project. That is tracked as [performance debt](STATUS.md#performance-debt). Dragging a part asks for no checks until it is let go.
 
 ## The checks
 
@@ -174,7 +174,7 @@ The time grows in step with the board. On the largest one the block is the edit 
 - **Spacing inside one footprint.** That is the footprint's own business.
 - **Current and heat**, beyond the current you enter, Ohm's law across stated voltages, and a rough IPC-2221 figure for tracks.
 - **Voltage-dependent spacing** (creepage and clearance), surges and stored energy.
-- **AC.** Nothing here screens it. What that needs is in [AC_VOLTAGE.md](AC_VOLTAGE.md), a high-priority requirement.
+- **AC.** Nothing here screens it. What that needs is in [AC_VOLTAGE.md](AC_VOLTAGE.md), a high-priority requirement and a prerequisite for Phase 8.
 - **Pin functions** beyond their type, role and name. Microcontroller pins belong to the Firmware Studio.
 
 ## Held against KiCad
