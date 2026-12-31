@@ -41,7 +41,7 @@ flowchart TB
 | Memory of an engine | 128 MB | 256 MB | 512 MB | 1,024 MB |
 | Intermediate data | 32 MB | 128 MB | 256 MB | 512 MB |
 
-These are starting points and have not been tuned on a phone. They limit one run and not the size of a project. A request can ask for more than its profile gives, up to the last column. A low battery or a hot phone gives every profile the first column.
+**All of these are provisional**, the memory figures above all. They were chosen without a phone to measure on, and stay as they are until results from a Samsung Galaxy S24 Ultra have been reviewed. No engine is added before that. They limit one run and not the size of a project. A request can ask for more than its profile gives, up to the last column. A low battery or a hot phone gives every profile the first column.
 
 A profile never changes the request. The same circuit, steps and outputs go to the engine under each one, and a test holds it to that. When a run does not fit, it is refused or stopped, with what can be done: a smaller scope, a larger budget, later, or cancel. It is never made coarser in silence, and half an answer is never shown.
 

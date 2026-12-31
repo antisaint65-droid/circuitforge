@@ -56,11 +56,12 @@ Known, not fixed, and to be worked on.
 | What | Measured | Cause | Ways to fix it |
 |---|---|---|---|
 | Each edit of a very large project stops the page | About 0.4 s with 1,600 chips and 21,920 tracks, and 0.1 s with 400 chips. It was 0.85 s and 0.15 s in 0.8.0. Desktop Chrome, page slowed down four times | Mostly the browser copying the whole project, once to storage and once to the checks' worker | Send and store only the slices that changed. Measure on a phone first |
-| The 3D view builds the whole board again after each edit | Not measured on a phone | `BoardScene.setProject` | Build only what changed |
+| **Incremental 3D updates:** the 3D view builds the whole board again after each edit | Not measured on a phone. The performance test reports it as "3D: building the board" | `BoardScene.setProject` throws the scene away and makes a new one | Change only the parts, tracks and vias that an edit touched. Until then, large boards are slow to edit in 3D |
 
 `tests/e2e/load.spec.ts` prints the figures for 25, 100 and 400 chips on every CI run. For the largest board, run it with `LOAD_SIZES=1600`. Until 0.8.1 it measured only Undo, which skips the safeguards of an edit, so the 0.6 s once given here was too low. It sets no limit on project size.
 
 ## Next
 
-1. The project owner runs the performance test on an Android phone: [BENCHMARKING.md](BENCHMARKING.md).
-2. Phase 8B starts only with the owner's approval. Whether the app is ready for it is in [SIMULATION.md](SIMULATION.md#ready-for-phase-8b). **AC voltage screening comes first:** simulation must not be connected before the app can tell DC, AC and unknown voltages apart. See [AC_VOLTAGE.md](AC_VOLTAGE.md).
+1. The project owner runs the performance test on a Samsung Galaxy S24 Ultra: [BENCHMARKING.md](BENCHMARKING.md).
+2. The results are reviewed, and the provisional budgets in [SIMULATION.md](SIMULATION.md#budgets) are set from them.
+3. Only then can the owner approve Phase 8B. No simulator is installed before that. Whether the app is ready for it is in [SIMULATION.md](SIMULATION.md#ready-for-phase-8b). **AC voltage screening comes first:** simulation must not be connected before the app can tell DC, AC and unknown voltages apart. See [AC_VOLTAGE.md](AC_VOLTAGE.md).

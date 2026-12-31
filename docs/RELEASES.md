@@ -23,7 +23,8 @@ Test results belong to a commit: see the [CI runs](https://github.com/antisaint6
 **Limits**
 
 - The limits of 0.8.0 all still hold.
-- Budgets and profiles have not been tuned on a real phone.
+- Budgets and profiles are provisional until results from a real phone have been reviewed.
+- Large projects still pause for a moment at each edit, and the 3D view builds the whole board again each time: [STATUS.md](STATUS.md#performance-debt).
 - A worker is not a full sandbox: [SIMULATION.md](SIMULATION.md#security).
 
 ## 0.8.0: guardrails (Phase 7)

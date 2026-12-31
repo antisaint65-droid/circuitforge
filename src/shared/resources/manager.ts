@@ -110,6 +110,7 @@ export interface ResourcePreferences {
 /** How much the app may ask of the phone. It never changes what is checked, or how exactly anything is computed. */
 export type ResourceProfile = 'performance' | 'balanced' | 'high_fidelity';
 
+/** Provisional until results from a real phone have been reviewed. See docs/SIMULATION.md. */
 const SIMULATION_BUDGETS: Record<ResourceProfile, SimulationResourceBudget> = {
   performance: { maxRunMs: 30_000, maxHiddenMs: 30_000, maxResultBytes: 16e6, maxMemoryMb: 128, maxScratchBytes: 32e6 },
   balanced: { maxRunMs: 60_000, maxHiddenMs: 120_000, maxResultBytes: 64e6, maxMemoryMb: 256, maxScratchBytes: 128e6 },
